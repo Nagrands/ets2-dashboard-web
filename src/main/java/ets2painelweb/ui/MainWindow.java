@@ -34,7 +34,7 @@ public final class MainWindow extends JFrame {
     private static final Dimension MINIMUM_SIZE = new Dimension(800, 560);
     private static final Dimension INITIAL_SIZE = new Dimension(960, 680);
 
-    private enum Page { OVERVIEW, PANELS, NETWORK, PLUGINS, LOGS, SETTINGS }
+    private enum Page { OVERVIEW, PANELS, NETWORK, KEYS, PLUGINS, LOGS, SETTINGS }
 
     private final AppConfig config;
     private final PersistedSettings settings;
@@ -42,6 +42,7 @@ public final class MainWindow extends JFrame {
     private final Runnable onReinstall;
     private final Runnable onUninstall;
     private final Runnable onExit;
+    private final KeyEditor keyEditor;
 
     private final JComboBox<Ipv4NetworkInterface> interfaces = new JComboBox<>();
     private final JTextArea log = new JTextArea();
@@ -68,13 +69,16 @@ public final class MainWindow extends JFrame {
         this.telemetry = telemetry;
         this.onReinstall = onReinstall;
         this.onUninstall = onUninstall;
-        this.onExit = onExit;
+        keyEditor = new KeyEditor(keys, config.keysFile());
+        this.onExit = () -> {
+            if (keyEditor.canClose()) onExit.run();
+        };
 
         Image icon = loadIcon();
         if (icon != null) setIconImage(icon);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
-            @Override public void windowClosing(WindowEvent e) { onExit.run(); }
+            @Override public void windowClosing(WindowEvent e) { MainWindow.this.onExit.run(); }
             @Override public void windowIconified(WindowEvent e) { minimizeToTray(); }
         });
 
@@ -108,6 +112,7 @@ public final class MainWindow extends JFrame {
         catalog = new DashboardCatalog(config.htmlDir(), this::open, this::copy);
         pages.add(scrollPage(catalog.page), Page.PANELS.name());
         pages.add(scrollPage(network()), Page.NETWORK.name());
+        pages.add(scrollPage(keyEditor.build()), Page.KEYS.name());
         pages.add(scrollPage(plugins()), Page.PLUGINS.name());
         pages.add(logs(), Page.LOGS.name());
         pages.add(scrollPage(preferences()), Page.SETTINGS.name());
@@ -174,6 +179,7 @@ public final class MainWindow extends JFrame {
             case OVERVIEW -> tr("Обзор", "Overview");
             case PANELS -> tr("Панели", "Panels");
             case NETWORK -> tr("Сеть", "Network");
+            case KEYS -> tr("Клавиши", "Keys");
             case PLUGINS -> tr("Плагины", "Plugins");
             case LOGS -> tr("Журнал", "Logs");
             case SETTINGS -> tr("Настройки", "Settings");

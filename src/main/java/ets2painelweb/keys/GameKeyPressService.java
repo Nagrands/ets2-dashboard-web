@@ -7,6 +7,8 @@ import ets2painelweb.telemetry.RunningGameDetector;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -41,7 +43,7 @@ public final class GameKeyPressService {
         }
     }
 
-    private final KeyActionWhitelist whitelist;
+    private volatile KeyActionWhitelist whitelist;
     private final KeySender sender;
     private final boolean onlyLocalNetwork;
     private final boolean sendToAnyWindow;
@@ -82,6 +84,11 @@ public final class GameKeyPressService {
 
     public KeyActionWhitelist whitelist() {
         return whitelist;
+    }
+
+    public synchronized void saveBindings(Path file, KeyActionWhitelist updated) throws IOException {
+        updated.write(file);
+        whitelist = updated;
     }
 
     public Result pressIfAllowed(String actionName, String remoteIp) {

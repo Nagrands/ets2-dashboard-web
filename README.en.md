@@ -96,7 +96,7 @@ To prevent anyone from pressing keys on your PC improperly, the server:
    - Tip: use "Add to Home Screen" to open the dashboard full screen, like an app.
 6. Start the game. Once you're on the road, the dashboard lights up.
 
-The Windows application has six sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Digital, Twin gauges and Touch controls previews), **Network** (network adapter, refresh, dashboard and API addresses), **Plugins** (setup and removal), **Logs** (copyable event history), and **Settings** (dark, light or native system appearance and language).
+The Windows application has seven sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Digital, Twin gauges and Touch controls previews), **Network** (network adapter, refresh, dashboard and API addresses), **Keys** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (copyable event history), and **Settings** (dark, light or native system appearance and language).
 
 Under **Panels**, open a dashboard on the PC, copy its direct link or scan its QR code. Links update when you switch network adapters.
 
@@ -127,7 +127,13 @@ The default ETS2/ATS keys come preconfigured:
 
 If you've never changed these controls in the game, there's nothing to configure.
 
-### Step by step to use your own keys
+### Assign keys in the Windows app
+
+Under **Keys**, click the button next to an action. Press a single key in the top field or choose from the list. Check the US keyboard position. Use the list for Tab, Esc and modifiers. Click **OK**, then **Save**. The server writes `config/keys.json` and applies the bindings immediately. Game settings and browser button labels stay unchanged.
+
+**Export** writes the current draft to a separate JSON file. **Import** replaces the entire list of allowed actions with the contents of the selected file. **Reset** restores the eight defaults. Review the list before saving or click **Revert** to return to the active bindings.
+
+### Edit the file manually
 
 1. **Check the key in the game.** In ETS2/ATS, open **Options → Controls** and note the key for each function, such as *Parking brake*, *Hazard warning*, *Wipers*, *Attach/Detach trailer*, *Engine start/stop* and *Activate*.
 2. **Find the key's scancode** in the [table below](#scancode-table).

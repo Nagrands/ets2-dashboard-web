@@ -1,5 +1,7 @@
 package ets2painelweb.keys;
 
+import static ets2painelweb.Language.tr;
+
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.telemetry.RunningGameDetector;
 import org.slf4j.Logger;
@@ -20,17 +22,22 @@ public final class GameKeyPressService {
     private static final DateTimeFormatter HHMMSS = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     public enum Result {
-        OK(200, "ok"),
-        FORBIDDEN(403, "fora da rede local"),
-        UNKNOWN_ACTION(404, "acao desconhecida"),
-        GAME_NOT_FOCUSED(409, "jogo nao esta em primeiro plano");
+        OK(200, "OK", "OK"),
+        FORBIDDEN(403, "Вне локальной сети", "Outside local network"),
+        UNKNOWN_ACTION(404, "Неизвестная команда", "Unknown action"),
+        GAME_NOT_FOCUSED(409, "Игра не в фокусе", "Game not in focus");
 
         public final int httpStatus;
-        public final String message;
+        private final String ru, en;
 
-        Result(int httpStatus, String message) {
+        Result(int httpStatus, String ru, String en) {
             this.httpStatus = httpStatus;
-            this.message = message;
+            this.ru = ru;
+            this.en = en;
+        }
+
+        public String message() {
+            return tr(ru, en);
         }
     }
 
@@ -79,13 +86,13 @@ public final class GameKeyPressService {
 
     public Result pressIfAllowed(String actionName, String remoteIp) {
         if (!isFromAllowedNetwork(remoteIp)) {
-            logKeyPress(remoteIp, actionName, "RECUSADO (fora da rede local)");
+            logKeyPress(remoteIp, actionName, tr("Отклонено (вне локальной сети)", "Denied (outside local network)"));
             return Result.FORBIDDEN;
         }
         var action = whitelist.find(actionName);
         if (action.isEmpty()) return Result.UNKNOWN_ACTION;
         if (!sendToAnyWindow && !isGameWindowInForeground()) {
-            logKeyPress(remoteIp, action.get().name(), "IGNORADO (jogo nao esta em primeiro plano)");
+            logKeyPress(remoteIp, action.get().name(), tr("Пропущено (игра не в фокусе)", "Ignored (game not in focus)"));
             return Result.GAME_NOT_FOCUSED;
         }
         sender.pressAndRelease(action.get().scancode(), holdMs, pauseAfterReleaseMs);
@@ -95,7 +102,7 @@ public final class GameKeyPressService {
 
     private void logKeyPress(String ip, String action, String result) {
         String line = LocalTime.now().format(HHMMSS) + "  " + ip + "  " + action + "  " + result;
-        LOG.info("tecla: {}", line);
+        LOG.info(tr("Клавиша: {}", "Key: {}"), line);
         for (Consumer<String> listener : keyPressLogListeners) {
             try {
                 listener.accept(line);

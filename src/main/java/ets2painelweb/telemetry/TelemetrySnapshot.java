@@ -1,5 +1,7 @@
 package ets2painelweb.telemetry;
 
+import static ets2painelweb.Language.tr;
+
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -11,7 +13,7 @@ public final class TelemetrySnapshot {
 
     public TelemetrySnapshot(TelemetryStructLayout layout, byte[] data) {
         if (data.length < layout.totalBytes())
-            throw new IllegalArgumentException("buffer menor que a struct: " + data.length + " < " + layout.totalBytes());
+            throw new IllegalArgumentException(tr("Буфер меньше структуры: ", "Buffer smaller than struct: ") + data.length + " < " + layout.totalBytes());
         this.layout = layout;
         this.littleEndianBytes = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
     }
@@ -23,7 +25,7 @@ public final class TelemetrySnapshot {
     private int offsetOf(String name, int index, TelemetryStructLayout.Type expected) {
         TelemetryStructLayout.Field field = layout.field(name);
         if (field.type() != expected)
-            throw new IllegalArgumentException(name + " e " + field.type() + ", nao " + expected);
+            throw new IllegalArgumentException(name + tr(" и ", " and ") + field.type() + tr(", а не ", ", not ") + expected);
         if (index < 0 || index >= field.count())
             throw new IndexOutOfBoundsException(name + "[" + index + "]");
         return field.offset() + index * field.type().size;
@@ -44,7 +46,7 @@ public final class TelemetrySnapshot {
     public String utf8String(String name) {
         TelemetryStructLayout.Field field = layout.field(name);
         if (field.type() != TelemetryStructLayout.Type.U8)
-            throw new IllegalArgumentException(name + " nao e texto");
+            throw new IllegalArgumentException(name + tr(" не является текстом", " is not text"));
         int start = field.offset();
         int length = 0;
         while (length < field.count() && littleEndianBytes.get(start + length) != 0) length++;

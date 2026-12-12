@@ -110,7 +110,7 @@
         }
         s.push('<text id="c-fuelPct" x="408" y="612" text-anchor="end" font-size="34" fill="#e3e8ed">--%</text>');
         s.push(k.icon('fuel', 438, 600, GREY, 'c-fuelIcon', 0.8));
-        s.push('<text x="438" y="636" text-anchor="middle" font-size="15" fill="' + GREY + '">Diesel</text>');
+        s.push('<text x="438" y="636" text-anchor="middle" font-size="15" fill="' + GREY + '">' + tr('Дизель', 'Diesel') + '</text>');
         s.push(k.icon('adblue', 1482, 600, GREY, null, 0.8));
         s.push('<text x="1482" y="636" text-anchor="middle" font-size="15" fill="' + GREY + '">AdBlue</text>');
         s.push('<text id="c-adbluePct" x="1512" y="612" text-anchor="start" font-size="34" fill="#e3e8ed">--%</text>');

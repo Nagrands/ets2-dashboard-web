@@ -1,15 +1,15 @@
-name: Suggestion / Sugestão
-description: Idea for a new feature, skin or improvement / Ideia de recurso, skin ou melhoria
+name: Suggestion / Предложение
+description: Idea for a new feature, skin or improvement / Идея функции, панели или улучшения
 title: "[Suggestion]: "
 labels: ["enhancement"]
 body:
   - type: textarea
     id: idea
     attributes:
-      label: What would you like? / O que você gostaria?
+      label: What would you like? / Что вы предлагаете?
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: Why is it useful? / Por que seria útil?
+      label: Why is it useful? / Чем это полезно?

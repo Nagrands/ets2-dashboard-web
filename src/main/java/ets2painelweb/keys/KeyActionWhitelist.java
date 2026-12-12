@@ -1,5 +1,7 @@
 package ets2painelweb.keys;
 
+import static ets2painelweb.Language.tr;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -24,14 +26,14 @@ public final class KeyActionWhitelist {
 
     public static KeyActionWhitelist defaults() {
         Map<String, Action> actions = new LinkedHashMap<>();
-        add(actions, "parkbrake", 0x39, "Espaco", "freio de mao");
-        add(actions, "wiperup", 0x19, "P", "liga / aumenta limpador");
-        add(actions, "wiperdown", 0x2E, "C", "reduz / desliga limpador");
-        add(actions, "trailer", 0x14, "T", "acoplar / desacoplar carreta");
-        add(actions, "hazard", 0x21, "F", "pisca-alerta");
-        add(actions, "startstop", 0x10, "Q", "botao Start/Stop (toque)");
-        add(actions, "engine", 0x12, "E", "botao Start/Stop (segurar)");
-        add(actions, "ok", 0x1C, "Enter", "botao OK");
+        add(actions, "parkbrake", 0x39, "Space", tr("Ручник", "Parking brake"));
+        add(actions, "wiperup", 0x19, "P", tr("Ускорить дворники", "Wipers up"));
+        add(actions, "wiperdown", 0x2E, "C", tr("Замедлить дворники", "Wipers down"));
+        add(actions, "trailer", 0x14, "T", tr("Прицеп", "Trailer coupling"));
+        add(actions, "hazard", 0x21, "F", tr("Аварийка", "Hazards"));
+        add(actions, "startstop", 0x10, "Q", tr("Зажигание", "Ignition"));
+        add(actions, "engine", 0x12, "E", tr("Двигатель", "Engine"));
+        add(actions, "ok", 0x1C, "Enter", tr("Подтвердить", "Confirm"));
         return new KeyActionWhitelist(actions);
     }
 
@@ -47,7 +49,7 @@ public final class KeyActionWhitelist {
             add(actions, name, scancode, entry.getValue().path("tecla").asText(""),
                     entry.getValue().path("descricao").asText(""));
         }
-        if (actions.isEmpty()) throw new IOException("keys.json sem acoes");
+        if (actions.isEmpty()) throw new IOException(tr("В keys.json нет действий", "No actions in keys.json"));
         return new KeyActionWhitelist(actions);
     }
 
@@ -60,7 +62,7 @@ public final class KeyActionWhitelist {
             if (value <= 0 || value > 0xFFFF) throw new NumberFormatException();
             return value;
         } catch (NumberFormatException e) {
-            throw new IOException("scancode invalido em keys.json: " + text);
+            throw new IOException(tr("Недопустимый скан-код в keys.json: ", "Invalid scancode in keys.json: ") + text);
         }
     }
 

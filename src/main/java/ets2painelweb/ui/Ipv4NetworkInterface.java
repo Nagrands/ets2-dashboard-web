@@ -1,5 +1,7 @@
 package ets2painelweb.ui;
 
+import static ets2painelweb.Language.tr;
+
 import ets2painelweb.keys.LocalNetworkAddresses;
 
 import java.net.Inet4Address;
@@ -15,7 +17,7 @@ public record Ipv4NetworkInterface(String id, String name, String ip) {
 
     @Override
     public String toString() {
-        return name + "  (" + ip + ")";
+        return (id.equals("lo") ? tr("Только этот компьютер", "This PC only") : name) + "  (" + ip + ")";
     }
 
     public static List<Ipv4NetworkInterface> listActiveLocalNetworkFirst() {
@@ -34,7 +36,7 @@ public record Ipv4NetworkInterface(String id, String name, String ip) {
         } catch (SocketException ignored) {
         }
         interfaces.sort(Comparator.comparing(network -> !LocalNetworkAddresses.isLocalNetwork(network.ip())));
-        if (interfaces.isEmpty()) interfaces.add(new Ipv4NetworkInterface("lo", "Somente este PC", "127.0.0.1"));
+        if (interfaces.isEmpty()) interfaces.add(new Ipv4NetworkInterface("lo", tr("Только этот компьютер", "This PC only"), "127.0.0.1"));
         return interfaces;
     }
 }

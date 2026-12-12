@@ -55,7 +55,7 @@
         s.push('<rect x="680" y="125" width="1200" height="34" rx="17" fill="#15191d"/>');
         s.push('<rect id="c-rpmBar" class="acc-f" x="680" y="125" width="0" height="34" rx="17"/>');
         s.push('<rect x="' + (680 + 1200 * 2300 / 3000) + '" y="125" width="' + (1200 * 700 / 3000) + '" height="34" rx="0" fill="' + RED + '" opacity="0.25"/>');
-        s.push('<text x="1880" y="196" text-anchor="end" font-size="28" fill="' + TXT + '"><tspan id="c-rpmVal">0</tspan><tspan fill="' + DIM + '" font-size="20"> rpm</tspan></text>');
+        s.push('<text x="1880" y="196" text-anchor="end" font-size="28" fill="' + TXT + '"><tspan id="c-rpmVal">0</tspan><tspan fill="' + DIM + '" font-size="20">' + tr(' об/мин', ' rpm') + '</tspan></text>');
 
         var lights = [['blinkerL', 'c-blinkL', GREEN], ['parking', 'c-park', GREEN], ['lowBeam', 'c-low', GREEN], ['highBeam', 'c-high', BLUE],
             ['beacon', 'c-beacon', AMBER], ['hazard', 'c-hazard', RED], ['parkBrake', 'c-pbrake', RED], ['brakeWarn', 'c-air', RED],
@@ -64,34 +64,34 @@
         lights.forEach(function (r, i) { s.push(k.warningLight(r[0], 700 + i * 52, 186, r[2], r[1], 0.7, 'dim')); });
 
         var cw = 386, ch = 225, x0 = 680, y0 = 225, g = 21;
-        card(s, x0, y0, cw, ch, 'COMBUSTÍVEL', 'fuel', k);
+        card(s, x0, y0, cw, ch, tr('ТОПЛИВО', tr('ТОПЛИВО', 'FUEL')), 'fuel', k);
         s.push(big(x0 + 30, y0 + 125, 'c-fuelPct', ''));
         s.push('<text x="' + (x0 + cw - 30) + '" y="' + (y0 + 125) + '" text-anchor="end" font-size="28" fill="' + TXT + '"><tspan id="c-range">--</tspan><tspan font-size="18" fill="' + DIM + '"> ' + k.u.dist + '</tspan></text>');
         s.push(k.bar({ id: 'fuelBar', x: x0 + 30, y: y0 + 150, w: cw - 60, h: 14, rx: 7, bg: '#20252b', color: '#fff' }));
         s.push('<text x="' + (x0 + 30) + '" y="' + (y0 + 200) + '" font-size="22" fill="' + DIM + '">' + k.u.cons + ' <tspan id="c-avg" fill="' + TXT + '">--</tspan></text>');
 
-        card(s, x0 + cw + g, y0, cw, ch, 'ROTA', 'road', k);
+        card(s, x0 + cw + g, y0, cw, ch, tr('МАРШРУТ', 'ROUTE'), 'road', k);
         s.push(big(x0 + cw + g + 30, y0 + 125, 'c-dist', k.u.dist));
         s.push(k.bar({ id: 'routeBar', x: x0 + cw + g + 30, y: y0 + 150, w: cw - 60, h: 14, rx: 7, bg: '#20252b', color: '#fff' }));
-        s.push('<text x="' + (x0 + cw + g + 30) + '" y="' + (y0 + 200) + '" font-size="22" fill="' + DIM + '">chegada <tspan id="c-eta" fill="' + TXT + '">--:--</tspan> h</text>');
+        s.push('<text x="' + (x0 + cw + g + 30) + '" y="' + (y0 + 200) + '" font-size="22" fill="' + DIM + '">' + tr('прибытие ', 'arrival ') + '<tspan id="c-eta" fill="' + TXT + '">--:--</tspan>' + tr(' ч', ' h') + '</text>');
 
-        card(s, x0 + 2 * (cw + g), y0, cw, ch, 'ENTREGA', 'flag', k);
+        card(s, x0 + 2 * (cw + g), y0, cw, ch, tr('ДОСТАВКА', 'DELIVERY'), 'flag', k);
         s.push(k.text(x0 + 2 * (cw + g) + 30, y0 + 105, '--', { id: 'c-jobTo', size: 30, fill: TXT }));
         s.push(k.text(x0 + 2 * (cw + g) + 30, y0 + 145, '--', { id: 'c-cargoName', size: 24, fill: DIM }));
-        s.push('<text x="' + (x0 + 2 * (cw + g) + 30) + '" y="' + (y0 + 200) + '" font-size="26" fill="' + TXT + '"><tspan id="c-income">--</tspan><tspan fill="' + DIM + '" font-size="20" dx="14">resta </tspan><tspan id="c-jobLeft">--:--</tspan></text>');
+        s.push('<text x="' + (x0 + 2 * (cw + g) + 30) + '" y="' + (y0 + 200) + '" font-size="26" fill="' + TXT + '"><tspan id="c-income">--</tspan><tspan fill="' + DIM + '" font-size="20" dx="14">' + tr('осталось ', 'left ') + '</tspan><tspan id="c-jobLeft">--:--</tspan></text>');
 
         var y1 = y0 + ch + g;
-        card(s, x0, y1, cw, ch, 'PILOTO AUTOMÁTICO', 'cruise', k);
+        card(s, x0, y1, cw, ch, tr('КРУИЗ-КОНТРОЛЬ', 'CRUISE CONTROL'), 'cruise', k);
         s.push(big(x0 + 30, y1 + 135, 'c-cruise', k.u.speed, 64));
-        s.push('<text x="' + (x0 + 30) + '" y="' + (y1 + 195) + '" font-size="22" fill="' + DIM + '">ar <tspan id="c-airVal" fill="' + TXT + '">--</tspan> ' + k.u.press + '</text>');
+        s.push('<text x="' + (x0 + 30) + '" y="' + (y1 + 195) + '" font-size="22" fill="' + DIM + '">' + tr('воздух ', 'air ') + '<tspan id="c-airVal" fill="' + TXT + '">--</tspan> ' + k.u.press + '</text>');
 
-        card(s, x0 + cw + g, y1, cw, ch, 'MOTOR', 'engine', k);
-        s.push('<text x="' + (x0 + cw + g + 30) + '" y="' + (y1 + 120) + '" font-size="48" fill="' + TXT + '" font-weight="300"><tspan id="c-temp">--</tspan><tspan font-size="22" fill="' + DIM + '">' + k.u.temp + ' água</tspan></text>');
-        s.push('<text x="' + (x0 + cw + g + 30) + '" y="' + (y1 + 175) + '" font-size="30" fill="' + TXT + '" font-weight="300"><tspan id="c-oilTemp">--</tspan><tspan font-size="20" fill="' + DIM + '">' + k.u.temp + ' óleo</tspan></text>');
+        card(s, x0 + cw + g, y1, cw, ch, tr('МОТОР', 'ENGINE'), 'engine', k);
+        s.push('<text x="' + (x0 + cw + g + 30) + '" y="' + (y1 + 120) + '" font-size="48" fill="' + TXT + '" font-weight="300"><tspan id="c-temp">--</tspan><tspan font-size="22" fill="' + DIM + '">' + k.u.temp + tr(' ОЖ', ' coolant') + '</tspan></text>');
+        s.push('<text x="' + (x0 + cw + g + 30) + '" y="' + (y1 + 175) + '" font-size="30" fill="' + TXT + '" font-weight="300"><tspan id="c-oilTemp">--</tspan><tspan font-size="20" fill="' + DIM + '">' + k.u.temp + tr(' масло', ' oil') + '</tspan></text>');
         s.push('<text x="' + (x0 + 2 * cw + g - 30) + '" y="' + (y1 + 175) + '" text-anchor="end" font-size="30" fill="' + TXT + '" font-weight="300"><tspan id="c-voltVal">--</tspan><tspan font-size="20" fill="' + DIM + '"> V</tspan></text>');
 
-        card(s, x0 + 2 * (cw + g), y1, cw, ch, 'VIAGEM', 'clock', k);
-        s.push('<text x="' + (x0 + 2 * (cw + g) + 30) + '" y="' + (y1 + 110) + '" font-size="26" fill="' + DIM + '">descanso <tspan id="c-rest" fill="' + TXT + '" font-size="34">--:--</tspan></text>');
+        card(s, x0 + 2 * (cw + g), y1, cw, ch, tr('РЕЙС', 'TRIP'), 'clock', k);
+        s.push('<text x="' + (x0 + 2 * (cw + g) + 30) + '" y="' + (y1 + 110) + '" font-size="26" fill="' + DIM + '">' + tr('отдых ', 'rest ') + '<tspan id="c-rest" fill="' + TXT + '" font-size="34">--:--</tspan></text>');
         s.push('<g class="cl-trip-reset"><rect x="' + (x0 + 2 * (cw + g) + 20) + '" y="' + (y1 + 125) + '" width="' + (cw - 40) + '" height="44" fill="transparent"/>' +
             '<text x="' + (x0 + 2 * (cw + g) + 30) + '" y="' + (y1 + 158) + '" font-size="26" fill="' + DIM + '">T1 <tspan id="c-tripVal" fill="' + TXT + '" font-size="34">0</tspan> ' + k.u.dist + '</text></g>');
         s.push('<text x="' + (x0 + 2 * (cw + g) + 30) + '" y="' + (y1 + 205) + '" font-size="22" fill="' + DIM + '">odo <tspan id="c-odo" fill="' + TXT + '">0</tspan> ' + k.u.dist + '</text>');

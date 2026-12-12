@@ -64,7 +64,7 @@
         s.push(k.text(1080, 250, '', { id: 'c-weekday', size: 24, anchor: 'end', fill: DIM }));
         s.push('<text x="960" y="355" text-anchor="middle"><tspan id="c-gearMode" font-size="44" fill="' + RED + '" font-weight="700">A</tspan><tspan id="c-gearNum" dx="8" font-size="100" font-weight="700" fill="#fff">N</tspan></text>');
         s.push(k.text(960, 400, '0', { id: 'c-speedVal', size: 34, anchor: 'middle', fill: DIM }));
-        s.push(k.text(840, 440, 'AR', { size: 20, fill: DIM, weight: 700 }));
+        s.push(k.text(840, 440, tr('ВОЗД.', 'AIR'), { size: 20, fill: DIM, weight: 700 }));
         s.push(k.bar({ id: 'air1', x: 880, y: 425, w: 150, h: 10, rx: 5, bg: '#1e2530', color: '#d9e2ee' }));
         s.push(k.bar({ id: 'air2', x: 880, y: 443, w: 150, h: 10, rx: 5, bg: '#1e2530', color: '#d9e2ee' }));
         s.push('<text x="1080" y="452" text-anchor="end" font-size="22" fill="' + TXT + '"><tspan id="c-airVal">--</tspan></text>');

@@ -30,10 +30,10 @@
         s.push('<rect width="1920" height="720" rx="30" fill="url(#p-grain)"/>');
         s.push('<rect width="1920" height="720" rx="30" fill="url(#p-bg)" opacity="0.6"/>');
 
-        small(k, s, { id: 'oilG', cx: 175, cy: 210, min: 0, max: 100, major: 20, minor: 10, label: 20, title: 'OIL PSI', zones: [{ from: 0, to: 10, color: RED, w: 6, r: 89 }] });
+        small(k, s, { id: 'oilG', cx: 175, cy: 210, min: 0, max: 100, major: 20, minor: 10, label: 20, title: tr('МАСЛО PSI', 'OIL PSI'), zones: [{ from: 0, to: 10, color: RED, w: 6, r: 89 }] });
         small(k, s, { id: 'waterG', cx: 175, cy: 490, min: 100, max: 250, major: 50, minor: 10, label: 50, title: 'WATER °F', zones: [{ from: 220, to: 250, color: RED, w: 6, r: 89 }] });
-        small(k, s, { id: 'fuelG', cx: 1745, cy: 210, min: 0, max: 1, major: 0.25, minor: 0.125, label: 0.5, title: 'FUEL', fmt: function (v) { return v === 0 ? 'E' : (v === 1 ? 'F' : '½'); }, zones: [{ from: 0, to: 0.15, color: RED, w: 6, r: 89 }] });
-        small(k, s, { id: 'airG', cx: 1745, cy: 490, min: 0, max: 150, major: 50, minor: 10, label: 50, title: 'AIR PSI', zones: [{ from: 0, to: 65, color: RED, w: 6, r: 89 }] });
+        small(k, s, { id: 'fuelG', cx: 1745, cy: 210, min: 0, max: 1, major: 0.25, minor: 0.125, label: 0.5, title: tr('ТОПЛИВО', 'FUEL'), fmt: function (v) { return v === 0 ? 'E' : (v === 1 ? 'F' : '½'); }, zones: [{ from: 0, to: 0.15, color: RED, w: 6, r: 89 }] });
+        small(k, s, { id: 'airG', cx: 1745, cy: 490, min: 0, max: 150, major: 50, minor: 10, label: 50, title: tr('ВОЗДУХ PSI', 'AIR PSI'), zones: [{ from: 0, to: 65, color: RED, w: 6, r: 89 }] });
 
         chrome(s, 540, 330, 236);
         s.push('<g class="lit">' + k.dial({
@@ -57,7 +57,7 @@
             majorColor: RED, minorColor: '#7a2a26', labelColor: RED, majorLen: 10, minorLen: 6, majorW: 2
         }) + '</g>');
         s.push(k.text(1380, 270, 'MPH', { size: 22, anchor: 'middle', fill: DIM, weight: 700 }));
-        s.push(k.text(1380, 292, 'km/h', { size: 16, anchor: 'middle', fill: RED }));
+        s.push(k.text(1380, 292, tr('км/ч', 'km/h'), { size: 16, anchor: 'middle', fill: RED }));
         s.push(k.text(1380, 430, '0', { id: 'c-speedVal', size: 30, anchor: 'middle', fill: AMBER, family: 'Consolas, monospace', cls: 'lit' }));
 
         var nd = { color: RED, len: 214, tail: 40, w: 12, tip: 3, hub: 28, hubColor: '#151515', hubStroke: '#8a8a8a', glow: true };
@@ -70,11 +70,11 @@
         s.push(k.text(845, 235, '--:--', { id: 'c-clock', size: 26, fill: AMBER }));
         s.push('<text x="1075" y="235" text-anchor="end" font-size="26" fill="' + AMBER + '"><tspan id="c-voltVal">--</tspan>V</text>');
         s.push('<text x="960" y="330" text-anchor="middle" fill="' + AMBER + '"><tspan id="c-gearMode" font-size="36">A</tspan><tspan id="c-gearNum" dx="6" font-size="80" font-weight="700">N</tspan></text>');
-        s.push('<text x="845" y="380" font-size="22" fill="' + AMBER + '">CRUISE</text><text x="1075" y="380" text-anchor="end" font-size="26" fill="' + AMBER + '"><tspan id="c-cruise">--</tspan></text>');
-        s.push('<text x="845" y="415" font-size="22" fill="' + AMBER + '">MILES</text><text x="1075" y="415" text-anchor="end" font-size="26" fill="' + AMBER + '"><tspan id="c-dist">--</tspan></text>');
+        s.push('<text x="845" y="380" font-size="22" fill="' + AMBER + '">' + tr('КРУИЗ', 'CRUISE') + '</text><text x="1075" y="380" text-anchor="end" font-size="26" fill="' + AMBER + '"><tspan id="c-cruise">--</tspan></text>');
+        s.push('<text x="845" y="415" font-size="22" fill="' + AMBER + '">' + tr('МИЛИ', 'MILES') + '</text><text x="1075" y="415" text-anchor="end" font-size="26" fill="' + AMBER + '"><tspan id="c-dist">--</tspan></text>');
         s.push('<text x="845" y="450" font-size="22" fill="' + AMBER + '">MPG</text><text x="1075" y="450" text-anchor="end" font-size="26" fill="' + AMBER + '"><tspan id="c-avg">--</tspan></text>');
         s.push('<g class="cl-trip-reset"><rect x="830" y="460" width="260" height="64" fill="transparent"/>' +
-            '<text x="845" y="492" font-size="22" fill="' + AMBER + '">TRIP</text><text x="1075" y="492" text-anchor="end" font-size="26" fill="' + AMBER + '"><tspan id="c-tripVal">0</tspan></text></g>');
+            '<text x="845" y="492" font-size="22" fill="' + AMBER + '">' + tr('РЕЙС', 'TRIP') + '</text><text x="1075" y="492" text-anchor="end" font-size="26" fill="' + AMBER + '"><tspan id="c-tripVal">0</tspan></text></g>');
         s.push('<text x="1075" y="520" text-anchor="end" font-size="20" fill="' + AMBER + '" opacity="0.8">ODO <tspan id="c-odo">0</tspan></text>');
         s.push('</g>');
 
@@ -85,7 +85,7 @@
             ['fuel', 'c-fuelWarn', AMBER], ['retarder', 'c-ret', '#fff'], ['motorBrake', 'c-mbrake', '#fff'], ['blinkerR', 'c-blinkR', GREEN]];
         lights.forEach(function (r, i) { s.push(k.warningLight(r[0], 480 + i * 64, 648, r[2], r[1], 0.8, 'dim')); });
         s.push('<g id="c-limit" class="tt" transform="translate(960,80)"><rect x="-38" y="-46" width="76" height="92" rx="8" fill="#fff" stroke="#111" stroke-width="4"/>' +
-            k.text(0, -22, 'SPEED', { size: 14, anchor: 'middle', fill: '#111', weight: 700 }) + k.text(0, -6, 'LIMIT', { size: 14, anchor: 'middle', fill: '#111', weight: 700 }) +
+            k.text(0, -22, tr('СКОРОСТЬ', 'SPEED'), { size: 14, anchor: 'middle', fill: '#111', weight: 700 }) + k.text(0, -6, tr('ЛИМИТ', 'LIMIT'), { size: 14, anchor: 'middle', fill: '#111', weight: 700 }) +
             k.text(0, 32, '--', { id: 'c-limitVal', size: 34, anchor: 'middle', fill: '#111', weight: 800 }) + '</g>');
         return s.join('');
     };

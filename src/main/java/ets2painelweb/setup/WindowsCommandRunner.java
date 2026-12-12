@@ -1,5 +1,7 @@
 package ets2painelweb.setup;
 
+import static ets2painelweb.Language.tr;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,7 +27,7 @@ public final class WindowsCommandRunner {
         try {
             if (!process.waitFor(60, TimeUnit.SECONDS)) {
                 process.destroyForcibly();
-                throw new IOException("tempo esgotado: " + command);
+                throw new IOException(tr("Истекло время ожидания: ", "Timed out: ") + command);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -41,7 +43,7 @@ public final class WindowsCommandRunner {
                 + (quotedArguments.isEmpty() ? "" : " -ArgumentList " + String.join(",", quotedArguments))
                 + " -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode } catch { exit "
                 + EXIT_CODE_WHEN_USER_DENIED_UAC + " }";
-        LOG.info("Executando como administrador: {} {}", executable, arguments);
+        LOG.info(tr("Запуск от администратора: {} {}", "Running as administrator: {} {}"), executable, arguments);
         CommandResult result = runAndCaptureOutput(List.of("powershell.exe", "-NoProfile", "-NonInteractive",
                 "-ExecutionPolicy", "Bypass", "-Command", script));
         return result.exitCode();

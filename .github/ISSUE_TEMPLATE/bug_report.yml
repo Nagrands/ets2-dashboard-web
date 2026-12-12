@@ -1,5 +1,5 @@
-name: Bug report / Relatar bug
-description: Something is not working / Algo não está funcionando
+name: Bug report / Ошибка
+description: Something is not working / Что-то не работает
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -7,20 +7,20 @@ body:
     attributes:
       value: |
         Thanks for reporting! Please fill in as much as you can.
-        Obrigado por relatar! Preencha o máximo que puder.
+        Опишите проблему как можно подробнее.
   - type: textarea
     id: what-happened
     attributes:
-      label: What happened? / O que aconteceu?
-      description: Describe the problem and what you expected instead. / Descreva o problema e o que você esperava.
+      label: What happened? / Что случилось?
+      description: Describe the problem and what you expected instead. / Опишите проблему и ожидаемое поведение.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce / Passos para reproduzir
+      label: Steps to reproduce / Как повторить ошибку
       placeholder: |
-        1. Open ets2-painel-web.exe
+        1. Open ets2-dashboard-web.exe
         2. Open the skin ...
         3. Tap the button ...
     validations:
@@ -28,19 +28,19 @@ body:
   - type: input
     id: version
     attributes:
-      label: Program version / Versão do programa
-      description: Shown in the window title. / Aparece no título da janela.
+      label: Program version / Версия приложения
+      description: Shown in the window title. / Указана в заголовке окна.
       placeholder: "5.0.0"
     validations:
       required: true
   - type: dropdown
     id: game
     attributes:
-      label: Game / Jogo
+      label: Game / Игра
       options:
         - Euro Truck Simulator 2
         - American Truck Simulator
-        - Both / Os dois
+        - Both / Обе
     validations:
       required: true
   - type: input
@@ -51,16 +51,16 @@ body:
   - type: input
     id: device
     attributes:
-      label: Dashboard device and browser / Aparelho e navegador do painel
+      label: Dashboard device and browser / Устройство и браузер
       placeholder: "iPad 9, Safari"
   - type: input
     id: windows
     attributes:
-      label: Windows version / Versão do Windows
+      label: Windows version / Версия Windows
       placeholder: "Windows 11 23H2"
   - type: textarea
     id: log
     attributes:
-      label: Log (ets2-painel-web.log)
-      description: Paste the relevant lines from the log in the program folder. / Cole as linhas relevantes do log que fica na pasta do programa.
+      label: Log (ets2-dashboard-web.log)
+      description: Paste the relevant lines from the log in the program folder. / Приложите нужные строки без личных данных.
       render: text

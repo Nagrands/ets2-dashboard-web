@@ -9,6 +9,10 @@
                     $.when(Telemetry.Configuration.getInstance().initialized).done(function (config) {
                         _this.config = config;
                         _this.skinConfig = config.getSkinConfiguration();
+                        if (!_this.skinConfig) {
+                            location.replace('/');
+                            return;
+                        }
                         _this.initializeViewport();
                         _this.initializeDashboard();
                     });
@@ -18,15 +22,16 @@
                     var ie = /Trident/.test(navigator.userAgent);
                     var firefox = /Firefox/i.test(navigator.userAgent);
                     var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-
-                    if (ios && !Telemetry.Configuration.isCordovaAvailable()) {
-                        setInterval(function () {
-                            window.location.href = "/";
-                            window.setTimeout(function () {
-                                window["stop"]();
-                            }, 0);
-                        }, 30000);
+                    bindLanguage();
+                    document.querySelector('#toolbar a').textContent = tr('‹ Меню', '‹ Menu');
+                    const list = document.querySelector('#panel');
+                    list.setAttribute('aria-label', tr('Панель', 'Dashboard'));
+                    for (const skin of this.config.skins) {
+                        list.add(new Option(panelTitle(skin), skin.name));
                     }
+                    list.value = this.skinConfig.name;
+                    list.onchange = () => DashboardPrefs.open(list.value);
+                    document.title = panelTitle(this.skinConfig) + ' · ETS2 Dashboard Web';
 
                     if (this.skinConfig.width < 1 || this.skinConfig.height < 1) {
                         return;
@@ -67,9 +72,11 @@
 
                 App.prototype.initializeDashboard = function () {
                     var _this = this;
-                    var skinCssUrl = this.config.getSkinResourceUrl(this.skinConfig, 'dashboard.css');
-                    var skinHtmlUrl = this.config.getSkinResourceUrl(this.skinConfig, 'dashboard.html');
-                    var skinJsUrl = this.config.getSkinResourceUrl(this.skinConfig, 'dashboard.js');
+                    // The three modern panels share one renderer and control surface.
+                    const resources = Object.hasOwn(modernPanels, this.skinConfig.name) ? {name:'modern'} : this.skinConfig;
+                    var skinCssUrl = this.config.getSkinResourceUrl(resources, 'dashboard.css');
+                    var skinHtmlUrl = this.config.getSkinResourceUrl(resources, 'dashboard.html');
+                    var skinJsUrl = this.config.getSkinResourceUrl(resources, 'dashboard.js');
 
                     $("head link[rel='stylesheet']").last().after('<link rel="stylesheet" href="' + skinCssUrl + '" type="text/css">');
 
@@ -91,6 +98,7 @@
                             });
                         }
                         _this.dashboard = new Funbit.Ets.Telemetry.Dashboard(Telemetry.Configuration.getUrl('/api/ets2/telemetry'), _this.skinConfig);
+                        DashboardPrefs.save('panel', _this.skinConfig.name);
                     }).fail(function () {
                         alert(Telemetry.Strings.dashboardHtmlLoadFailed + _this.skinConfig.name);
                     });

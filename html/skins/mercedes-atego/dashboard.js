@@ -63,7 +63,7 @@
         s.push('<line x1="840" y1="455" x2="1080" y2="455" stroke="#2d3135" stroke-width="2"/>');
         s.push(k.icon('road', 855, 490, DIM, null, 0.6));
         s.push('<text x="880" y="500" font-size="26" fill="' + SILVER + '"><tspan id="c-dist">--</tspan><tspan font-size="16" fill="' + DIM + '"> ' + k.u.dist + '</tspan></text>');
-        s.push('<text x="1080" y="500" text-anchor="end" font-size="26" fill="' + SILVER + '"><tspan id="c-eta">--:--</tspan><tspan font-size="16" fill="' + DIM + '"> h</tspan></text>');
+        s.push('<text x="1080" y="500" text-anchor="end" font-size="26" fill="' + SILVER + '"><tspan id="c-eta">--:--</tspan><tspan font-size="16" fill="' + DIM + '">' + tr(' ч', ' h') + '</tspan></text>');
         s.push('<g class="cl-trip-reset"><rect x="830" y="515" width="140" height="56" fill="transparent"/>' +
             '<text x="840" y="555" font-size="24" fill="' + SILVER + '"><tspan font-size="16" fill="' + DIM + '">T1 </tspan><tspan id="c-tripVal">0</tspan></text></g>');
         s.push('<text x="1080" y="555" text-anchor="end" font-size="24" fill="' + SILVER + '"><tspan id="c-odo">0</tspan><tspan font-size="16" fill="' + DIM + '"> ' + k.u.dist + '</tspan></text>');

@@ -9,10 +9,17 @@
   -o-transform-origin: left top;
   -webkit-transform-origin: left top;
   transform-origin: left top;
-  -moz-transform: scale(1);
-  -ms-transform: scale(1);
-  -o-transform: scale(1);
-  -webkit-transform: scale(1);
-  transform: scale(1);
   overflow: hidden;
 }
+
+#toolbar {
+  position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;
+  height:44px;gap:8px;padding:0 12px;color-scheme:dark;background:#0b1017;
+  font:500 14px system-ui,sans-serif;border-bottom:1px solid #253344
+}
+#toolbar a,#toolbar select {color:#dae5f4;font:inherit;min-width:0;background:#16212e;border:1px solid #334051;border-radius:8px;padding:6px}
+#toolbar a {color:#69e4cd;white-space:nowrap;text-decoration:none}
+#toolbar #panel {margin-right:auto;max-width:50vw}
+#toolbar #language {flex:none}
+html.cl-kit body .dashboard {top:44px!important;height:calc(100% - 44px)!important}
+#cl-status:not(:empty){background:#0b1017e8;padding:.5em 0;color:#ffca76}

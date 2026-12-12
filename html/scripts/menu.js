@@ -1,111 +1,83 @@
-﻿var Funbit;
-(function (Funbit) {
-    (function (Ets) {
-        (function (Telemetry) {
-            var Menu = (function () {
-                function Menu() {
-                    var _this = this;
-                    $.when(Telemetry.Configuration.getInstance().initialized).done(function (config) {
-                        _this.config = config;
-                        _this.initializeEvents();
-                        _this.buildSkinTable([]);
-                        if (!config.serverIp) {
-                            _this.promptServerIp();
-                        } else {
-                            $('.server-ip').html(config.serverIp);
-                            _this.connectToServer();
-                        }
-                    });
-                }
-                Menu.prototype.buildSkinTable = function (skins) {
-                    var $tableSkins = $('table.skins');
-                    $tableSkins.empty();
-                    if (skins.length == 0) {
-                        $tableSkins.append(doT.template($('#skin-empty-row-template').html())({}));
-                    } else {
-                        var skinTemplateDo = doT.template($('#skin-row-template').html());
-                        var html = '';
-                        for (var i = 0; i < skins.length; i++) {
-                            var skinConfig = skins[i];
-                            skinConfig.splashUrl = Telemetry.Configuration.getUrl("/skins/" + skinConfig.name + "/dashboard.jpg");
-                            html += skinTemplateDo(skinConfig);
-                        }
-                        $tableSkins.append(html);
-                    }
-                };
+'use strict';
 
-                Menu.prototype.connectToServer = function () {
-                    var _this = this;
-                    var serverIp = $('.server-ip').html();
-                    if (!serverIp)
-                        return;
-                    var $serverStatus = $('.server-status');
-                    $serverStatus.removeClass('connected').addClass('disconnected').html(Telemetry.Strings.connecting);
-                    this.buildSkinTable([]);
-                    this.config.reload(serverIp, function () {
-                        $serverStatus.removeClass('disconnected').addClass('connected').html(Telemetry.Strings.connected);
-                        _this.buildSkinTable(_this.config.skins);
-                        _this.showWhetherGameIsConnected();
-                    }, function () {
-                        $serverStatus.removeClass('connected').addClass('disconnected').html(Telemetry.Strings.disconnected);
-                        _this.buildSkinTable(_this.config.skins);
-                        _this.reconnectionTimer = setTimeout(_this.connectToServer.bind(_this, [$('.server-ip').html()]), 3000);
-                    });
-                };
+const find = selector => document.querySelector(selector);
+const T = Funbit.Ets.Telemetry;
+const config = T.Configuration.getInstance();
+const statusLine = find('#status');
+const dialog = find('dialog');
+bindLanguage();
+find('h1').textContent = tr('Приборные панели', 'Dashboards');
+find('#new-title').textContent = tr('Современные', 'Modern');
+find('#old-title').textContent = tr('Классические', 'Classic');
+find('label').textContent = T.Strings.enterServerIpMessage;
+find('#connect').textContent = tr('Подключиться', 'Connect');
+find('#cancel').textContent = tr('Отмена', 'Cancel');
+find('#cancel').onclick = () => dialog.close();
+find('#server').textContent = location.host;
+find('#server').onclick = () => {
+    find('#host').value = location.hostname;
+    dialog.showModal();
+};
+find('form').onsubmit = event => {
+    event.preventDefault();
+    const host = find('#host').value.trim();
+    if (host === location.hostname) dialog.close();
+    else location.assign('http://' + host + ':25555/');
+};
 
-                Menu.prototype.showWhetherGameIsConnected = function () {
-                    var $serverStatus = $('.server-status');
-                    $.ajax({
-                        url: Telemetry.Configuration.getUrl('/api/ets2/telemetry'),
-                        dataType: 'json',
-                        cache: false,
-                        timeout: 3000
-                    }).done(function (data) {
-                        if (!$serverStatus.hasClass('connected'))
-                            return;
-                        var jogo = data && data.game && data.game.connected;
-                        $serverStatus.html(Telemetry.Strings.connected + (jogo ? ' — jogo aberto' : ' — aguardando o jogo'));
-                    });
-                };
-
-                Menu.prototype.promptServerIp = function () {
-                    var ip = prompt(Telemetry.Strings.enterServerIpMessage, this.config.serverIp);
-                    if (!ip)
-                        return;
-                    var correct = /^[a-zA-Z0-9\.\-]+$/.test(ip);
-                    if (!correct) {
-                        alert(Telemetry.Strings.incorrectServerIpFormat);
-                    } else {
-                        $('.server-ip').html(ip);
-                        this.connectToServer();
-                    }
-                };
-
-                Menu.prototype.initializeEvents = function () {
-                    var _this = this;
-                    $(document).on('click', 'td.skin-image,td.skin-desc', function (e) {
-                        var $this = $(e.currentTarget);
-                        var skinName = $this.closest('tr').data('name');
-                        var dashboardHostUrl = Telemetry.Configuration.getUrl("/dashboard-host.html?skin=" + skinName + "&ip=" + _this.config.serverIp);
-                        window.location.href = dashboardHostUrl;
-                    });
-                    $('.edit-server-ip').click(function () {
-                        _this.promptServerIp();
-                    });
-                };
-                return Menu;
-            })();
-            Telemetry.Menu = Menu;
-        })(Ets.Telemetry || (Ets.Telemetry = {}));
-        var Telemetry = Ets.Telemetry;
-    })(Funbit.Ets || (Funbit.Ets = {}));
-    var Ets = Funbit.Ets;
-})(Funbit || (Funbit = {}));
-
-if (Funbit.Ets.Telemetry.Configuration.isCordovaAvailable()) {
-    $(document).on('deviceready', function () {
-        Funbit.Ets.Telemetry.Menu.instance = new Funbit.Ets.Telemetry.Menu();
-    });
-} else {
-    Funbit.Ets.Telemetry.Menu.instance = new Funbit.Ets.Telemetry.Menu();
+function showPanels(skins) {
+    for (const skin of skins) {
+        const modern = Object.hasOwn(modernPanels, skin.name);
+        const card = document.createElement('button');
+        card.className = 'card';
+        const img = new Image();
+        img.alt = '';
+        img.loading = 'lazy';
+        img.src = '/skins/' + encodeURIComponent(skin.name) + (language === 'en' ? '/dashboard.en.jpg' : '/dashboard.jpg');
+        img.onerror = () => { img.onerror = null; img.src = img.src.replace('.en.jpg', '.jpg'); };
+        const title = document.createElement('strong');
+        title.textContent = panelTitle(skin);
+        const credit = document.createElement('small');
+        credit.textContent = modern ? {
+            digital: tr('Скорость и запас топлива', 'Speed and fuel level'),
+            gauges: tr('Спидометр и тахометр', 'Speedometer and tachometer'),
+            controls: tr('Крупные сенсорные кнопки', 'Large touch controls')
+        }[skin.name] : skin.author.replace('redesenho SVG', tr('обновление SVG', 'SVG redesign'))
+            .replace('modelo do cluster-kit', tr('шаблон cluster-kit', 'cluster-kit template'));
+        card.append(img, title, credit);
+        card.onclick = () => DashboardPrefs.open(skin.name);
+        find(modern ? '#modern' : '#classic').append(card);
+        if (skin.name === DashboardPrefs.read('panel')) {
+            const resume = find('#resume');
+            resume.hidden = false;
+            resume.textContent = tr('Открыть снова · ', 'Resume · ') + title.textContent;
+            resume.onclick = card.onclick;
+        }
+    }
 }
+
+async function checkGame() {
+    try {
+        const response = await fetch('/api/ets2/telemetry', {cache:'no-store', signal: AbortSignal.timeout(4000)});
+        if (!response.ok) throw Error();
+        const active = (await response.json()).game?.connected;
+        statusLine.classList.toggle('live', !!active);
+        statusLine.textContent = active ? tr('Игра подключена', 'Game connected') : T.Strings.connectedAndWaitingForDrive;
+    } catch {
+        statusLine.classList.remove('live');
+        statusLine.textContent = T.Strings.disconnectedFromServer;
+    }
+    setTimeout(checkGame, 5000);
+}
+
+function load() {
+    if (!config.skins.length) {
+        statusLine.textContent = T.Strings.couldNotConnectToServer;
+        setTimeout(() => config.reload(location.hostname, load, load), 3000);
+        return;
+    }
+    showPanels(config.skins);
+    checkGame();
+}
+statusLine.textContent = T.Strings.connecting;
+config.initialized.done(load);

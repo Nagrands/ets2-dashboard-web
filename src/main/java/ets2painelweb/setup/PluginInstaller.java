@@ -1,5 +1,7 @@
 package ets2painelweb.setup;
 
+import static ets2painelweb.Language.tr;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -70,7 +72,7 @@ public final class PluginInstaller {
 
     public void install(Path gamePath) throws IOException {
         Path target = pluginDllInsideGame(gamePath);
-        LOG.info("Copiando plugin para {}", target);
+        LOG.info(tr("Копирование плагина в {}", "Copying plugin to {}"), target);
         try {
             Files.createDirectories(target.getParent());
             Files.copy(bundledDll, target, StandardCopyOption.REPLACE_EXISTING);
@@ -83,7 +85,7 @@ public final class PluginInstaller {
         int exitCode = WindowsCommandRunner.runAsAdministratorWithUacPromptAndWait("cmd.exe", List.of("/c",
                 "mkdir \"" + target.getParent() + "\" 2>nul & copy /y \"" + bundledDll + "\" \"" + target + "\""));
         if (exitCode != 0 || !Files.isRegularFile(target))
-            throw new IOException("Sem permissao para copiar o plugin para " + target, cause);
+            throw new IOException(tr("Нет прав для копирования плагина в ", "Permission denied copying plugin to ") + target, cause);
     }
 
     public void uninstallByRenamingToBackup(String gamePath) throws IOException {
@@ -91,13 +93,13 @@ public final class PluginInstaller {
         Path dll = pluginDllInsideGame(Paths.get(gamePath));
         if (!Files.exists(dll)) return;
         Path backup = dll.resolveSibling(BACKUP_NAME_AFTER_UNINSTALL);
-        LOG.info("Removendo plugin de {}", dll);
+        LOG.info(tr("Удаление плагина из {}", "Removing plugin from {}"), dll);
         try {
             Files.move(dll, backup, StandardCopyOption.REPLACE_EXISTING);
         } catch (AccessDeniedException e) {
             int exitCode = WindowsCommandRunner.runAsAdministratorWithUacPromptAndWait("cmd.exe",
                     List.of("/c", "move /y \"" + dll + "\" \"" + backup + "\""));
-            if (exitCode != 0) throw new IOException("Sem permissao para remover " + dll, e);
+            if (exitCode != 0) throw new IOException(tr("Нет прав для удаления ", "Permission denied removing ") + dll, e);
         }
     }
 

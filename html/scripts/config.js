@@ -7,22 +7,20 @@
             var Strings = (function () {
                 function Strings() {
                 }
-                Strings.dashboardHtmlLoadFailed = 'Falha ao carregar o dashboard.html da skin: ';
-
-                Strings.connecting = 'Conectando...';
-                Strings.connected = 'Conectado';
-                Strings.disconnected = 'Desconectado';
-                Strings.enterServerIpMessage = 'Digite o IP do PC do jogo (aa.bb.cc.dd)';
-                Strings.incorrectServerIpFormat = 'O IP ou nome do servidor digitado tem formato incorreto.';
-
-                Strings.dayOfTheWeek = [
-                    'Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'
-                ];
-                Strings.noTimeLeft = 'Atrasado';
-                Strings.disconnectedFromServer = 'Desconectado do servidor';
-                Strings.couldNotConnectToServer = 'Sem conexão com o servidor';
-                Strings.connectedAndWaitingForDrive = 'Conectado, aguardando o jogo...';
-                Strings.connectingToServer = 'Conectando ao servidor...';
+                Strings.dashboardHtmlLoadFailed = tr('Ошибка загрузки панели: ', 'Could not load dashboard: ');
+                Strings.connecting = tr('Подключение…', 'Connecting…');
+                Strings.connected = tr('Подключено', 'Connected');
+                Strings.disconnected = tr('Нет подключения', 'Disconnected');
+                Strings.enterServerIpMessage = tr('IP или имя игрового компьютера', 'Gaming PC address or hostname');
+                Strings.incorrectServerIpFormat = tr('Неверный адрес', 'Invalid address');
+                Strings.dayOfTheWeek = tr(
+                    ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'],
+                    ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']);
+                Strings.noTimeLeft = tr('Просрочено', 'Overdue');
+                Strings.disconnectedFromServer = tr('Связь с сервером потеряна', 'Disconnected from server');
+                Strings.couldNotConnectToServer = tr('Сервер недоступен или нет панелей', 'Server unavailable or no dashboards installed');
+                Strings.connectedAndWaitingForDrive = tr('Сервер подключён · Ожидание игры', 'Server online · Waiting for game');
+                Strings.connectingToServer = tr('Подключение к серверу…', 'Connecting to server…');
                 return Strings;
             })();
             Telemetry.Strings = Strings;

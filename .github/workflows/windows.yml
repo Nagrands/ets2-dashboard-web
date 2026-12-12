@@ -1,0 +1,50 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Test and build Windows application
+        shell: cmd
+        run: call build.bat
+      - name: Verify the freshly built archive
+        shell: pwsh
+        run: |
+          $zip = 'download/ets2-dashboard-web-windows-x64.zip'
+          Expand-Archive -LiteralPath $zip -DestinationPath verified
+          $app = 'verified/ets2-dashboard-web'
+          foreach ($file in @('ets2-dashboard-web.exe','runtime/bin/server/jvm.dll',
+              'app/ets2-dashboard-web.jar','config/keys.json','config/app.properties',
+              'plugins/ets2-telemetry-server.dll','html/index.html','html/scripts/language.js',
+              'html/skins/modern/dashboard.js','README.md','README.en.md','LICENSE')) {
+            if (!(Test-Path "$app/$file" -PathType Leaf)) { throw "Missing $file" }
+          }
+          if (Test-Path "$app/config/settings.json") { throw 'Local settings in package' }
+          Get-ChildItem html/skins/*/config.json | ForEach-Object {
+            $name = $_.Directory.Name
+            foreach ($file in @('config.json','dashboard.jpg','dashboard.en.jpg')) {
+              if (!(Test-Path "$app/html/skins/$name/$file")) { throw "Missing $name/$file" }
+            }
+          }
+          Get-FileHash $zip
+      # Actions packages the verified directory once so the download contains the app directly.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ets2-dashboard-web-windows-x64
+          path: verified/
+          if-no-files-found: error
+          retention-days: 30

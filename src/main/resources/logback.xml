@@ -1,5 +1,5 @@
 <configuration>
-    <property name="LOG_FILE" value="${ets2painelweb.logfile:-ets2-painel-web.log}"/>
+    <property name="LOG_FILE" value="${ets2painelweb.logfile:-ets2-dashboard-web.log}"/>
 
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_FILE}</file>

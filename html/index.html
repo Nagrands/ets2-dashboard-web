@@ -1,61 +1,39 @@
-﻿<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="ru">
 <head>
-    <meta charset="utf-8">
-    <title>ETS2 Painel Web</title>
-    <link rel="apple-touch-icon" href="images/app-icon.png"/>
-    <link rel="shortcut icon" href="images/app-icon.png">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge;"/>
-    <link rel="stylesheet" href="index.css"/>
-    <meta id="viewport" name="viewport" content="initial-scale=1, maximum-scale=1, user-scalable=no"/>
-    <meta name="apple-mobile-web-app-capable" content="yes"/>
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1017">
+  <title>ETS2 Dashboard Web</title>
+  <link rel="icon" href="images/app-icon.png">
+  <link rel="apple-touch-icon" href="images/app-icon.png">
+  <link rel="stylesheet" href="index.css">
 </head>
 <body>
-    <header><h1><img class="app-icon" src="images/app-icon.png" /> ETS2 Painel Web</h1></header>
-    <table class="settings">
-        <tr>
-            <th>Servidor:</th>
-            <td>
-                <span class="server-ip"></span>
-                <input class="edit-server-ip" type="button" value="Editar"/>
-            </td>
-        </tr>
-        <tr>
-            <th>Status:</th>
-            <td class="server-status disconnected">Conectando...</td>
-        </tr>
-    </table>
-    <h2>Escolha uma skin</h2>
-    <table class="skins"></table>
-    <footer>ETS2 Painel Web %SERVER_VERSION%<br/>baseado no ETS2 Telemetry Server de Funbit</footer>
-    <script id="skin-empty-row-template" type="text/html">
-        <tr>
-            <td class="skin-empty">Nenhuma skin disponível.<br/>Conecte-se ao servidor primeiro.</td>
-        </tr>
-    </script>
-    <script id="skin-row-template" type="text/html">
-        <tr data-name="{{=it.name}}">
-            <td class="skin-image">
-                <img src="{{=it.splashUrl}}" />
-            </td>
-            <td class="skin-desc">
-                <div><strong>Skin</strong>: {{=it.title}}</div>
-                <div><strong>Autor</strong>: {{=it.author}}</div>
-                {{? it.width === -1 && it.height === -1}}
-                <div><strong>Tamanho</strong>: responsivo</div>
-                {{??}}
-                <div><strong>Tamanho</strong>: {{=it.width}} x {{=it.height}}</div>
-                {{?}}
-            </td>
-        </tr>
-    </script>
-    <script src="scripts/jquery.min.js"></script>
-    <script src="cordova.js"></script>
-    <script src="scripts/platformOverrides.js"></script>
-    <script src="scripts/doT.js"></script>
-    <script src="scripts/config.js"></script>
-    <script src="scripts/menu.js"></script>
+  <header>
+    <div class="brand"><img src="images/app-icon.png" alt="" width="34" height="34"> ETS2 Dashboard Web</div>
+    <select id="language"><option value="ru">Русский</option><option value="en">English</option></select>
+  </header>
+  <main>
+    <div class="connection">
+      <span id="status" role="status"></span>
+      <button id="server" type="button"></button>
+    </div>
+    <div class="heading"><h1></h1><button id="resume" hidden></button></div>
+    <section><h2 id="new-title"></h2><div class="cards" id="modern"></div></section>
+    <section><h2 id="old-title"></h2><div class="cards" id="classic"></div></section>
+  </main>
+  <footer>ETS2 Dashboard Web %SERVER_VERSION% · ETS2 Painel Web / ETS2 Telemetry Server · Funbit</footer>
+  <dialog>
+    <form>
+      <label for="host"></label>
+      <input id="host" required pattern="[a-zA-Z0-9.\-]+" autocomplete="off" spellcheck="false">
+      <div><button id="cancel" type="button"></button><button id="connect"></button></div>
+    </form>
+  </dialog>
+  <script src="scripts/jquery.min.js"></script>
+  <script src="scripts/language.js"></script>
+  <script src="scripts/config.js"></script>
+  <script src="scripts/menu.js"></script>
 </body>
 </html>

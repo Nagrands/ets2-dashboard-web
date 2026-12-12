@@ -1,5 +1,7 @@
 package ets2painelweb.telemetry;
 
+import static ets2painelweb.Language.tr;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -47,7 +49,7 @@ public final class TelemetryStructLayout {
 
     static TelemetryStructLayout loadResource(String resource) {
         try (InputStream in = TelemetryStructLayout.class.getResourceAsStream(resource)) {
-            if (in == null) throw new IllegalStateException("recurso nao encontrado: " + resource);
+            if (in == null) throw new IllegalStateException(tr("Не найден ресурс: ", "Resource not found: ") + resource);
             JsonNode root = new ObjectMapper().readTree(in);
             Map<String, Field> fieldsByName = new LinkedHashMap<>();
             for (JsonNode node : root.get("fields")) {
@@ -70,7 +72,7 @@ public final class TelemetryStructLayout {
 
     public Field field(String name) {
         Field field = fields.get(name);
-        if (field == null) throw new IllegalArgumentException("campo desconhecido na telemetria: " + name);
+        if (field == null) throw new IllegalArgumentException(tr("Неизвестное поле телеметрии: ", "Unknown telemetry field: ") + name);
         return field;
     }
 }

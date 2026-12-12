@@ -1,5 +1,7 @@
 package ets2painelweb.telemetry;
 
+import static ets2painelweb.Language.tr;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ets2painelweb.config.AppConfig;
 import org.slf4j.Logger;
@@ -31,7 +33,7 @@ public class TelemetryJsonSource implements AutoCloseable {
             try {
                 return Files.readString(config.testTelemetryFile(), StandardCharsets.UTF_8);
             } catch (IOException e) {
-                LOG.error("Nao foi possivel ler {}", config.testTelemetryFile(), e);
+                LOG.error(tr("Не удалось прочитать {}", "Could not read {}"), config.testTelemetryFile(), e);
             }
         }
         try {

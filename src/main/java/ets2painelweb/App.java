@@ -1,5 +1,7 @@
 package ets2painelweb;
 
+import static ets2painelweb.Language.tr;
+
 import ets2painelweb.broadcast.TelemetryBroadcaster;
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.config.PersistedSettings;
@@ -37,13 +39,14 @@ public final class App {
     public static void main(String[] args) throws Exception {
         List<String> arguments = Arrays.asList(args);
         Path programDirectory = AppConfig.detectProgramDirectory();
-        System.setProperty("ets2painelweb.logfile", programDirectory.resolve("ets2-painel-web.log").toString());
+        System.setProperty("ets2painelweb.logfile", programDirectory.resolve("ets2-dashboard-web.log").toString());
         log = LoggerFactory.getLogger(App.class);
-        log.info("Iniciando ETS2 Painel Web {} em {} (Java {}, {})", AppConfig.version(), programDirectory,
-                System.getProperty("java.version"), System.getProperty("os.name"));
-
         AppConfig config = loadConfigWithCommandLineOverrides(programDirectory, arguments);
         PersistedSettings settings = PersistedSettings.load(config.settingsFile());
+        Language.select(settings.language);
+        log.info(tr("Запуск ETS2 Dashboard Web {} в {} (Java {}, {})", "Starting ETS2 Dashboard Web {} in {} (Java {}, {})"), AppConfig.version(), programDirectory,
+                System.getProperty("java.version"), System.getProperty("os.name"));
+
         boolean consoleOnly = arguments.contains(ARG_CONSOLE_ONLY_NO_WINDOW) || java.awt.GraphicsEnvironment.isHeadless();
 
         if (!consoleOnly) {
@@ -68,7 +71,7 @@ public final class App {
         try {
             whitelist = KeyActionWhitelist.load(config.keysFile());
         } catch (Exception e) {
-            log.error("keys.json invalido, usando teclas padrao", e);
+            log.error(tr("Ошибка keys.json, используются стандартные клавиши", "Invalid keys.json, using default keys"), e);
             whitelist = KeyActionWhitelist.defaults();
         }
         GameKeyPressService keys = new GameKeyPressService(whitelist, new WindowsScancodeKeySender(), config);
@@ -76,16 +79,16 @@ public final class App {
         try {
             web.start(config.port());
         } catch (Exception e) {
-            log.error("Falha ao abrir a porta {}", config.port(), e);
-            showFatalErrorAndExit(consoleOnly, "Nao foi possivel abrir a porta " + config.port() + ".\n"
-                    + "Ja existe outro programa (ou outra copia deste) usando a porta?\n\n" + e.getMessage());
+            log.error(tr("Ошибка открытия порта {}", "Failed to open port {}"), config.port(), e);
+            showFatalErrorAndExit(consoleOnly, tr("Не удалось открыть порт ", "Could not open port ") + config.port() + ".\n"
+                    + tr("Возможно, порт уже занят другой программой или копией сервера.\n\n", "Is another application or server instance already using this port?\n\n") + e.getMessage());
             return;
         }
         TelemetryBroadcaster broadcaster = new TelemetryBroadcaster(config, telemetry);
         broadcaster.start();
 
         Runnable shutdown = () -> {
-            log.info("Encerrando");
+            log.info(tr("Завершение работы", "Shutting down"));
             broadcaster.close();
             web.close();
             telemetry.close();
@@ -94,7 +97,7 @@ public final class App {
         if (consoleOnly) {
             keys.addKeyPressLogListener(System.out::println);
             Runtime.getRuntime().addShutdownHook(new Thread(shutdown));
-            System.out.println("ETS2 Painel Web rodando na porta " + config.port() + ". Ctrl+C para sair.");
+            System.out.println(tr("ETS2 Dashboard Web запущен на порту ", "ETS2 Dashboard Web running on port ") + config.port() + tr(". Для выхода нажмите Ctrl+C.", ". Press Ctrl+C to exit."));
             for (var network : Ipv4NetworkInterface.listActiveLocalNetworkFirst())
                 System.out.println("   http://" + network.ip() + ":" + config.port() + "/   (" + network.name() + ")");
             return;
@@ -113,8 +116,8 @@ public final class App {
                     () -> setup.installMissing(window[0], true),
                     () -> {
                         int answer = JOptionPane.showConfirmDialog(window[0],
-                                "Remover o plugin de telemetria dos jogos e a regra de firewall?",
-                                "Desinstalar", JOptionPane.YES_NO_OPTION);
+                                tr("Удалить плагин телеметрии из игр и правило брандмауэра?", "Remove the telemetry plugin from the games and delete the firewall rule?"),
+                                tr("Удаление", "Uninstall"), JOptionPane.YES_NO_OPTION);
                         if (answer == JOptionPane.YES_OPTION) setup.uninstallPluginsAndFirewallRule(window[0]);
                     },
                     exit);
@@ -145,7 +148,7 @@ public final class App {
         if (consoleOnly) {
             System.err.println(message);
         } else {
-            JOptionPane.showMessageDialog(null, message, "ETS2 Painel Web", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(null, message, "ETS2 Dashboard Web", JOptionPane.ERROR_MESSAGE);
         }
         System.exit(1);
     }

@@ -1,13 +1,45 @@
 {
-  "comentario": "acao -> scancode do teclado padrao (hexadecimal). Altere aqui se mudou os controles no jogo. Somente estas acoes sao aceitas.",
+  "comentario": "Названия действий и скан-коды клавиш / Action names and keyboard scancodes (hex)",
   "acoes": {
-    "parkbrake": { "scancode": "0x39", "tecla": "Espaco", "descricao": "freio de mao" },
-    "wiperup":   { "scancode": "0x19", "tecla": "P",      "descricao": "liga / aumenta limpador" },
-    "wiperdown": { "scancode": "0x2E", "tecla": "C",      "descricao": "reduz / desliga limpador" },
-    "trailer":   { "scancode": "0x14", "tecla": "T",      "descricao": "acoplar / desacoplar carreta" },
-    "hazard":    { "scancode": "0x21", "tecla": "F",      "descricao": "pisca-alerta" },
-    "startstop": { "scancode": "0x10", "tecla": "Q",      "descricao": "botao Start/Stop (toque)" },
-    "engine":    { "scancode": "0x12", "tecla": "E",      "descricao": "botao Start/Stop (segurar)" },
-    "ok":        { "scancode": "0x1C", "tecla": "Enter",  "descricao": "botao OK" }
+    "parkbrake": {
+      "scancode": "0x39",
+      "tecla": "Space",
+      "descricao": "Ручник / Parking brake"
+    },
+    "wiperup": {
+      "scancode": "0x19",
+      "tecla": "P",
+      "descricao": "Ускорить дворники / Wipers up"
+    },
+    "wiperdown": {
+      "scancode": "0x2E",
+      "tecla": "C",
+      "descricao": "Замедлить дворники / Wipers down"
+    },
+    "trailer": {
+      "scancode": "0x14",
+      "tecla": "T",
+      "descricao": "Прицеп / Trailer coupling"
+    },
+    "hazard": {
+      "scancode": "0x21",
+      "tecla": "F",
+      "descricao": "Аварийка / Hazards"
+    },
+    "startstop": {
+      "scancode": "0x10",
+      "tecla": "Q",
+      "descricao": "Зажигание / Ignition"
+    },
+    "engine": {
+      "scancode": "0x12",
+      "tecla": "E",
+      "descricao": "Двигатель / Engine"
+    },
+    "ok": {
+      "scancode": "0x1C",
+      "tecla": "Enter",
+      "descricao": "Подтвердить / Confirm"
+    }
   }
 }

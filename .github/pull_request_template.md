@@ -1,15 +1,10 @@
-## What does this PR do? / O que este PR faz?
+## Что меняется / Changes
 
-
-
-## Related issue / Issue relacionada
-
-Bug fixes must link the bug issue. / Correções de bug devem citar a issue do bug.
+## Связанная задача / Related issue
 
 Closes #
 
-## Checklist
+## Проверка / Verification
 
-- [ ] Bug fix: there is an open issue for the bug and it is linked above. / Correção de bug: existe uma issue aberta para o bug e ela está citada acima.
-- [ ] `mvnw.cmd test` passes. / `mvnw.cmd test` passa.
-- [ ] Tested in the browser with `--dados-teste` (if the dashboard changed). / Testado no navegador com `--dados-teste` (se o painel mudou).
+- [ ] Тесты / Tests — `mvnw.cmd test`
+- [ ] Веб-панели на обоих языках / Both dashboard languages — `--dados-teste`

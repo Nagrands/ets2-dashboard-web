@@ -265,14 +265,14 @@ var Cluster = (function () {
         var mph = this.mph;
         this.kmToCurrentUnit = mph ? MILES_PER_KM : 1;
         this.u = {
-            speed: mph ? 'mph' : 'km/h',
-            dist: mph ? 'mi' : 'km',
-            vol: mph ? 'gal' : 'l',
-            volLong: mph ? 'gal' : 'litros',
-            cons: mph ? 'mpg' : 'l/100km',
+            speed: mph ? 'mph' : tr('км/ч', 'km/h'),
+            dist: mph ? 'mi' : tr('км', 'km'),
+            vol: mph ? 'gal' : tr('л', 'L'),
+            volLong: mph ? 'gal' : tr('л', 'litres'),
+            cons: mph ? 'mpg' : tr('л/100км', 'L/100km'),
             temp: mph ? '°F' : '°C',
-            press: mph ? 'psi' : 'bar',
-            mass: mph ? 'lb' : 't'
+            press: mph ? 'psi' : tr('бар', 'bar'),
+            mass: mph ? 'lb' : tr('т', 't')
         };
     };
 
@@ -497,7 +497,7 @@ var Cluster = (function () {
         this.toggle('trailerOn', K.trailerAttached(data));
     };
 
-    K.weekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    K.weekdays = tr(['Вс','Пн','Вт','Ср','Чт','Пт','Сб'], ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']);
 
     Ctx.prototype.fillStandardTextsAndWarningLights = function (data) {
         var t = data.truck || {}, nav = data.navigation || {}, x = data.derived || {}, job = data.job || {};
@@ -537,7 +537,7 @@ var Cluster = (function () {
         this.setText('oilPress', this.mph ? Math.round(oil) : oil.toFixed(1));
         if (el.jobFrom || el.jobTo || el.income) {
             var has = !!job.destinationCity;
-            this.setText('jobFrom', has ? job.sourceCity + (job.sourceCompany ? ' · ' + job.sourceCompany : '') : 'Sem carga');
+            this.setText('jobFrom', has ? job.sourceCity + (job.sourceCompany ? ' · ' + job.sourceCompany : '') : tr('Без груза', 'No cargo'));
             this.setText('jobTo', has ? job.destinationCity + (job.destinationCompany ? ' · ' + job.destinationCompany : '') : '—');
             this.setText('income', has ? this.gameCurrencyText(job.income) : '—');
         }
@@ -622,7 +622,7 @@ var Cluster = (function () {
         }, 500);
 
         $('#cl-cluster').on('click', function () {
-            window.history.back();
+            location.assign('/');
         });
     };
 
@@ -856,10 +856,10 @@ var Cluster = (function () {
             '  <div id="k-startstop" class="k-ss">' +
             '    <div class="k-ss-face">' +
             '      <div class="k-ss-led"></div>' +
-            '      <div class="k-ss-text">START<br>STOP<small>ENGINE</small></div>' +
+            '      <div class="k-ss-text">' + tr('ПУСК<br>СТОП<small>МОТОР</small>', 'START<br>STOP<small>ENGINE</small>') + '</div>' +
             '    </div>' +
             '  </div>' +
-            '  <div class="k-label">' + lbl('startstop', 'START/STOP') + ' <span>Q · segurar E</span></div>' +
+            '  <div class="k-label">' + lbl('startstop', tr('ПУСК/СТОП', 'START/STOP')) + ' <span>' + tr('Q · удерж. E', 'Q · hold E') + '</span></div>' +
             '</div>' +
 
             '<div class="k-group">' +
@@ -867,7 +867,7 @@ var Cluster = (function () {
             '    <div class="k-pb-led"></div>' +
             '    <div class="k-pb-icon">' + KEYS.svg('-30 -24 60 48', K.icons.parkBrake(C)) + '</div>' +
             '  </div>' +
-            '  <div class="k-label">' + lbl('parkbrake', 'FREIO DE MÃO') + ' <span>Espaço</span></div>' +
+            '  <div class="k-label">' + lbl('parkbrake', tr('РУЧНИК', 'PARK BRAKE')) + ' <span>' + tr('Пробел', 'Space') + '</span></div>' +
             '</div>' +
 
             '<div class="k-group">' +
@@ -877,7 +877,7 @@ var Cluster = (function () {
                 '<path d="M0,-6 L9.5,10 L-9.5,10 Z" fill="none" stroke="' + C + '" stroke-width="3" stroke-linejoin="round"/>') + '</div>' +
             '    <div class="k-hz-grip"></div>' +
             '  </div>' +
-            '  <div class="k-label">' + lbl('hazard', 'PISCA-ALERTA') + ' <span>F</span></div>' +
+            '  <div class="k-label">' + lbl('hazard', tr('АВАРИЙКА', 'HAZARDS')) + ' <span>F</span></div>' +
             '</div>' +
 
             '<div class="k-group">' +
@@ -887,12 +887,12 @@ var Cluster = (function () {
             '      <div class="k-wiper-icon">' + wiperIcon + '</div>' +
             '    </div>' +
             '    <div class="k-rocker-half k-down" data-action="wiperdown">' +
-            '      <div class="k-wiper-text">WINDSHIELD<br>WIPER</div>' +
+            '      <div class="k-wiper-text">' + tr('СТЕКЛО<br>ОЧИСТИТЕЛЬ', 'WINDSHIELD<br>WIPER') + '</div>' +
             '      <div class="k-wiper-leds"><i></i><i></i><i></i></div>' +
             '      <span class="k-sign">&minus;</span>' +
             '    </div>' +
             '  </div>' +
-            '  <div class="k-label">' + lbl('wiper', 'LIMPADOR') + ' <span>P / C</span></div>' +
+            '  <div class="k-label">' + lbl('wiper', tr('ДВОРНИКИ', 'WIPERS')) + ' <span>P / C</span></div>' +
             '</div>' +
 
             '<div class="k-group">' +
@@ -900,11 +900,11 @@ var Cluster = (function () {
             '    <div class="k-tr-hole"></div>' +
             '    <div id="k-trailer" class="k-tr" data-action="trailer">' +
             '      <div class="k-tr-icon">' + trailerIcon + '</div>' +
-            '      <div id="k-trailer-text" class="k-tr-text">OFF</div>' +
+            '      <div id="k-trailer-text" class="k-tr-text">' + tr('ВЫКЛ', 'OFF') + '</div>' +
             '    </div>' +
             '    <div class="k-tr-hole"></div>' +
             '  </div>' +
-            '  <div class="k-label">' + lbl('trailer', 'CARRETA') + ' <span>T</span></div>' +
+            '  <div class="k-label">' + lbl('trailer', tr('ПРИЦЕП', 'TRAILER')) + ' <span>T</span></div>' +
             '</div>' +
 
             '<div class="k-group">' +
@@ -915,7 +915,7 @@ var Cluster = (function () {
             '</div>' +
 
             '</div>' +
-            '<div id="k-status" class="k-status"><i></i><span>Procurando o servidor…</span></div>' +
+            '<div id="k-status" class="k-status"><i></i><span>' + tr('Поиск сервера…', 'Finding server…') + '</span></div>' +
             '</div>';
 
         var $c = $('#cl-controls');
@@ -986,12 +986,12 @@ var Cluster = (function () {
     };
 
     KEYS.msg = {
-        ready: 'Botões prontos',
-        noFocus: 'Servidor conectado. Deixe o jogo em primeiro plano no PC',
-        notSent: 'Tecla não enviada: o jogo não está em primeiro plano no PC',
-        offline: 'Servidor não encontrado: abra o ets2-painel-web.exe no PC do jogo',
-        forbidden: 'Botões bloqueados: este aparelho não está na rede local do PC do jogo',
-        unknown: 'Ação desconhecida pelo servidor: atualize o ets2-painel-web.exe'
+        ready: tr('Кнопки готовы', 'Controls ready'),
+        noFocus: tr('Переключитесь на окно игры на ПК', 'Bring the game to the foreground on the PC'),
+        notSent: tr('Клавиша не отправлена. Откройте окно игры', 'Key not sent. Bring the game to the foreground'),
+        offline: tr('Запустите ETS2 Dashboard Web на игровом ПК', 'Start ETS2 Dashboard Web on the gaming PC'),
+        forbidden: tr('Подключитесь к локальной сети игрового ПК', 'Connect to the local network of the gaming PC'),
+        unknown: tr('Неизвестная команда. Обновите сервер', 'Unknown command. Update the server')
     };
 
     KEYS.setStatus = function (kind, text) {
@@ -1074,7 +1074,7 @@ var Cluster = (function () {
         KEYS.set('k-trailer', 'on', attached);
         if (KEYS.state.trailerText !== attached) {
             KEYS.state.trailerText = attached;
-            $('#k-trailer-text').text(attached ? 'ON' : 'OFF');
+            $('#k-trailer-text').text(attached ? tr('ВКЛ', 'ON') : tr('ВЫКЛ', 'OFF'));
         }
 
         if (Date.now() - KEYS.lastWiperPress > 2500) {

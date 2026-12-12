@@ -1,5 +1,7 @@
 package ets2painelweb.setup;
 
+import static ets2painelweb.Language.tr;
+
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.config.PersistedSettings;
 import org.slf4j.Logger;
@@ -43,17 +45,17 @@ public final class FirstRunSetup {
 
         if (!settings.firewallSetupHadErrors && !firewall.exists()) {
             int answer = JOptionPane.showConfirmDialog(owner,
-                    "Para o celular/tablet acessar o painel, o Windows precisa liberar a porta "
-                            + config.port() + " no Firewall (somente para a rede local).\n"
-                            + "O Windows vai pedir permissao de administrador. Liberar agora?",
-                    "Firewall", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+                    tr("Для доступа с телефона или планшета Windows нужно открыть порт ", "To connect a phone or tablet, Windows needs to open port ")
+                            + config.port() + tr(" в брандмауэре (только для локальной сети).\n", " in the firewall (local network only).\n")
+                            + tr("Windows запросит права администратора. Открыть порт сейчас?", "Windows will ask for administrator permission. Open the port now?"),
+                    tr("Брандмауэр", "Firewall"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (answer == JOptionPane.YES_OPTION) {
                 try {
                     firewall.createAsAdministrator();
                 } catch (IOException e) {
-                    LOG.error("Firewall", e);
+                    LOG.error(tr("Брандмауэр", "Firewall"), e);
                     stopAskingAboutFirewall();
-                    JOptionPane.showMessageDialog(owner, e.getMessage(), "Firewall", JOptionPane.WARNING_MESSAGE);
+                    JOptionPane.showMessageDialog(owner, e.getMessage(), tr("Брандмауэр", "Firewall"), JOptionPane.WARNING_MESSAGE);
                 }
             } else {
                 stopAskingAboutFirewall();
@@ -78,24 +80,24 @@ public final class FirstRunSetup {
 
         while (gameFolder == null || !PluginInstaller.isGameFolder(gameFolder)) {
             int answer = JOptionPane.showConfirmDialog(owner,
-                    "Nao encontrei a pasta do " + game.steamFolderName + ".\n"
-                            + "Se voce nao tem este jogo, clique em Cancelar para pular.\n"
-                            + "Senao, clique em OK e escolha a pasta, por exemplo:\n"
+                    tr("Не найдена папка игры ", "Game folder not found for ") + game.steamFolderName + ".\n"
+                            + tr("Если игры нет, нажмите «Отмена».\n", "If you do not own this game, click Cancel to skip it.\n")
+                            + tr("Иначе нажмите ОК и выберите папку, например:\n", "Otherwise click OK and select the folder, for example:\n")
                             + "D:\\STEAM\\steamapps\\common\\" + game.steamFolderName,
                     game.shortName, JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
             if (answer != JOptionPane.OK_OPTION) return PluginInstaller.GAME_NOT_OWNED_PATH_MARKER;
-            Optional<Path> chosen = askUserForFolder(owner, "Pasta do " + game.steamFolderName);
+            Optional<Path> chosen = askUserForFolder(owner, tr("Папка игры ", "Game folder for ") + game.steamFolderName);
             if (chosen.isEmpty()) return PluginInstaller.GAME_NOT_OWNED_PATH_MARKER;
             gameFolder = chosen.get();
         }
 
         try {
             plugins.install(gameFolder);
-            LOG.info("Plugin instalado no {} ({})", game.shortName, gameFolder);
+            LOG.info(tr("Установлен плагин для {} ({})", "Installed plugin for {} ({})"), game.shortName, gameFolder);
         } catch (IOException e) {
-            LOG.error("Falha ao instalar plugin no {}", game.shortName, e);
-            JOptionPane.showMessageDialog(owner, "Nao foi possivel instalar o plugin no " + game.steamFolderName
-                    + ":\n" + e.getMessage(), "Plugin", JOptionPane.ERROR_MESSAGE);
+            LOG.error(tr("Ошибка установки плагина для {}", "Plugin installation failed for {}"), game.shortName, e);
+            JOptionPane.showMessageDialog(owner, tr("Не удалось установить плагин для ", "Could not install plugin for ") + game.steamFolderName
+                    + ":\n" + e.getMessage(), tr("Плагин", "Plugin"), JOptionPane.ERROR_MESSAGE);
         }
         return gameFolder.toString();
     }
@@ -121,9 +123,9 @@ public final class FirstRunSetup {
         settings.firewallSetupHadErrors = false;
         settings.save();
         if (errors.length() > 0)
-            JOptionPane.showMessageDialog(owner, errors.toString(), "Desinstalar", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(owner, errors.toString(), tr("Удаление", "Uninstall"), JOptionPane.WARNING_MESSAGE);
         else
-            JOptionPane.showMessageDialog(owner, "Plugin e regra de firewall removidos.", "Desinstalar",
+            JOptionPane.showMessageDialog(owner, tr("Плагин и правило брандмауэра удалены.", "Plugin and firewall rule removed."), tr("Удаление", "Uninstall"),
                     JOptionPane.INFORMATION_MESSAGE);
     }
 

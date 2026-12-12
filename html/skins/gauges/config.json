@@ -1,0 +1,9 @@
+{
+  "config": {
+    "name": "gauges",
+    "title": "Gauges",
+    "author": "ETS2 Dashboard Web",
+    "width": -1,
+    "height": -1
+  }
+}

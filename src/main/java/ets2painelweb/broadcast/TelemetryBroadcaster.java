@@ -1,5 +1,7 @@
 package ets2painelweb.broadcast;
 
+import static ets2painelweb.Language.tr;
+
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.telemetry.TelemetryJsonSource;
 import org.slf4j.Logger;
@@ -43,7 +45,7 @@ public final class TelemetryBroadcaster implements AutoCloseable {
         });
         timer.scheduleWithFixedDelay(this::postTelemetryWithCredentialHeaders, config.broadcastRateSeconds(),
                 config.broadcastRateSeconds(), TimeUnit.SECONDS);
-        LOG.info("Broadcast ligado para {} a cada {} s", config.broadcastUrl(), config.broadcastRateSeconds());
+        LOG.info(tr("Передача в {} каждые {} с", "Broadcasting to {} every {} s"), config.broadcastUrl(), config.broadcastRateSeconds());
     }
 
     private void postTelemetryWithCredentialHeaders() {
@@ -57,7 +59,7 @@ public final class TelemetryBroadcaster implements AutoCloseable {
                     .build();
             http.send(request, HttpResponse.BodyHandlers.discarding());
         } catch (Exception e) {
-            LOG.error("Falha no broadcast: {}", e.toString());
+            LOG.error(tr("Ошибка передачи: {}", "Broadcast failed: {}"), e.toString());
         }
     }
 

@@ -13,3 +13,7 @@ settings.json
 .classpath
 .project
 .settings/
+
+.DS_Store
+download/*.zip
+node_modules/

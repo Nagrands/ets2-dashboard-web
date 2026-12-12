@@ -78,11 +78,11 @@
             return '<text x="830" y="' + y + '" font-size="22" fill="' + AMB + '" opacity="0.7">' + label + '</text>' +
                 '<text x="1090" y="' + y + '" text-anchor="end" font-size="26" fill="' + AMB + '"><tspan id="' + id + '">--</tspan> <tspan font-size="18">' + unit + '</tspan></text>';
         };
-        s.push(row(402, 'MEDIA', 'c-avg', k.u.cons));
-        s.push(row(442, 'AUTON.', 'c-range', k.u.dist));
-        s.push(row(482, 'ROTA', 'c-dist', k.u.dist));
-        s.push(row(522, 'TEMPO', 'c-eta', 'h'));
-        s.push(row(562, 'TEMPOMAT', 'c-cruise', k.u.speed));
+        s.push(row(402, tr('СРЕДН.', 'AVG'), 'c-avg', k.u.cons));
+        s.push(row(442, tr('ЗАПАС', 'RANGE'), 'c-range', k.u.dist));
+        s.push(row(482, tr('МАРШРУТ', 'ROUTE'), 'c-dist', k.u.dist));
+        s.push(row(522, tr('ВРЕМЯ', 'TIME'), 'c-eta', 'h'));
+        s.push(row(562, tr('КРУИЗ', 'CRUISE'), 'c-cruise', k.u.speed));
         s.push('</g>');
 
         s.push('<rect x="600" y="630" width="720" height="70" rx="14" fill="#08090a" stroke="#2b2f34" stroke-width="2"/>');

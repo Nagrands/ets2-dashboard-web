@@ -1,5 +1,7 @@
 package ets2painelweb.setup;
 
+import static ets2painelweb.Language.tr;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,27 +28,27 @@ public final class LocalSubnetFirewallRule {
                     List.of("netsh", "advfirewall", "firewall", "show", "rule", "name=" + ruleName()));
             return result.exitCode() == 0 && result.output().contains(String.valueOf(port));
         } catch (IOException e) {
-            LOG.warn("Nao foi possivel consultar o firewall: {}", e.getMessage());
+            LOG.warn(tr("Ошибка проверки брандмауэра: {}", "Firewall check failed: {}"), e.getMessage());
             return false;
         }
     }
 
     public void createAsAdministrator() throws IOException {
-        LOG.info("Criando regra de firewall '{}'", ruleName());
+        LOG.info(tr("Создание правила брандмауэра '{}'", "Creating firewall rule '{}'"), ruleName());
         int exitCode = WindowsCommandRunner.runAsAdministratorWithUacPromptAndWait("netsh.exe", List.of(
                 "advfirewall", "firewall", "add", "rule",
                 "name=\"" + ruleName() + "\"", "dir=in", "action=allow", "protocol=TCP",
                 "localport=" + port, "remoteip=localsubnet"));
         if (exitCode != 0)
-            throw new IOException("Nao foi possivel configurar o Firewall do Windows (codigo " + exitCode + ").\n"
-                    + "Se usa outro firewall, libere a porta TCP " + port + " manualmente.");
+            throw new IOException(tr("Ошибка настройки брандмауэра Windows (код ", "Windows Firewall setup failed (code ") + exitCode + ").\n"
+                    + tr("Если используется другой брандмауэр, откройте TCP-порт ", "If using another firewall, open TCP port ") + port + tr(" вручную.", " manually."));
     }
 
     public void deleteAsAdministrator() throws IOException {
-        LOG.info("Apagando regra de firewall '{}'", ruleName());
+        LOG.info(tr("Удаление правила брандмауэра '{}'", "Deleting firewall rule '{}'"), ruleName());
         int exitCode = WindowsCommandRunner.runAsAdministratorWithUacPromptAndWait("netsh.exe", List.of(
                 "advfirewall", "firewall", "delete", "rule", "name=\"" + ruleName() + "\""));
         if (exitCode != 0)
-            throw new IOException("Nao foi possivel apagar a regra do firewall (codigo " + exitCode + ").");
+            throw new IOException(tr("Не удалось удалить правило брандмауэра (код ", "Could not delete firewall rule (code ") + exitCode + ").");
     }
 }

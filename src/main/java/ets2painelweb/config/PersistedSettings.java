@@ -1,5 +1,7 @@
 package ets2painelweb.config;
 
+import static ets2painelweb.Language.tr;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -16,6 +18,7 @@ public final class PersistedSettings {
     private static final Logger LOG = LoggerFactory.getLogger(PersistedSettings.class);
     private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
+    public String language = "ru";
     public String ets2GamePath;
     public String atsGamePath;
     public String defaultNetworkInterface;
@@ -29,7 +32,7 @@ public final class PersistedSettings {
             try {
                 settings = JSON.readValue(file.toFile(), PersistedSettings.class);
             } catch (IOException e) {
-                LOG.warn("settings.json invalido, usando padroes: {}", e.getMessage());
+                LOG.warn(tr("Ошибка settings.json, использованы стандартные настройки: {}", "Invalid settings.json, using defaults: {}"), e.getMessage());
             }
         }
         if (settings == null) settings = new PersistedSettings();
@@ -43,7 +46,7 @@ public final class PersistedSettings {
             Files.createDirectories(file.getParent());
             JSON.writeValue(file.toFile(), this);
         } catch (IOException e) {
-            LOG.error("Nao foi possivel gravar {}", file, e);
+            LOG.error(tr("Не удалось записать {}", "Could not write {}"), file, e);
         }
     }
 }

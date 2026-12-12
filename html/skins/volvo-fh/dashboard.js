@@ -59,7 +59,7 @@
         s.push('<text x="880" y="461" font-size="30" fill="' + TXT + '"><tspan id="c-cruise">--</tspan><tspan font-size="18" fill="' + DIM + '" dx="6">' + k.u.speed + '</tspan></text>');
         s.push(k.icon('road', 850, 500, DIM, null, 0.7));
         s.push('<text x="880" y="511" font-size="30" fill="' + TXT + '"><tspan id="c-dist">--</tspan><tspan font-size="18" fill="' + DIM + '" dx="6">' + k.u.dist + '</tspan></text>');
-        s.push('<text x="1090" y="511" text-anchor="end" font-size="26" fill="' + TXT + '"><tspan id="c-eta">--:--</tspan><tspan font-size="18" fill="' + DIM + '"> h</tspan></text>');
+        s.push('<text x="1090" y="511" text-anchor="end" font-size="26" fill="' + TXT + '"><tspan id="c-eta">--:--</tspan><tspan font-size="18" fill="' + DIM + '">' + tr(' ч', ' h') + '</tspan></text>');
         s.push('<line x1="826" y1="535" x2="1094" y2="535" stroke="#2c3e55" stroke-width="2"/>');
         s.push('<g class="cl-trip-reset"><rect x="820" y="545" width="150" height="56" fill="transparent"/>' +
             '<text x="830" y="585" font-size="26" fill="' + TXT + '"><tspan font-size="18" fill="' + DIM + '">T1 </tspan><tspan id="c-tripVal">0</tspan></text></g>');

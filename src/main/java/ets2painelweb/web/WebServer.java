@@ -1,5 +1,7 @@
 package ets2painelweb.web;
 
+import static ets2painelweb.Language.tr;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -85,7 +87,7 @@ public final class WebServer implements AutoCloseable {
 
     public void start(int port) {
         app.start(port);
-        LOG.info("Servidor ouvindo na porta {}", port);
+        LOG.info(tr("Сервер слушает порт {}", "Listening on port {}"), port);
     }
 
     @Override
@@ -127,7 +129,7 @@ public final class WebServer implements AutoCloseable {
         });
         app.get("/api/<path>", ctx -> {
             ctx.status(HttpStatus.NOT_FOUND).contentType("application/json")
-                    .result("{\"ok\":false,\"erro\":\"rota invalida\"}");
+                    .json(java.util.Map.of("ok", false, "erro", tr("Неизвестный маршрут", "Invalid route")));
         });
 
         app.get("/", this::index);
@@ -151,7 +153,7 @@ public final class WebServer implements AutoCloseable {
     private void index(Context ctx) throws IOException {
         Path index = htmlDir.resolve("index.html");
         if (!Files.isRegularFile(index)) {
-            ctx.status(HttpStatus.NOT_FOUND).result("index.html nao encontrado em " + htmlDir);
+            ctx.status(HttpStatus.NOT_FOUND).result(tr("Файл index.html не найден в ", "Missing index.html in ") + htmlDir);
             return;
         }
         String html = Files.readString(index, StandardCharsets.UTF_8).replace(INDEX_VERSION_PLACEHOLDER, version);
@@ -175,7 +177,7 @@ public final class WebServer implements AutoCloseable {
                     JsonNode node = JSON.readTree(cfg.toFile()).get("config");
                     if (node != null) skins.add(node);
                 } catch (IOException e) {
-                    LOG.error("config.json invalido: {}", cfg, e);
+                    LOG.error(tr("Ошибка config.json: {}", "Invalid config.json: {}"), cfg, e);
                 }
             }
         }
@@ -188,7 +190,7 @@ public final class WebServer implements AutoCloseable {
     private void staticFile(Context ctx) throws IOException {
         Path file = resolveInsideHtmlDirOrNull(ctx.path());
         if (file == null || !Files.isRegularFile(file)) {
-            ctx.status(HttpStatus.NOT_FOUND).contentType("text/plain").result("Nao encontrado");
+            ctx.status(HttpStatus.NOT_FOUND).contentType("text/plain").result(tr("Не найдено", "Not found"));
             return;
         }
         String name = file.getFileName().toString();
@@ -228,7 +230,7 @@ public final class WebServer implements AutoCloseable {
     private static void error(Context ctx, GameKeyPressService.Result r) {
         ObjectNode n = JSON.createObjectNode();
         n.put("ok", false);
-        n.put("erro", r.message);
+        n.put("erro", r.message());
         noCache(ctx);
         ctx.status(r.httpStatus).contentType("application/json").result(n.toString());
     }

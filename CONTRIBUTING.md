@@ -1,23 +1,9 @@
-# Contributing / Como contribuir
+# Как внести изменения / Contributing
 
-[English](#english) · [Português (BR)](#português-br)
+## Русский
+
+Сообщайте об ошибках и предлагайте функции через Issues. Для исправления создайте ветку, запустите `mvnw.cmd test` и откройте pull request в `main`. Укажите номер задачи, например `Closes #123`. Для изменений интерфейса проверьте русский и английский языки с `--dados-teste` и приложите снимки экрана без личных данных.
 
 ## English
 
-- **Bugs:** open an issue using the **Bug report** form before (or together with) any fix.
-- **Ideas:** open an issue using the **Suggestion** form.
-- **Code:** the `main` branch is protected. Nobody pushes to it directly.
-  1. Fork the repository (or create a branch, if you have access).
-  2. Make your change and run `mvnw.cmd test`.
-  3. Open a pull request to `main`. Bug fixes must link the bug issue (`Closes #123`).
-  4. The pull request is merged only after the maintainer (@igor-r-lobo) approves it.
-
-## Português (BR)
-
-- **Bugs:** abra uma issue pelo formulário **Bug report / Relatar bug** antes de (ou junto com) qualquer correção.
-- **Ideias:** abra uma issue pelo formulário **Suggestion / Sugestão**.
-- **Código:** a branch `main` é protegida. Ninguém envia commits direto para ela.
-  1. Faça um fork do repositório (ou crie uma branch, se tiver acesso).
-  2. Faça a alteração e rode `mvnw.cmd test`.
-  3. Abra um pull request para a `main`. Correções de bug devem citar a issue do bug (`Closes #123`).
-  4. O pull request só é mesclado depois da aprovação do mantenedor (@igor-r-lobo).
+Use Issues for bug reports and suggestions. Work on a branch, run `mvnw.cmd test` and open a pull request against `main`. Link the issue with `Closes #123`. For UI changes, test Russian and English with `--dados-teste` and include screenshots without personal information.

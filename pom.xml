@@ -5,11 +5,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>ets2painelweb</groupId>
-    <artifactId>ets2-painel-web</artifactId>
+    <artifactId>ets2-dashboard-web</artifactId>
     <version>5.0.0</version>
-    <name>ets2-painel-web</name>
-    <url>https://github.com/igor-r-lobo/ets2-painel-web</url>
-    <description>Servidor de telemetria ETS2/ATS + botoes do painel que acionam o jogo no PC</description>
+    <name>ets2-dashboard-web</name>
+    <url>https://github.com/Nagrands/ets2-dashboard-web</url>
+    <description>ETS2/ATS telemetry and dashboard controls</description>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
@@ -58,7 +58,7 @@
     </dependencies>
 
     <build>
-        <finalName>ets2-painel-web</finalName>
+        <finalName>ets2-dashboard-web</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

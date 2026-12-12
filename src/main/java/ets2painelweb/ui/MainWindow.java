@@ -1,5 +1,7 @@
 package ets2painelweb.ui;
 
+import static ets2painelweb.Language.tr;
+
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.config.PersistedSettings;
 import ets2painelweb.keys.GameKeyPressService;
@@ -45,7 +47,7 @@ public final class MainWindow extends JFrame {
 
     public MainWindow(AppConfig config, PersistedSettings settings, TelemetryJsonSource telemetry, GameKeyPressService keys,
                       Runnable onReinstall, Runnable onUninstall, Runnable onExit) {
-        super("ETS2 Painel Web Telemetry Server " + AppConfig.version());
+        super("ETS2 Dashboard Web " + AppConfig.version());
         this.config = config;
         this.settings = settings;
         this.telemetry = telemetry;
@@ -68,32 +70,52 @@ public final class MainWindow extends JFrame {
         setLocationRelativeTo(null);
 
         keys.addKeyPressLogListener(line -> SwingUtilities.invokeLater(() -> appendLog(line)));
+        interfaces.addActionListener(e -> onInterfaceChanged());
         loadInterfaces();
         setupTray(icon);
 
         new Timer(1000, e -> updateStatus()).start();
         updateStatus();
-        appendLog("Servidor iniciado na porta " + config.port() + ". Abra o endereco acima no celular ou tablet.");
+        appendLog(tr("Сервер запущен на порту ", "Server started on port ") + config.port() + tr(". Откройте адрес панели на телефоне или планшете.", ". Open the dashboard URL on your phone or tablet."));
         if (config.keysAnyWindow())
-            appendLog("ATENCAO: KeysAnyWindow=true, as teclas vao para QUALQUER janela ativa (modo de teste).");
+            appendLog(tr("Внимание! KeysAnyWindow=true. Клавиши отправляются в ЛЮБОЕ активное окно (тестовый режим).", "Warning! KeysAnyWindow=true sends keys to ANY active window (test mode)."));
     }
 
     private JMenuBar menu() {
         JMenuBar bar = new JMenuBar();
-        JMenu server = new JMenu("Servidor");
-        server.add(item("Abrir painel no navegador", () -> open(appUrl.getText())));
-        server.add(item("Abrir pasta do programa", () -> openFolder()));
+        JMenu server = new JMenu(tr("Сервер", "Server"));
+        server.add(item(tr("Открыть панель в браузере", "Open dashboard in browser"), () -> open(appUrl.getText())));
+        server.add(item(tr("Открыть папку приложения", "Open application folder"), () -> openFolder()));
         server.addSeparator();
-        server.add(item("Reinstalar plugin do jogo...", onReinstall));
-        server.add(item("Desinstalar (plugin e firewall)...", onUninstall));
+        server.add(item(tr("Переустановить плагин игры…", "Reinstall game plugin…"), onReinstall));
+        server.add(item(tr("Удалить плагин и правило брандмауэра…", "Remove plugin and firewall rule…"), onUninstall));
         server.addSeparator();
-        server.add(item("Sair", onExit));
-        JMenu help = new JMenu("Ajuda");
-        help.add(item("Leia-me", () -> open(config.home().resolve("README.pt-BR.md").toUri().toString())));
-        help.add(item("Formato da telemetria (JSON)", () -> open(apiUrl.getText())));
+        server.add(item(tr("Выход", "Exit"), onExit));
+        JMenu help = new JMenu(tr("Справка", "Help"));
+        help.add(item(tr("Руководство", "User guide"), () -> open(config.home().resolve(tr("README.md", "README.en.md")).toUri().toString())));
+        help.add(item(tr("Данные телеметрии (JSON)", "Telemetry data (JSON)"), () -> open(apiUrl.getText())));
         bar.add(server);
+        JMenu languages = new JMenu(tr("Язык", "Language"));
+        languages.add(item("Русский", () -> changeLanguage("ru")));
+        languages.add(item("English", () -> changeLanguage("en")));
+        bar.add(languages);
         bar.add(help);
         return bar;
+    }
+
+    private void changeLanguage(String language) {
+        if (language.equals(settings.language)) return;
+        settings.language = language;
+        settings.save();
+        ets2painelweb.Language.select(language);
+        removeTrayIcon();
+        trayIcon = null;
+        setJMenuBar(menu());
+        setContentPane(content());
+        interfaces.repaint();
+        updateStatus();
+        setupTray(getIconImage());
+        pack();
     }
 
     private JPanel content() {
@@ -110,20 +132,20 @@ public final class MainWindow extends JFrame {
         v.fill = GridBagConstraints.HORIZONTAL;
 
         statusLabel.setFont(statusLabel.getFont().deriveFont(Font.BOLD, 14f));
-        row(grid, l, v, 0, "Status:", statusLabel);
-        row(grid, l, v, 1, "Rede:", interfaces);
-        row(grid, l, v, 2, "IP deste PC:", ipLabel);
-        row(grid, l, v, 3, "Painel (celular/tablet):", appUrl);
-        row(grid, l, v, 4, "API de telemetria:", apiUrl);
+        row(grid, l, v, 0, tr("Статус:", "Status:"), statusLabel);
+        row(grid, l, v, 1, tr("Сеть:", "Network:"), interfaces);
+        row(grid, l, v, 2, tr("IP компьютера:", "PC address:"), ipLabel);
+        row(grid, l, v, 3, tr("Адрес панели:", "Dashboard URL:"), appUrl);
+        row(grid, l, v, 4, tr("API телеметрии:", "Telemetry API:"), apiUrl);
         p.add(grid, BorderLayout.NORTH);
 
         log.setEditable(false);
         log.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         JScrollPane sp = new JScrollPane(log);
-        sp.setBorder(BorderFactory.createTitledBorder("Botoes do painel (teclas enviadas ao jogo)"));
+        sp.setBorder(BorderFactory.createTitledBorder(tr("Кнопки панели и отправленные в игру клавиши", "Dashboard controls and keys sent to the game")));
         p.add(sp, BorderLayout.CENTER);
 
-        interfaces.addActionListener(e -> onInterfaceChanged());
+
         return p;
     }
 
@@ -154,16 +176,16 @@ public final class MainWindow extends JFrame {
             settings.defaultNetworkInterface = n.id();
             settings.save();
         }
-        if (trayIcon != null) trayIcon.setToolTip("ETS2 Painel Web - " + base);
+        if (trayIcon != null) trayIcon.setToolTip("ETS2 Dashboard Web - " + base);
     }
 
     private void updateStatus() {
         String game = RunningGameDetector.lastSeenGameShortNameOrNull();
         switch (telemetry.status()) {
-            case TEST_FILE -> setStatus("Usando dados de teste (Ets2TestTelemetry.json)", GREEN);
-            case CONNECTED -> setStatus("Conectado ao jogo (" + game + ")", GREEN);
-            case GAME_RUNNING -> setStatus("Jogo aberto (" + game + "), aguardando o plugin de telemetria", TEAL);
-            default -> setStatus("Jogo nao esta rodando", RED);
+            case TEST_FILE -> setStatus(tr("Тестовые данные (Ets2TestTelemetry.json)", "Test data (Ets2TestTelemetry.json)"), GREEN);
+            case CONNECTED -> setStatus(tr("Подключено к игре (", "Connected to game (") + game + ")", GREEN);
+            case GAME_RUNNING -> setStatus(tr("Игра запущена (", "Game running (") + game + tr("), ожидание плагина телеметрии", "), waiting for the telemetry plugin"), TEAL);
+            default -> setStatus(tr("Игра не запущена", "Game not running"), RED);
         }
     }
 
@@ -189,13 +211,13 @@ public final class MainWindow extends JFrame {
     private void setupTray(Image icon) {
         if (!SystemTray.isSupported() || icon == null) return;
         PopupMenu menu = new PopupMenu();
-        MenuItem open = new MenuItem("Abrir");
+        MenuItem open = new MenuItem(tr("Открыть", "Open"));
         open.addActionListener(e -> SwingUtilities.invokeLater(this::restore));
-        MenuItem exit = new MenuItem("Sair");
+        MenuItem exit = new MenuItem(tr("Выход", "Exit"));
         exit.addActionListener(e -> SwingUtilities.invokeLater(onExit));
         menu.add(open);
         menu.add(exit);
-        trayIcon = new TrayIcon(icon, "ETS2 Painel Web", menu);
+        trayIcon = new TrayIcon(icon, "ETS2 Dashboard Web", menu);
         trayIcon.setImageAutoSize(true);
         trayIcon.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
@@ -214,7 +236,7 @@ public final class MainWindow extends JFrame {
         if (trayIcon == null) return;
         setVisible(false);
         if (!trayHintShown) {
-            trayIcon.displayMessage("ETS2 Painel Web", "Continua rodando aqui. Clique duas vezes para abrir.", TrayIcon.MessageType.INFO);
+            trayIcon.displayMessage("ETS2 Dashboard Web", tr("Приложение работает в фоне. Дважды щёлкните, чтобы открыть окно.", "Still running. Double-click to open."), TrayIcon.MessageType.INFO);
             trayHintShown = true;
         }
     }

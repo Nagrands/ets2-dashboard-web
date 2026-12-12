@@ -638,11 +638,11 @@
                         var dys = d.getUTCDate() - 1;
                         var hrs = d.getUTCHours();
                         var mnt = d.getUTCMinutes();
-                        var o = dys > 1 ? dys + ' dias ' : (dys != 0 ? dys + ' dia ' : '');
+                        var o = dys > 1 ? dys + tr(' д ', ' d ') : (dys != 0 ? dys + tr(' д ', ' d ') : '');
                         if (hrs > 0)
-                            o += hrs > 1 ? hrs + ' horas ' : hrs + ' hora ';
+                            o += hrs > 1 ? hrs + tr(' ч ', ' h ') : hrs + tr(' ч ', ' h ');
                         if (mnt > 0)
-                            o += mnt > 1 ? mnt + ' minutos' : mnt + ' minuto';
+                            o += mnt > 1 ? mnt + tr(' мин', ' min') : mnt + tr(' мин', ' min');
                         if (!o)
                             o = Telemetry.Strings.noTimeLeft;
                         return o;

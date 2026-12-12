@@ -1,7 +1,9 @@
 package ets2painelweb.ui;
 
 import static ets2painelweb.Language.tr;
+import static ets2painelweb.ui.WindowComponents.*;
 
+import ets2painelweb.Language;
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.config.PersistedSettings;
 import ets2painelweb.keys.GameKeyPressService;
@@ -13,6 +15,7 @@ import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
@@ -20,14 +23,18 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 
 public final class MainWindow extends JFrame {
-
-    private static final Color GREEN = new Color(0, 120, 40);
-    private static final Color TEAL = new Color(0, 128, 128);
-    private static final Color RED = new Color(240, 55, 30);
+    private static final long serialVersionUID = 1L;
     private static final int MAX_LOG_LINES = 300;
+    private static final int MAX_RECENT_EVENTS = 3;
+    private static final Dimension MINIMUM_SIZE = new Dimension(800, 560);
+    private static final Dimension INITIAL_SIZE = new Dimension(960, 680);
+
+    private enum Page { OVERVIEW, NETWORK, PLUGINS, LOGS, SETTINGS }
 
     private final AppConfig config;
     private final PersistedSettings settings;
@@ -36,17 +43,23 @@ public final class MainWindow extends JFrame {
     private final Runnable onUninstall;
     private final Runnable onExit;
 
-    private final JLabel statusLabel = new JLabel(" ");
-    private final JLabel ipLabel = new JLabel(" ");
     private final JComboBox<Ipv4NetworkInterface> interfaces = new JComboBox<>();
-    private final JLabel appUrl = link();
-    private final JLabel apiUrl = link();
-    private final JTextArea log = new JTextArea(12, 60);
+    private final JTextArea log = new JTextArea();
+    private final Deque<String> recentEvents = new ArrayDeque<>();
+    private final Timer statusTimer;
+
+    private JLabel gameValue, gameDetail, telemetryValue, telemetryDetail, networkSummary, footer;
+    private JTextField dashboardUrlField, networkUrlField, apiUrlField;
+    private JTextArea recentLog;
+    private JPanel pages;
+    private Page currentPage = Page.OVERVIEW;
+    private String dashboardUrl = "", apiUrl = "";
+    private boolean refreshingInterfaces;
     private TrayIcon trayIcon;
     private boolean trayHintShown;
 
-    public MainWindow(AppConfig config, PersistedSettings settings, TelemetryJsonSource telemetry, GameKeyPressService keys,
-                      Runnable onReinstall, Runnable onUninstall, Runnable onExit) {
+    public MainWindow(AppConfig config, PersistedSettings settings, TelemetryJsonSource telemetry,
+                      GameKeyPressService keys, Runnable onReinstall, Runnable onUninstall, Runnable onExit) {
         super("ETS2 Dashboard Web " + AppConfig.version());
         this.config = config;
         this.settings = settings;
@@ -63,41 +76,259 @@ public final class MainWindow extends JFrame {
             @Override public void windowIconified(WindowEvent e) { minimizeToTray(); }
         });
 
-        setJMenuBar(menu());
-        setContentPane(content());
-        pack();
-        setMinimumSize(new Dimension(560, 420));
+        log.setEditable(false);
+        log.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        interfaces.addActionListener(e -> {
+            if (!refreshingInterfaces) onInterfaceChanged();
+        });
+        rebuild();
+        setMinimumSize(MINIMUM_SIZE);
+        setSize(INITIAL_SIZE);
         setLocationRelativeTo(null);
 
         keys.addKeyPressLogListener(line -> SwingUtilities.invokeLater(() -> appendLog(line)));
-        interfaces.addActionListener(e -> onInterfaceChanged());
-        loadInterfaces();
+        refreshInterfaces();
         setupTray(icon);
-
-        new Timer(1000, e -> updateStatus()).start();
+        statusTimer = new Timer(1000, e -> updateStatus());
+        statusTimer.start();
         updateStatus();
-        appendLog(tr("Сервер запущен на порту ", "Server started on port ") + config.port() + tr(". Откройте адрес панели на телефоне или планшете.", ". Open the dashboard URL on your phone or tablet."));
+        appendLog(tr("Сервер запущен на порту ", "Server started on port ") + config.port());
         if (config.keysAnyWindow())
-            appendLog(tr("Внимание! KeysAnyWindow=true. Клавиши отправляются в ЛЮБОЕ активное окно (тестовый режим).", "Warning! KeysAnyWindow=true sends keys to ANY active window (test mode)."));
+            appendLog(tr("Внимание: KeysAnyWindow=true. Клавиши отправляются в ЛЮБОЕ активное окно.",
+                    "Warning: KeysAnyWindow=true sends keys to ANY active window."));
+    }
+
+    private void rebuild() {
+        setJMenuBar(menu());
+        JPanel root = new JPanel(new BorderLayout());
+        pages = new JPanel(new CardLayout());
+        pages.add(scrollPage(overview()), Page.OVERVIEW.name());
+        pages.add(scrollPage(network()), Page.NETWORK.name());
+        pages.add(scrollPage(plugins()), Page.PLUGINS.name());
+        pages.add(logs(), Page.LOGS.name());
+        pages.add(scrollPage(preferences()), Page.SETTINGS.name());
+        root.add(sidebar(), BorderLayout.WEST);
+        root.add(pages, BorderLayout.CENTER);
+        setContentPane(root);
+        showPage(currentPage);
+        onInterfaceChanged();
+        updateStatus();
+        updateRecentLog();
+        revalidate();
+        repaint();
+    }
+
+    private JPanel sidebar() {
+        JPanel side = new JPanel(new BorderLayout(0, 20));
+        side.setPreferredSize(new Dimension(190, 0));
+        side.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 0, 1, borderColor()),
+                new EmptyBorder(20, 12, 16, 12)));
+        JPanel brand = new JPanel();
+        brand.setLayout(new BoxLayout(brand, BoxLayout.Y_AXIS));
+        Image icon = getIconImage();
+        if (icon != null) {
+            JLabel mark = new JLabel(new ImageIcon(icon.getScaledInstance(36, 36, Image.SCALE_SMOOTH)));
+            mark.setAlignmentX(Component.LEFT_ALIGNMENT);
+            brand.add(mark);
+            brand.add(Box.createVerticalStrut(8));
+        }
+        JLabel name = label("ETS2 Dashboard", 16, true);
+        name.setAlignmentX(Component.LEFT_ALIGNMENT);
+        brand.add(name);
+        JLabel subtitle = new JLabel("WEB  /  ETS2 & ATS");
+        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        brand.add(subtitle);
+        side.add(brand, BorderLayout.NORTH);
+
+        JPanel nav = new JPanel();
+        nav.setLayout(new BoxLayout(nav, BoxLayout.Y_AXIS));
+        ButtonGroup group = new ButtonGroup();
+        for (Page page : Page.values()) {
+            JToggleButton button = new JToggleButton(pageName(page));
+            button.setHorizontalAlignment(SwingConstants.LEFT);
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+            button.setPreferredSize(new Dimension(160, 40));
+            button.setAlignmentX(Component.LEFT_ALIGNMENT);
+            button.setSelected(currentPage == page);
+            button.addActionListener(e -> showPage(page));
+            group.add(button);
+            nav.add(button);
+            nav.add(Box.createVerticalStrut(6));
+        }
+        side.add(nav, BorderLayout.CENTER);
+        JPanel bottom = new JPanel();
+        bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
+        bottom.add(new JLabel("v" + AppConfig.version()));
+        bottom.add(new JLabel("TCP " + config.port()));
+        side.add(bottom, BorderLayout.SOUTH);
+        return side;
+    }
+
+    private static String pageName(Page page) {
+        return switch (page) {
+            case OVERVIEW -> tr("Обзор", "Overview");
+            case NETWORK -> tr("Сеть", "Network");
+            case PLUGINS -> tr("Плагины", "Plugins");
+            case LOGS -> tr("Журнал", "Logs");
+            case SETTINGS -> tr("Настройки", "Settings");
+        };
+    }
+
+    private void showPage(Page page) {
+        currentPage = page;
+        ((CardLayout) pages.getLayout()).show(pages, page.name());
+    }
+
+    private JPanel overview() {
+        JPanel panel = page(pageName(Page.OVERVIEW), tr("Состояние сервера и подключение приборной панели.",
+                "Server status and dashboard connection."));
+        JPanel status = new JPanel(new GridLayout(1, 2, 12, 0));
+        status.setOpaque(false);
+        gameValue = label(" ", 17, true);
+        gameDetail = new JLabel(" ");
+        telemetryValue = label(" ", 17, true);
+        telemetryDetail = new JLabel(" ");
+        status.add(card(tr("ИГРА", "GAME"), gameValue, gameDetail));
+        status.add(card(tr("ТЕЛЕМЕТРИЯ", "TELEMETRY"), telemetryValue, telemetryDetail));
+        addSection(panel, status);
+
+        dashboardUrlField = readOnlyField();
+        networkSummary = new JLabel(" ");
+        JPanel connection = card(tr("Подключение устройства", "Connect a device"),
+                new JLabel(tr("Откройте этот адрес на телефоне, планшете или компьютере.",
+                        "Open this address on your phone, tablet or computer.")),
+                dashboardUrlField, networkSummary, actions(
+                        primaryButton(tr("Открыть панель", "Open dashboard"), () -> open(dashboardUrl)),
+                        button(tr("Копировать адрес", "Copy address"), () -> copy(dashboardUrl))));
+        addSection(panel, connection);
+
+        recentLog = new JTextArea(3, 1);
+        recentLog.setEditable(false);
+        recentLog.setLineWrap(true);
+        recentLog.setWrapStyleWord(true);
+        recentLog.setOpaque(false);
+        recentLog.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        JScrollPane recentScroll = new JScrollPane(recentLog,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        recentScroll.setBorder(BorderFactory.createEmptyBorder());
+        recentScroll.setPreferredSize(new Dimension(300, 66));
+        addSection(panel, card(tr("Последние события", "Recent events"), recentScroll));
+
+        footer = new JLabel(" ");
+        addSection(panel, footer);
+        if (config.keysAnyWindow()) {
+            JLabel warning = new JLabel(tr("Внимание: клавиши разрешены в любом активном окне!",
+                    "Warning: keys can be sent to any active window!"));
+            warning.setForeground(warningColor());
+            addSection(panel, warning);
+        }
+        return panel;
+    }
+
+    private JPanel network() {
+        JPanel panel = page(pageName(Page.NETWORK), tr("Адреса сервера и сетевой интерфейс для подключения.",
+                "Server addresses and the network interface used for connection."));
+        networkUrlField = readOnlyField();
+        apiUrlField = readOnlyField();
+        addSection(panel, card(tr("Сетевой интерфейс", "Network interface"),
+                interfaces, actions(button(tr("Обновить список", "Refresh list"), this::refreshInterfaces)),
+                new JLabel(tr("HTTP-порт: ", "HTTP port: ") + config.port()),
+                new JLabel(tr("Выбор меняет адрес подключения, а не привязку сервера.",
+                        "Selection changes the connection address, not the server binding."))));
+        addSection(panel, card(tr("Адрес приборной панели", "Dashboard URL"), networkUrlField,
+                actions(primaryButton(tr("Открыть", "Open"), () -> open(dashboardUrl)),
+                        button(tr("Копировать", "Copy"), () -> copy(dashboardUrl)))));
+        addSection(panel, card(tr("API телеметрии (JSON)", "Telemetry API (JSON)"), apiUrlField,
+                actions(button(tr("Открыть JSON", "Open JSON"), () -> open(apiUrl)),
+                        button(tr("Копировать", "Copy"), () -> copy(apiUrl)))));
+        return panel;
+    }
+
+    private JPanel plugins() {
+        JPanel panel = page(pageName(Page.PLUGINS), tr("Обслуживание плагина телеметрии для ETS2 и ATS.",
+                "Manage the telemetry plugin for ETS2 and ATS."));
+        addSection(panel, card(tr("Установка и обслуживание", "Installation and maintenance"),
+                new JLabel(tr("Используется существующий мастер установки.", "Uses the existing setup wizard.")),
+                actions(primaryButton(tr("Переустановить плагин…", "Reinstall plugin…"), onReinstall))));
+        addSection(panel, card(tr("Удаление", "Removal"),
+                new JLabel(tr("Удаляет плагин из игр и правило брандмауэра.", "Removes the game plugin and firewall rule.")),
+                actions(button(tr("Удалить плагин и правило…", "Remove plugin and rule…"), onUninstall))));
+        return panel;
+    }
+
+    private JPanel logs() {
+        JPanel panel = new JPanel(new BorderLayout(0, 12));
+        panel.setBorder(new EmptyBorder(22, 24, 22, 24));
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.add(label(pageName(Page.LOGS), 26, true));
+        header.add(new JLabel(tr("События сервера и отправленные клавиши (до 300 строк).",
+                "Server events and keys sent to the game (up to 300 lines).")));
+        panel.add(header, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(log);
+        panel.add(scroll, BorderLayout.CENTER);
+        panel.add(actions(button(tr("Копировать журнал", "Copy log"), () -> copy(log.getText())),
+                button(tr("Открыть папку приложения", "Open application folder"), this::openFolder)), BorderLayout.SOUTH);
+        return panel;
+    }
+
+    private JPanel preferences() {
+        JPanel panel = page(pageName(Page.SETTINGS), tr("Внешний вид и параметры приложения.", "Appearance and application preferences."));
+        ButtonGroup themes = new ButtonGroup();
+        JPanel themeChoices = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        themeChoices.setOpaque(false);
+        for (String theme : List.of(ThemeManager.DARK, ThemeManager.LIGHT, ThemeManager.SYSTEM)) {
+            String title = switch (theme) {
+                case ThemeManager.LIGHT -> tr("Светлая", "Light");
+                case ThemeManager.SYSTEM -> tr("Системная", "System");
+                default -> tr("Тёмная", "Dark");
+            };
+            JRadioButton choice = new JRadioButton(title, theme.equals(ThemeManager.normalize(settings.theme)));
+            choice.setOpaque(false);
+            choice.addActionListener(e -> changeTheme(theme));
+            themes.add(choice);
+            themeChoices.add(choice);
+        }
+        ButtonGroup languages = new ButtonGroup();
+        JPanel languageChoices = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        languageChoices.setOpaque(false);
+        for (String language : List.of("ru", "en")) {
+            JRadioButton choice = new JRadioButton(language.equals("ru") ? "Русский" : "English",
+                    language.equals("en") == "en".equals(settings.language));
+            choice.setOpaque(false);
+            choice.addActionListener(e -> changeLanguage(language));
+            languages.add(choice);
+            languageChoices.add(choice);
+        }
+        addSection(panel, card(tr("Оформление", "Appearance"), themeChoices,
+                new JLabel(tr("Системная тема использует стандартное оформление ОС.",
+                        "System uses the operating system's native look and feel."))));
+        addSection(panel, card(tr("Язык", "Language"), languageChoices));
+        addSection(panel, card(tr("Приложение", "Application"),
+                new JLabel("ETS2 Dashboard Web " + AppConfig.version()),
+                actions(button(tr("Папка приложения", "Application folder"), this::openFolder),
+                        button(tr("Руководство", "User guide"), this::openGuide))));
+        return panel;
     }
 
     private JMenuBar menu() {
         JMenuBar bar = new JMenuBar();
         JMenu server = new JMenu(tr("Сервер", "Server"));
-        server.add(item(tr("Открыть панель в браузере", "Open dashboard in browser"), () -> open(appUrl.getText())));
-        server.add(item(tr("Открыть папку приложения", "Open application folder"), () -> openFolder()));
+        server.add(item(tr("Открыть панель в браузере", "Open dashboard in browser"), () -> open(dashboardUrl)));
+        server.add(item(tr("Открыть папку приложения", "Open application folder"), this::openFolder));
         server.addSeparator();
         server.add(item(tr("Переустановить плагин игры…", "Reinstall game plugin…"), onReinstall));
         server.add(item(tr("Удалить плагин и правило брандмауэра…", "Remove plugin and firewall rule…"), onUninstall));
         server.addSeparator();
         server.add(item(tr("Выход", "Exit"), onExit));
-        JMenu help = new JMenu(tr("Справка", "Help"));
-        help.add(item(tr("Руководство", "User guide"), () -> open(config.home().resolve(tr("README.md", "README.en.md")).toUri().toString())));
-        help.add(item(tr("Данные телеметрии (JSON)", "Telemetry data (JSON)"), () -> open(apiUrl.getText())));
-        bar.add(server);
         JMenu languages = new JMenu(tr("Язык", "Language"));
         languages.add(item("Русский", () -> changeLanguage("ru")));
         languages.add(item("English", () -> changeLanguage("en")));
+        JMenu help = new JMenu(tr("Справка", "Help"));
+        help.add(item(tr("Руководство", "User guide"), this::openGuide));
+        help.add(item(tr("Данные телеметрии (JSON)", "Telemetry data (JSON)"), () -> open(apiUrl)));
+        bar.add(server);
         bar.add(languages);
         bar.add(help);
         return bar;
@@ -107,61 +338,39 @@ public final class MainWindow extends JFrame {
         if (language.equals(settings.language)) return;
         settings.language = language;
         settings.save();
-        ets2painelweb.Language.select(language);
+        Language.select(language);
         removeTrayIcon();
-        trayIcon = null;
-        setJMenuBar(menu());
-        setContentPane(content());
+        rebuild();
         interfaces.repaint();
-        updateStatus();
         setupTray(getIconImage());
-        pack();
     }
 
-    private JPanel content() {
-        JPanel p = new JPanel(new BorderLayout(8, 8));
-        p.setBorder(new EmptyBorder(12, 12, 12, 12));
-
-        JPanel grid = new JPanel(new GridBagLayout());
-        GridBagConstraints l = new GridBagConstraints();
-        l.anchor = GridBagConstraints.WEST;
-        l.insets = new Insets(3, 0, 3, 10);
-        GridBagConstraints v = (GridBagConstraints) l.clone();
-        v.gridx = 1;
-        v.weightx = 1;
-        v.fill = GridBagConstraints.HORIZONTAL;
-
-        statusLabel.setFont(statusLabel.getFont().deriveFont(Font.BOLD, 14f));
-        row(grid, l, v, 0, tr("Статус:", "Status:"), statusLabel);
-        row(grid, l, v, 1, tr("Сеть:", "Network:"), interfaces);
-        row(grid, l, v, 2, tr("IP компьютера:", "PC address:"), ipLabel);
-        row(grid, l, v, 3, tr("Адрес панели:", "Dashboard URL:"), appUrl);
-        row(grid, l, v, 4, tr("API телеметрии:", "Telemetry API:"), apiUrl);
-        p.add(grid, BorderLayout.NORTH);
-
-        log.setEditable(false);
-        log.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        JScrollPane sp = new JScrollPane(log);
-        sp.setBorder(BorderFactory.createTitledBorder(tr("Кнопки панели и отправленные в игру клавиши", "Dashboard controls and keys sent to the game")));
-        p.add(sp, BorderLayout.CENTER);
-
-
-        return p;
+    private void changeTheme(String theme) {
+        if (theme.equals(ThemeManager.normalize(settings.theme))) return;
+        if (!ThemeManager.apply(theme)) {
+            JOptionPane.showMessageDialog(this, tr("Не удалось применить тему.", "Could not apply theme."),
+                    getTitle(), JOptionPane.WARNING_MESSAGE);
+            rebuild();
+            return;
+        }
+        settings.theme = theme;
+        settings.save();
+        Language.select(settings.language);
+        SwingUtilities.updateComponentTreeUI(this);
+        rebuild();
     }
 
-    private static void row(JPanel grid, GridBagConstraints l, GridBagConstraints v, int y, String label, JComponent c) {
-        l.gridy = y;
-        v.gridy = y;
-        grid.add(new JLabel(label), l);
-        grid.add(c, v);
-    }
-
-    private void loadInterfaces() {
+    private void refreshInterfaces() {
         List<Ipv4NetworkInterface> list = Ipv4NetworkInterface.listActiveLocalNetworkFirst();
-        for (Ipv4NetworkInterface n : list) interfaces.addItem(n);
         Ipv4NetworkInterface chosen = list.stream().filter(n -> n.id().equals(settings.defaultNetworkInterface))
                 .findFirst().orElse(list.get(0));
-        interfaces.setSelectedItem(chosen);
+        refreshingInterfaces = true;
+        try {
+            interfaces.setModel(new DefaultComboBoxModel<>(list.toArray(Ipv4NetworkInterface[]::new)));
+            interfaces.setSelectedItem(chosen);
+        } finally {
+            refreshingInterfaces = false;
+        }
         onInterfaceChanged();
     }
 
@@ -169,9 +378,13 @@ public final class MainWindow extends JFrame {
         Ipv4NetworkInterface n = (Ipv4NetworkInterface) interfaces.getSelectedItem();
         if (n == null) return;
         String base = "http://" + n.ip() + ":" + config.port();
-        appUrl.setText(base + "/");
-        apiUrl.setText(base + WebServer.TELEMETRY_PATH);
-        ipLabel.setText(n.ip());
+        dashboardUrl = base + "/";
+        apiUrl = base + WebServer.TELEMETRY_PATH;
+        dashboardUrlField.setText(dashboardUrl);
+        networkUrlField.setText(dashboardUrl);
+        apiUrlField.setText(apiUrl);
+        networkSummary.setText(n.toString());
+        networkSummary.setToolTipText(n.toString());
         if (!n.id().equals(settings.defaultNetworkInterface)) {
             settings.defaultNetworkInterface = n.id();
             settings.save();
@@ -180,32 +393,68 @@ public final class MainWindow extends JFrame {
     }
 
     private void updateStatus() {
+        TelemetryJsonSource.Status status = telemetry.status();
         String game = RunningGameDetector.lastSeenGameShortNameOrNull();
-        switch (telemetry.status()) {
-            case TEST_FILE -> setStatus(tr("Тестовые данные (Ets2TestTelemetry.json)", "Test data (Ets2TestTelemetry.json)"), GREEN);
-            case CONNECTED -> setStatus(tr("Подключено к игре (", "Connected to game (") + game + ")", GREEN);
-            case GAME_RUNNING -> setStatus(tr("Игра запущена (", "Game running (") + game + tr("), ожидание плагина телеметрии", "), waiting for the telemetry plugin"), TEAL);
-            default -> setStatus(tr("Игра не запущена", "Game not running"), RED);
+        boolean running = status == TelemetryJsonSource.Status.CONNECTED || status == TelemetryJsonSource.Status.GAME_RUNNING;
+        gameValue.setText(running ? (game == null ? tr("Игра запущена", "Game running") : game)
+                : status == TelemetryJsonSource.Status.TEST_FILE ? tr("Тестовый режим", "Test mode")
+                : tr("Не запущена", "Not running"));
+        gameDetail.setText(running ? tr("Процесс обнаружен", "Process detected")
+                : status == TelemetryJsonSource.Status.TEST_FILE ? tr("Без подключения к игре", "No game connection required")
+                : tr("Ожидание ETS2 / ATS", "Waiting for ETS2 / ATS"));
+        gameValue.setForeground(running ? successColor() : UIManager.getColor("Label.foreground"));
+        switch (status) {
+            case CONNECTED -> {
+                telemetryValue.setText(tr("Подключена", "Connected"));
+                telemetryDetail.setText(tr("Плагин доступен", "Plugin available"));
+                telemetryValue.setForeground(successColor());
+            }
+            case GAME_RUNNING -> {
+                telemetryValue.setText(tr("Ожидание", "Waiting"));
+                telemetryDetail.setText(tr("Ожидание плагина", "Waiting for plugin"));
+                telemetryValue.setForeground(warningColor());
+            }
+            case TEST_FILE -> {
+                telemetryValue.setText(tr("Тестовые данные", "Test data"));
+                telemetryDetail.setText("Ets2TestTelemetry.json");
+                telemetryValue.setForeground(warningColor());
+            }
+            default -> {
+                telemetryValue.setText(tr("Нет подключения", "Disconnected"));
+                telemetryDetail.setText(tr("Запустите игру", "Start the game"));
+                telemetryValue.setForeground(UIManager.getColor("Label.foreground"));
+            }
         }
+        footer.setText(tr("Сервер запущен • TCP ", "Server running • TCP ") + config.port());
+        footer.setForeground(successColor());
     }
 
-    private void setStatus(String text, Color color) {
-        if (!text.equals(statusLabel.getText())) {
-            statusLabel.setText(text);
-            statusLabel.setForeground(color);
+    private void copy(String text) {
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, tr("Не удалось скопировать текст.", "Could not copy text."),
+                    getTitle(), JOptionPane.WARNING_MESSAGE);
         }
     }
 
     public void appendLog(String line) {
         log.append(line + "\n");
-        int extra = log.getLineCount() - MAX_LOG_LINES;
+        int extra = log.getLineCount() - 1 - MAX_LOG_LINES;
         if (extra > 0) {
             try {
                 log.replaceRange("", 0, log.getLineEndOffset(extra - 1));
-            } catch (Exception ignored) {
-            }
+            } catch (javax.swing.text.BadLocationException ignored) {}
         }
         log.setCaretPosition(log.getDocument().getLength());
+        recentEvents.addFirst(line);
+        while (recentEvents.size() > MAX_RECENT_EVENTS) recentEvents.removeLast();
+        updateRecentLog();
+    }
+
+    private void updateRecentLog() {
+        recentLog.setText(String.join("\n", recentEvents));
+        recentLog.setCaretPosition(0);
     }
 
     private void setupTray(Image icon) {
@@ -236,7 +485,8 @@ public final class MainWindow extends JFrame {
         if (trayIcon == null) return;
         setVisible(false);
         if (!trayHintShown) {
-            trayIcon.displayMessage("ETS2 Dashboard Web", tr("Приложение работает в фоне. Дважды щёлкните, чтобы открыть окно.", "Still running. Double-click to open."), TrayIcon.MessageType.INFO);
+            trayIcon.displayMessage("ETS2 Dashboard Web", tr("Приложение работает в фоне. Дважды щёлкните, чтобы открыть окно.",
+                    "Still running. Double-click to open."), TrayIcon.MessageType.INFO);
             trayHintShown = true;
         }
     }
@@ -249,6 +499,13 @@ public final class MainWindow extends JFrame {
 
     public void removeTrayIcon() {
         if (trayIcon != null) SystemTray.getSystemTray().remove(trayIcon);
+        trayIcon = null;
+    }
+
+    @Override public void dispose() {
+        if (statusTimer != null) statusTimer.stop();
+        removeTrayIcon();
+        super.dispose();
     }
 
     private static JMenuItem item(String text, Runnable action) {
@@ -257,28 +514,37 @@ public final class MainWindow extends JFrame {
         return i;
     }
 
-    private static JLabel link() {
-        JLabel l = new JLabel(" ");
-        l.setForeground(new Color(0, 90, 200));
-        l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        l.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) { open(l.getText()); }
-        });
-        return l;
+    private void open(String url) {
+        try {
+            if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
+                throw new IOException("Desktop browser unavailable");
+            Desktop.getDesktop().browse(URI.create(url));
+        } catch (IOException | RuntimeException e) {
+            showOpenError(e);
+        }
     }
 
-    static void open(String url) {
-        try {
-            if (Desktop.isDesktopSupported()) Desktop.getDesktop().browse(URI.create(url.trim()));
-        } catch (IOException | IllegalArgumentException ignored) {
-        }
+    private void openGuide() {
+        openFile(config.home().resolve(tr("README.md", "README.en.md")).toFile());
     }
 
     private void openFolder() {
+        openFile(config.home().toFile());
+    }
+
+    private void openFile(java.io.File file) {
         try {
-            Desktop.getDesktop().open(config.home().toFile());
-        } catch (IOException | RuntimeException ignored) {
+            if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN))
+                throw new IOException("Desktop file opening unavailable");
+            Desktop.getDesktop().open(file);
+        } catch (IOException | RuntimeException e) {
+            showOpenError(e);
         }
+    }
+
+    private void showOpenError(Exception e) {
+        JOptionPane.showMessageDialog(this, tr("Не удалось открыть: ", "Could not open: ") + e.getMessage(),
+                getTitle(), JOptionPane.WARNING_MESSAGE);
     }
 
     static Image loadIcon() {

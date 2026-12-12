@@ -19,6 +19,7 @@ public final class PersistedSettings {
     private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
     public String language = "ru";
+    public String theme = "dark";
     public String ets2GamePath;
     public String atsGamePath;
     public String defaultNetworkInterface;

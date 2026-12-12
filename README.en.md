@@ -14,7 +14,7 @@ A truck instrument cluster on your **phone or tablet** for **Euro Truck Simulato
 
 The dashboard opens right in the browser (no app to install) and adapts to the screen: portrait, landscape, phone, tablet or monitor.
 
-Russian is the default. Choose **English** in the top bar and independently under **Язык → English** in Windows. Each browser remembers the last panel and language for this address. Use **Resume** to open the last panel again. The Windows application saves its language to `config/settings.json`.
+Russian is the default. Choose **English** in the top bar and independently under **Язык → English** in Windows. Each browser remembers the last panel and language for this address. Use **Resume** to open the last panel again. The Windows application saves its language and theme to `config/settings.json`.
 
 Choose Digital, Twin gauges or Touch controls under **Modern** or open an original skin under **Classic**. Switch panels from the top bar. Tap Ignition briefly for Q or hold for 700 ms for E.
 
@@ -95,6 +95,8 @@ To prevent anyone from pressing keys on your PC improperly, the server:
 5. On the phone/tablet, open that address in the browser and tap the skin you want.
    - Tip: use "Add to Home Screen" to open the dashboard full screen, like an app.
 6. Start the game. Once you're on the road, the dashboard lights up.
+
+The Windows application has five sections: **Overview** (game and telemetry status, dashboard URL and recent events), **Network** (network adapter, refresh, dashboard and API addresses), **Plugins** (setup and removal), **Logs** (copyable event history), and **Settings** (dark, light or native system appearance and language).
 
 Closing the window stops the server. Minimizing sends the program to the **Windows system tray** (next to the clock); double-click the icon to reopen it.
 

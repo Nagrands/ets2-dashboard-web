@@ -12,6 +12,7 @@ import ets2painelweb.setup.FirstRunSetup;
 import ets2painelweb.telemetry.TelemetryJsonSource;
 import ets2painelweb.ui.Ipv4NetworkInterface;
 import ets2painelweb.ui.MainWindow;
+import ets2painelweb.ui.ThemeManager;
 import ets2painelweb.web.WebServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,10 +51,8 @@ public final class App {
         boolean consoleOnly = arguments.contains(ARG_CONSOLE_ONLY_NO_WINDOW) || java.awt.GraphicsEnvironment.isHeadless();
 
         if (!consoleOnly) {
-            try {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            } catch (Exception ignored) {
-            }
+            if (!ThemeManager.apply(settings.theme)) ThemeManager.apply(ThemeManager.SYSTEM);
+            Language.select(settings.language);
         }
 
         if (arguments.contains(ARG_UNINSTALL) || arguments.contains(ARG_UNINSTALL_PT)) {

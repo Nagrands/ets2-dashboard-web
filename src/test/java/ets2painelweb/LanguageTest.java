@@ -19,10 +19,13 @@ class LanguageTest {
         Files.writeString(file, "{\"ets2GamePath\":\"D:/Games/ETS2\"}");
         var settings = PersistedSettings.load(file);
         assertEquals("ru", settings.language);
+        assertEquals("dark", settings.theme);
         settings.language = "en";
+        settings.theme = "light";
         settings.save();
         var restored = PersistedSettings.load(file);
         assertEquals("en", restored.language);
+        assertEquals("light", restored.theme);
         assertEquals("D:/Games/ETS2", restored.ets2GamePath);
     }
 

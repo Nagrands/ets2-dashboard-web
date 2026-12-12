@@ -2,13 +2,17 @@
 
 **Русский** · [English](README.en.md)
 
+[![Скачать последнюю версию для Windows x64 (ZIP)](html/images/download-ru.svg)](https://github.com/Nagrands/ets2-dashboard-web/releases/latest/download/ets2-dashboard-web-windows-x64.zip)
+
+Windows 10 / 11 · ZIP · [Что нового](https://github.com/Nagrands/ets2-dashboard-web/releases/latest)
+
 Телефон или планшет показывает скорость, обороты двигателя, передачу, топливо и маршрут из Euro Truck Simulator 2 или American Truck Simulator. Панель открывается в браузере. Кнопки отправляют команды игре на компьютере.
 
 ![Цифровая панель](html/skins/digital/dashboard.jpg)
 
 ## Установка
 
-1. Войдите в GitHub, откройте [сборки Windows x64](https://github.com/Nagrands/ets2-dashboard-web/actions/workflows/windows.yml) и выберите успешный запуск. В разделе **Artifacts** скачайте **ets2-dashboard-web-windows-x64**.
+1. [Скачайте ZIP для Windows x64](https://github.com/Nagrands/ets2-dashboard-web/releases/latest/download/ets2-dashboard-web-windows-x64.zip) из последнего релиза. Вход в GitHub не требуется.
 2. Распакуйте ZIP целиком и запустите `ets2-dashboard-web.exe` на игровом ПК с Windows 10 или 11 x64. Java входит в комплект. Игра тоже должна быть 64-разрядной.
 3. При первом запуске приложение ищет игры в библиотеках Steam и устанавливает плагин телеметрии. Если папка не найдена, укажите её вручную или нажмите «Отмена», чтобы пропустить игру. Для доступа из локальной сети Windows запросит разрешение на открытие TCP-порта 25555.
 4. В строке «Сеть» выберите адаптер, через который ПК подключён к той же сети, что и телефон. Откройте на телефоне адрес из окна, например `http://192.168.0.10:25555/`.

@@ -2,6 +2,10 @@
 
 [Русский](README.md) · **English**
 
+[![Download the latest version for Windows x64 (ZIP)](html/images/download-en.svg)](https://github.com/Nagrands/ets2-dashboard-web/releases/latest/download/ets2-dashboard-web-windows-x64.zip)
+
+Windows 10 / 11 · ZIP · [Release notes](https://github.com/Nagrands/ets2-dashboard-web/releases/latest)
+
 A truck instrument cluster on your **phone or tablet** for **Euro Truck Simulator 2 (ETS2)** and **American Truck Simulator (ATS)**, with **virtual physical buttons** that control the game on your PC: parking brake, hazard lights, windshield wipers, trailer coupling, engine Start/Stop and OK.
 
 The dashboard opens right in the browser (no app to install) and adapts to the screen: portrait, landscape, phone, tablet or monitor.
@@ -78,9 +82,7 @@ To prevent anyone from pressing keys on your PC improperly, the server:
 
 ## Installation and first run
 
-Open [Windows x64 builds](https://github.com/Nagrands/ets2-dashboard-web/actions/workflows/windows.yml), select a successful run and download **ets2-dashboard-web-windows-x64** under **Artifacts**. Sign in to GitHub to download. Each push to main rebuilds the package. You can also use **Run workflow**. Artifacts expire after 30 days.
-
-1. Download the zip above and extract the `ets2-dashboard-web` folder anywhere on your PC (e.g. `C:\Games\ets2-dashboard-web`). Right-click the zip → **Extract All**. Don't run the program from inside the zip.
+1. [Download the latest Windows x64 ZIP](https://github.com/Nagrands/ets2-dashboard-web/releases/latest/download/ets2-dashboard-web-windows-x64.zip) and extract the `ets2-dashboard-web` folder anywhere on your PC (e.g. `C:\Games\ets2-dashboard-web`). Right-click the zip → **Extract All**. Don't run the program from inside the zip.
 2. Open **`ets2-dashboard-web.exe`**. You don't need to install Java; it's bundled.
 3. On the first run the program does two things:
    - **Installs the telemetry plugin** in ETS2 and ATS. It looks for the games in every Steam library. If it can't find one, it asks for the game folder (e.g. `D:\STEAM\steamapps\common\Euro Truck Simulator 2`). Click **Cancel** to skip a game you don't own.

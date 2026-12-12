@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="62" viewBox="0 0 336 62" role="img" aria-labelledby="title">
+  <title id="title">Download the latest version for Windows x64 (ZIP)</title>
+  <defs>
+    <linearGradient id="mint" x2="1" y2="1">
+      <stop stop-color="#88f4d4"/>
+      <stop offset="1" stop-color="#45cbd0"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="335" height="61" rx="14" fill="url(#mint)" stroke="#279e98"/>
+  <rect x="12" y="12" width="38" height="38" rx="10" fill="#102735"/>
+  <path d="M31 20v15m-6-6 6 6 6-6m-15 7v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"
+        fill="none" stroke="#88f4d4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#102735" font-family="Arial, Helvetica, sans-serif">
+    <text x="63" y="37" font-size="17" font-weight="700">Download for Windows</text>
+    <rect x="268" y="17" width="54" height="28" rx="8" fill-opacity=".12"/>
+    <text x="295" y="36" text-anchor="middle" font-size="15" font-weight="700">x64</text>
+  </g>
+</svg>

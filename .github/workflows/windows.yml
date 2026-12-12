@@ -12,8 +12,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -42,7 +42,7 @@ jobs:
           }
           Get-FileHash $zip
       # Actions packages the verified directory once so the download contains the app directly.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ets2-dashboard-web-windows-x64
           path: verified/

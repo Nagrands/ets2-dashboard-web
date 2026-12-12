@@ -272,6 +272,12 @@ Produces `dist\ets2-dashboard-web\` with `ets2-dashboard-web.exe`, the bundled J
 - Build and run the tests only: `mvnw.cmd test`
 - Run without packaging: `mvnw.cmd package`, then `java -jar target\ets2-dashboard-web.jar` (from the project folder)
 
+### Publishing a release
+
+Push a new tag for the desired commit, for example `git tag v5.0.1` followed by `git push origin v5.0.1`. Each new tag triggers a Windows x64 build. Tags such as `v5.0.1`, `5.0.1` and `v5.0.1-rc.1` set the numeric EXE and JAR version to `5.0.1`. Other tag names keep the project version.
+
+After the tests and ZIP checks pass, GitHub Actions publishes a [release](https://github.com/Nagrands/ets2-dashboard-web/releases) with generated notes and `ets2-dashboard-web-windows-x64.zip`. Reruns leave existing releases unchanged. Pushes to `main` and manual runs only produce build artifacts.
+
 ### Code structure
 
 ```

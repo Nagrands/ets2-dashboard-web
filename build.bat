@@ -2,6 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
+if not defined DASHBOARD_VERSION set "DASHBOARD_VERSION=5.0.0"
 set JPACKAGE=jpackage
 if defined JAVA_HOME set JPACKAGE="%JAVA_HOME%\bin\jpackage.exe"
 
@@ -19,7 +20,7 @@ mkdir target\jpkg
 copy /y target\ets2-dashboard-web.jar target\jpkg\ >nul
 
 echo [3/5] Creating application with bundled Java (jpackage)...
-%JPACKAGE% --type app-image --name ets2-dashboard-web --app-version 5.0.0 ^
+%JPACKAGE% --type app-image --name ets2-dashboard-web --app-version %DASHBOARD_VERSION% ^
   --vendor "ETS2 Dashboard Web" --description "ETS2/ATS Telemetry + dashboard controls" ^
   --input target\jpkg --main-jar ets2-dashboard-web.jar --main-class ets2painelweb.App ^
   --icon packaging\app.ico --dest dist ^

@@ -111,6 +111,12 @@ Windows 10 / 11 · ZIP · [Что нового](https://github.com/Nagrands/ets2
 - Для запуска без упаковки выполните `mvnw.cmd package`, затем `java -jar target/ets2-dashboard-web.jar --dados-teste` в корне проекта.
 - Для проверки браузерного интерфейса установите Node.js, выполните `npm install --no-save --package-lock=false playwright`, затем `npx playwright install chromium` и `node tools/web-test/panels.cjs`. Тест подменяет телеметрию и обработчик кнопок. Для проверки реальной передачи клавиш запустите игру на Windows.
 
+### Публикация релиза
+
+Отправьте в GitHub новый тег для нужного коммита, например `git tag v5.0.1`, затем `git push origin v5.0.1`. Каждый новый тег запускает сборку Windows x64. Для тегов вида `v5.0.1`, `5.0.1` и `v5.0.1-rc.1` в EXE и JAR попадёт номер `5.0.1`. При других именах сохранится версия проекта.
+
+После тестов и проверки ZIP GitHub Actions создаёт [релиз](https://github.com/Nagrands/ets2-dashboard-web/releases) с автоматически составленным списком изменений и файлом `ets2-dashboard-web-windows-x64.zip`. Повторный запуск сохраняет существующий релиз. Обновление `main` и ручной запуск создают только артефакт сборки.
+
 ## API и разработка панелей
 
 | Запрос | Результат |

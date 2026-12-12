@@ -91,12 +91,14 @@ To prevent anyone from pressing keys on your PC improperly, the server:
 3. On the first run the program does two things:
    - **Installs the telemetry plugin** in ETS2 and ATS. It looks for the games in every Steam library. If it can't find one, it asks for the game folder (e.g. `D:\STEAM\steamapps\common\Euro Truck Simulator 2`). Click **Cancel** to skip a game you don't own.
    - **Opens port 25555 in Windows Firewall**, for the local network only. Windows asks for administrator permission.
-4. The program window shows the **dashboard address**, for example `http://192.168.0.10:25555/`. If the PC has more than one network, pick the Wi-Fi one under **Network**.
-5. On the phone/tablet, open that address in the browser and tap the skin you want.
+4. The program window shows the **dashboard address**, for example `http://192.168.0.10:25555/`. Under **Network**, select the adapter connected to the same network as your phone. If you see `127.0.0.1`, the address only works on this PC. Connect the PC to the network and click **Refresh list**.
+5. Scan the QR code on **Overview** with your phone camera or open the address in your browser. Click **QR code** to enlarge it. Choose a dashboard on your phone.
    - Tip: use "Add to Home Screen" to open the dashboard full screen, like an app.
 6. Start the game. Once you're on the road, the dashboard lights up.
 
-The Windows application has five sections: **Overview** (game and telemetry status, dashboard URL and recent events), **Network** (network adapter, refresh, dashboard and API addresses), **Plugins** (setup and removal), **Logs** (copyable event history), and **Settings** (dark, light or native system appearance and language).
+The Windows application has six sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Digital, Twin gauges and Touch controls previews), **Network** (network adapter, refresh, dashboard and API addresses), **Plugins** (setup and removal), **Logs** (copyable event history), and **Settings** (dark, light or native system appearance and language).
+
+Under **Panels**, open a dashboard on the PC, copy its direct link or scan its QR code. Links update when you switch network adapters.
 
 Closing the window stops the server. Minimizing sends the program to the **Windows system tray** (next to the clock); double-click the icon to reopen it.
 

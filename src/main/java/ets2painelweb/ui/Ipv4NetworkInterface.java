@@ -15,6 +15,8 @@ import java.util.List;
 
 public record Ipv4NetworkInterface(String id, String name, String ip) {
 
+    boolean localOnly() { return ip.startsWith("127."); }
+
     @Override
     public String toString() {
         return (id.equals("lo") ? tr("Только этот компьютер", "This PC only") : name) + "  (" + ip + ")";

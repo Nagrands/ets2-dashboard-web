@@ -34,7 +34,7 @@ public final class MainWindow extends JFrame {
     private static final Dimension MINIMUM_SIZE = new Dimension(800, 560);
     private static final Dimension INITIAL_SIZE = new Dimension(960, 680);
 
-    private enum Page { OVERVIEW, NETWORK, PLUGINS, LOGS, SETTINGS }
+    private enum Page { OVERVIEW, PANELS, NETWORK, PLUGINS, LOGS, SETTINGS }
 
     private final AppConfig config;
     private final PersistedSettings settings;
@@ -48,8 +48,10 @@ public final class MainWindow extends JFrame {
     private final Deque<String> recentEvents = new ArrayDeque<>();
     private final Timer statusTimer;
 
-    private JLabel gameValue, gameDetail, telemetryValue, telemetryDetail, networkSummary, footer;
-    private JTextField dashboardUrlField, networkUrlField, apiUrlField;
+    private JLabel gameValue, gameDetail, telemetryValue, telemetryDetail, footer;
+    private JTextField networkUrlField, apiUrlField;
+    private DashboardQrPanel connection;
+    private DashboardCatalog catalog;
     private JTextArea recentLog;
     private JPanel pages;
     private Page currentPage = Page.OVERVIEW;
@@ -103,6 +105,8 @@ public final class MainWindow extends JFrame {
         JPanel root = new JPanel(new BorderLayout());
         pages = new JPanel(new CardLayout());
         pages.add(scrollPage(overview()), Page.OVERVIEW.name());
+        catalog = new DashboardCatalog(config.htmlDir(), this::open, this::copy);
+        pages.add(scrollPage(catalog.page), Page.PANELS.name());
         pages.add(scrollPage(network()), Page.NETWORK.name());
         pages.add(scrollPage(plugins()), Page.PLUGINS.name());
         pages.add(logs(), Page.LOGS.name());
@@ -168,6 +172,7 @@ public final class MainWindow extends JFrame {
     private static String pageName(Page page) {
         return switch (page) {
             case OVERVIEW -> tr("Обзор", "Overview");
+            case PANELS -> tr("Панели", "Panels");
             case NETWORK -> tr("Сеть", "Network");
             case PLUGINS -> tr("Плагины", "Plugins");
             case LOGS -> tr("Журнал", "Logs");
@@ -193,15 +198,8 @@ public final class MainWindow extends JFrame {
         status.add(card(tr("ТЕЛЕМЕТРИЯ", "TELEMETRY"), telemetryValue, telemetryDetail));
         addSection(panel, status);
 
-        dashboardUrlField = readOnlyField();
-        networkSummary = new JLabel(" ");
-        JPanel connection = card(tr("Подключение устройства", "Connect a device"),
-                new JLabel(tr("Откройте этот адрес на телефоне, планшете или компьютере.",
-                        "Open this address on your phone, tablet or computer.")),
-                dashboardUrlField, networkSummary, actions(
-                        primaryButton(tr("Открыть панель", "Open dashboard"), () -> open(dashboardUrl)),
-                        button(tr("Копировать адрес", "Copy address"), () -> copy(dashboardUrl))));
-        addSection(panel, connection);
+        connection = new DashboardQrPanel(() -> open(dashboardUrl), () -> copy(dashboardUrl));
+        addSection(panel, card(tr("Подключение устройства", "Connect a device"), connection));
 
         recentLog = new JTextArea(3, 1);
         recentLog.setEditable(false);
@@ -380,11 +378,10 @@ public final class MainWindow extends JFrame {
         String base = "http://" + n.ip() + ":" + config.port();
         dashboardUrl = base + "/";
         apiUrl = base + WebServer.TELEMETRY_PATH;
-        dashboardUrlField.setText(dashboardUrl);
+        connection.updateAddress(n, dashboardUrl);
+        catalog.updateAddress(n, dashboardUrl);
         networkUrlField.setText(dashboardUrl);
         apiUrlField.setText(apiUrl);
-        networkSummary.setText(n.toString());
-        networkSummary.setToolTipText(n.toString());
         if (!n.id().equals(settings.defaultNetworkInterface)) {
             settings.defaultNetworkInterface = n.id();
             settings.save();

@@ -2,6 +2,10 @@
 
 **Русский** · [English](README.en.md)
 
+[![Релиз](https://img.shields.io/github/v/release/Nagrands/ets2-dashboard-web?style=for-the-badge&label=%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7&logo=github&logoColor=white&labelColor=142638&color=087F73)](https://github.com/Nagrands/ets2-dashboard-web/releases/latest)
+[![Скачивания](https://img.shields.io/github/downloads/Nagrands/ets2-dashboard-web/ets2-dashboard-web-windows-x64.zip?style=for-the-badge&label=%D0%A1%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F&logo=github&logoColor=white&labelColor=142638&displayAssetName=false&color=126AA5)](https://github.com/Nagrands/ets2-dashboard-web/releases)
+[![Сборка](https://img.shields.io/github/actions/workflow/status/Nagrands/ets2-dashboard-web/windows.yml?style=for-the-badge&label=%D0%A1%D0%B1%D0%BE%D1%80%D0%BA%D0%B0&logo=githubactions&logoColor=white&labelColor=142638&branch=main)](https://github.com/Nagrands/ets2-dashboard-web/actions/workflows/windows.yml)
+
 [![Скачать последнюю версию для Windows x64 (ZIP)](html/images/download-ru.svg)](https://github.com/Nagrands/ets2-dashboard-web/releases/latest/download/ets2-dashboard-web-windows-x64.zip)
 
 Windows 10 / 11 · ZIP · [Что нового](https://github.com/Nagrands/ets2-dashboard-web/releases/latest)

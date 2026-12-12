@@ -2,6 +2,10 @@
 
 [Русский](README.md) · **English**
 
+[![Release](https://img.shields.io/github/v/release/Nagrands/ets2-dashboard-web?style=for-the-badge&label=Release&logo=github&logoColor=white&labelColor=142638&color=087F73)](https://github.com/Nagrands/ets2-dashboard-web/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Nagrands/ets2-dashboard-web/ets2-dashboard-web-windows-x64.zip?style=for-the-badge&label=Downloads&logo=github&logoColor=white&labelColor=142638&displayAssetName=false&color=126AA5)](https://github.com/Nagrands/ets2-dashboard-web/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/Nagrands/ets2-dashboard-web/windows.yml?style=for-the-badge&label=Build&logo=githubactions&logoColor=white&labelColor=142638&branch=main)](https://github.com/Nagrands/ets2-dashboard-web/actions/workflows/windows.yml)
+
 [![Download the latest version for Windows x64 (ZIP)](html/images/download-en.svg)](https://github.com/Nagrands/ets2-dashboard-web/releases/latest/download/ets2-dashboard-web-windows-x64.zip)
 
 Windows 10 / 11 · ZIP · [Release notes](https://github.com/Nagrands/ets2-dashboard-web/releases/latest)

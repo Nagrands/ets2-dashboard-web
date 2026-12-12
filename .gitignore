@@ -17,3 +17,7 @@ settings.json
 .DS_Store
 download/*.zip
 node_modules/
+
+# Local Codex instructions
+/.codex/
+/AGENTS.md

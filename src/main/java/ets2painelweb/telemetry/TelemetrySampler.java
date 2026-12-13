@@ -15,7 +15,7 @@ public final class TelemetrySampler implements AutoCloseable {
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("telemetry").factory());
     private Sample latest;
-    private long sampledAt;
+    private long lastTick;
     private CompletableFuture<Sample> pending;
 
     public TelemetrySampler(Supplier<String> read, IntSupplier rate) {
@@ -31,21 +31,26 @@ public final class TelemetrySampler implements AutoCloseable {
     public synchronized CompletableFuture<Sample> next(long lastSeen) {
         if (worker.isShutdown()) return CompletableFuture.failedFuture(new CancellationException());
         if (pending != null) return pending;
-        long remaining = latest == null ? 0 : 1_000_000_000L / rate.getAsInt() - (clock.getAsLong() - sampledAt);
+        long now = clock.getAsLong();
+        long interval = 1_000_000_000L / rate.getAsInt();
+        long remaining = latest == null ? 0 : interval - (now - lastTick);
         if (remaining > 0 && latest.sequence() != lastSeen) return CompletableFuture.completedFuture(latest);
         var future = new CompletableFuture<Sample>();
         pending = future;
-        worker.schedule(() -> sample(future), Math.max(0, remaining), TimeUnit.NANOSECONDS);
+        // Schedule against the intended tick so timer jitter does not accumulate.
+        // Reset after idle periods instead of trying to catch up on missed ticks.
+        long delay = Math.max(0, remaining);
+        worker.schedule(() -> sample(future, now + delay, interval), delay, TimeUnit.NANOSECONDS);
         return future;
     }
 
-    private void sample(CompletableFuture<Sample> future) {
+    private void sample(CompletableFuture<Sample> future, long tick, long interval) {
         try {
             long start = clock.getAsLong();
             String json = read.get();
             Sample result;
             synchronized (this) {
-                sampledAt = start;
+                lastTick = start - tick >= interval ? start : tick;
                 result = latest = new Sample(latest == null ? 1 : latest.sequence() + 1, json);
                 pending = null;
             }

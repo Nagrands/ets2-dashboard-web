@@ -29,6 +29,18 @@ const assert = require('node:assert/strict');
         await page.waitForTimeout(400);
         assert.equal(http, before);
         assert(await page.locator('#velocity').textContent());
+        // Deliver several updates between paints. The next frame must start no
+        // further behind than the preceding snapshot, even at matching rates.
+        const speed = await page.evaluate(() => {
+            const dash = Object.create(Funbit.Ets.Telemetry.Dashboard.prototype);
+            dash.skinConfig = {autoBind:false};
+            dash.filter = dash.internalFilter = data => data;
+            for (const speed of [10, 20, 30, 40]) {
+                dash.process({game:{connected:true}, truck:{speed}});
+            }
+            return dash.frameData.truck.speed;
+        });
+        assert.equal(speed, 30);
         await page.selectOption('#local-rate', '30');
         for (const [server, ceiling] of [[60,30], [20,20], [60,30]]) {
             const response = await page.request.post(process.argv[2] + '/test-rate/' + server);

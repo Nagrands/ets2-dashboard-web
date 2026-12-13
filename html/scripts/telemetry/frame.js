@@ -30,7 +30,9 @@
             this.statusReason = reason;
         }
         const next = this.internalFilter(this.filter(data, this.utils));
-        const previous = this.frameData;
+        // Anchor to the last received sample. Using the last painted frame here
+        // accumulates lag when network updates arrive just before every paint.
+        const previous = this.latestData;
         const sameGame = previous && previous.game.connected === next.game.connected
             && previous.game.gameName === next.game.gameName;
         const now = performance.now();

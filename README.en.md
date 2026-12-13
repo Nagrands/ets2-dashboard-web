@@ -100,6 +100,10 @@ The Windows application has seven sections: **Overview** (game and telemetry sta
 
 Under **Panels**, open a dashboard on the PC, copy its direct link or scan its QR code. Links update when you switch network adapters.
 
+Under **Network**, click **Check** to request the panel list from the selected address on this PC and look for the Windows firewall rule for the server port. This does not change firewall settings. Check access from your phone separately.
+
+Under **Plugins**, the ETS2 and ATS cards compare each installed DLL with the bundled file. Close the game, click **Choose folder…**, select the game directory containing `base.scs` and confirm installation. **Remove…** renames that game's DLL to `.bak`, replacing any previous backup, and skips automatic installation for that game. Choose its folder again to reinstall. The shared wizard and the option to remove both plugins and the firewall rule remain available separately.
+
 Closing the window stops the server. Minimizing sends the program to the **Windows system tray** (next to the clock); double-click the icon to reopen it.
 
 The first time the game loads the plugin, ETS2/ATS shows a notice about the telemetry SDK. That's normal: just confirm it.

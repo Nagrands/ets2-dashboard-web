@@ -1,0 +1,99 @@
+package ets2painelweb.ui;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import ets2painelweb.setup.LocalSubnetFirewallRule;
+import ets2painelweb.web.WebServer;
+
+import javax.swing.*;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.Proxy;
+import java.net.URI;
+import java.util.concurrent.ExecutionException;
+
+import static ets2painelweb.Language.tr;
+import static ets2painelweb.ui.WindowComponents.*;
+
+final class NetworkDiagnostics {
+    private final int port;
+    private final JLabel scope = new JLabel(" ");
+    private final JLabel http = new JLabel(" ");
+    private final JLabel firewall = new JLabel(" ");
+    private final JButton check = button(tr("Проверить", "Check"), this::run);
+    private String address;
+    private int revision;
+
+    NetworkDiagnostics(int port) {
+        this.port = port;
+    }
+
+    JPanel panel() {
+        return card(tr("Диагностика сети", "Network diagnostics"),
+                scope, http, firewall, actions(check));
+    }
+
+    void reset(String address, boolean localOnly) {
+        revision++;
+        this.address = address;
+        check.setEnabled(true);
+        scope.setText(localOnly ? tr("Этот адрес доступен только на этом ПК.", "This address only works on this PC.")
+                : tr("Проверка с этого ПК не гарантирует доступ с телефона.",
+                     "A check from this PC cannot confirm access from your phone."));
+        http.setText(tr("Сервер ещё не проверен.", "Server not checked yet."));
+        firewall.setText(tr("Правило брандмауэра не проверено.", "Firewall rule not checked."));
+    }
+
+    static int panelCount(String address) throws IOException {
+        var url = URI.create(address).resolve(WebServer.SKIN_LIST_PATH).toURL();
+        var connection = (HttpURLConnection) url.openConnection(Proxy.NO_PROXY);
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(2000);
+        connection.setReadTimeout(2000);
+        connection.setUseCaches(false);
+        try {
+            if (connection.getResponseCode() != 200) return -1;
+            try (var input = connection.getInputStream()) {
+                var skins = new ObjectMapper().readTree(input).path("skins");
+                return skins.isArray() ? skins.size() : -1;
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private record Result(int count, boolean rule) {}
+
+    private void run() {
+        int request = ++revision;
+        String target = address;
+        check.setEnabled(false);
+        http.setText(tr("Проверка…", "Checking…"));
+        firewall.setText(" ");
+        new SwingWorker<Result, Void>() {
+            @Override protected Result doInBackground() {
+                int count;
+                try {
+                    count = panelCount(target);
+                } catch (IOException e) {
+                    count = -1;
+                }
+                return new Result(count, new LocalSubnetFirewallRule(port).exists());
+            }
+
+            @Override protected void done() {
+                if (request != revision) return;
+                check.setEnabled(true);
+                try {
+                    Result result = get();
+                    http.setText(result.count < 0 ? tr("Нет ответа Dashboard. Обновите список адаптеров.",
+                            "No Dashboard response. Refresh the adapter list.")
+                            : tr("Сервер отвечает. Панелей: ", "Server responding. Panels: ") + result.count);
+                    firewall.setText((result.rule ? tr("Правило Windows найдено", "Windows rule found")
+                            : tr("Правило Windows не подтверждено", "Windows rule not confirmed")) + " · TCP " + port);
+                } catch (InterruptedException | ExecutionException e) {
+                    http.setText(tr("Проверка не удалась.", "Check failed."));
+                }
+            }
+        }.execute();
+    }
+}

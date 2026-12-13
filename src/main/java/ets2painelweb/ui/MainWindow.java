@@ -7,6 +7,8 @@ import ets2painelweb.Language;
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.config.PersistedSettings;
 import ets2painelweb.keys.GameKeyPressService;
+import ets2painelweb.setup.GamePlugins;
+import ets2painelweb.setup.PluginInstaller.Game;
 import ets2painelweb.telemetry.RunningGameDetector;
 import ets2painelweb.telemetry.TelemetryJsonSource;
 import ets2painelweb.web.WebServer;
@@ -53,6 +55,8 @@ public final class MainWindow extends JFrame {
     private JTextField networkUrlField, apiUrlField;
     private DashboardQrPanel connection;
     private DashboardCatalog catalog;
+    private NetworkDiagnostics diagnostics;
+    private PluginPanel ets2Plugin, atsPlugin;
     private JTextArea recentLog;
     private JPanel pages;
     private Page currentPage = Page.OVERVIEW;
@@ -67,8 +71,8 @@ public final class MainWindow extends JFrame {
         this.config = config;
         this.settings = settings;
         this.telemetry = telemetry;
-        this.onReinstall = onReinstall;
-        this.onUninstall = onUninstall;
+        this.onReinstall = () -> runSetup(onReinstall);
+        this.onUninstall = () -> runSetup(onUninstall);
         keyEditor = new KeyEditor(keys, config.keysFile());
         this.onExit = () -> {
             if (keyEditor.canClose()) onExit.run();
@@ -188,6 +192,7 @@ public final class MainWindow extends JFrame {
 
     private void showPage(Page page) {
         currentPage = page;
+        if (page == Page.PLUGINS) refreshPlugins();
         ((CardLayout) pages.getLayout()).show(pages, page.name());
     }
 
@@ -240,6 +245,8 @@ public final class MainWindow extends JFrame {
                 new JLabel(tr("HTTP-порт: ", "HTTP port: ") + config.port()),
                 new JLabel(tr("Выбор меняет адрес подключения, а не привязку сервера.",
                         "Selection changes the connection address, not the server binding."))));
+        diagnostics = new NetworkDiagnostics(config.port());
+        addSection(panel, diagnostics.panel());
         addSection(panel, card(tr("Адрес приборной панели", "Dashboard URL"), networkUrlField,
                 actions(primaryButton(tr("Открыть", "Open"), () -> open(dashboardUrl)),
                         button(tr("Копировать", "Copy"), () -> copy(dashboardUrl)))));
@@ -249,15 +256,29 @@ public final class MainWindow extends JFrame {
         return panel;
     }
 
+    private void runSetup(Runnable action) {
+        action.run();
+        refreshPlugins();
+        onInterfaceChanged();
+    }
+
+    private void refreshPlugins() {
+        ets2Plugin.refresh();
+        atsPlugin.refresh();
+    }
+
     private JPanel plugins() {
-        JPanel panel = page(pageName(Page.PLUGINS), tr("Обслуживание плагина телеметрии для ETS2 и ATS.",
-                "Manage the telemetry plugin for ETS2 and ATS."));
-        addSection(panel, card(tr("Установка и обслуживание", "Installation and maintenance"),
-                new JLabel(tr("Используется существующий мастер установки.", "Uses the existing setup wizard.")),
-                actions(primaryButton(tr("Переустановить плагин…", "Reinstall plugin…"), onReinstall))));
-        addSection(panel, card(tr("Удаление", "Removal"),
-                new JLabel(tr("Удаляет плагин из игр и правило брандмауэра.", "Removes the game plugin and firewall rule.")),
-                actions(button(tr("Удалить плагин и правило…", "Remove plugin and rule…"), onUninstall))));
+        JPanel panel = page(pageName(Page.PLUGINS), tr("Закройте игру перед установкой или удалением плагина.",
+                "Close the game before installing or removing the plugin."));
+        GamePlugins plugins = new GamePlugins(config.pluginDll(), settings);
+        ets2Plugin = new PluginPanel(plugins, Game.ETS2);
+        atsPlugin = new PluginPanel(plugins, Game.ATS);
+        addSection(panel, ets2Plugin.panel());
+        addSection(panel, atsPlugin.panel());
+        addSection(panel, actions(button(tr("Проверить снова", "Check again"), this::refreshPlugins)));
+        addSection(panel, card(tr("Обе игры и брандмауэр", "Both games and firewall"),
+                actions(button(tr("Мастер установки…", "Setup wizard…"), onReinstall),
+                        button(tr("Удалить плагины и правило…", "Remove plugins and rule…"), onUninstall))));
         return panel;
     }
 
@@ -384,6 +405,7 @@ public final class MainWindow extends JFrame {
         String base = "http://" + n.ip() + ":" + config.port();
         dashboardUrl = base + "/";
         apiUrl = base + WebServer.TELEMETRY_PATH;
+        diagnostics.reset(dashboardUrl, n.localOnly());
         connection.updateAddress(n, dashboardUrl);
         catalog.updateAddress(n, dashboardUrl);
         networkUrlField.setText(dashboardUrl);

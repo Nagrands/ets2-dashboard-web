@@ -14,11 +14,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class DashboardCatalogTest {
     @Test void linksAndButtonsFollowTheSelectedAdapter(@TempDir Path home) throws Exception {
+        var loaded = new CountDownLatch(32);
         SwingUtilities.invokeAndWait(() -> {
             String original = Language.tr("ru", "en");
             try {
@@ -27,7 +30,11 @@ class DashboardCatalogTest {
                     List<String> opened = new ArrayList<>();
                     List<String> copied = new ArrayList<>();
                     DashboardCatalog catalog = new DashboardCatalog(Path.of("html"), PersistedSettings.load(home.resolve("settings.json")), opened::add, copied::add);
-                    assertEquals(16, components(catalog.page, JLabel.class).filter(l -> l.getIcon() != null).count());
+                    components(catalog.page, JLabel.class).forEach(label ->
+                        label.addPropertyChangeListener("icon", event -> {
+                            assertTrue(SwingUtilities.isEventDispatchThread());
+                            if (event.getNewValue() != null) loaded.countDown();
+                        }));
                     List<JButton> buttons = components(catalog.page, JButton.class)
                             .filter(b -> b.getText() != null && !b.getText().isBlank() && !"☆★".contains(b.getText())).toList();
                     assertEquals(48, buttons.size());
@@ -53,6 +60,20 @@ class DashboardCatalogTest {
                 Language.select(original);
             }
         });
+        assertTrue(loaded.await(8, TimeUnit.SECONDS));
+    }
+
+    @Test void reusesThumbnailsUntilImageChanges(@TempDir Path home) throws Exception {
+        var cache = new PreviewCache();
+        var image = home.resolve("dashboard.jpg");
+        Files.copy(Path.of("html/skins/digital/dashboard.jpg"), image);
+        var first = cache.read(image);
+        assertNotNull(first);
+        assertSame(first, cache.read(home.resolve("dashboard.en.jpg")));
+        Files.copy(Path.of("html/skins/gauges/dashboard.jpg"), image, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        assertNotSame(first, cache.read(image));
+        Files.delete(image);
+        assertNull(cache.read(image));
     }
 
     @Test void missingPreviewsLeaveLinksAvailable(@TempDir Path empty) throws Exception {
@@ -60,16 +81,20 @@ class DashboardCatalogTest {
                 "{\"config\":{\"name\":\"my-truck\",\"title\":\"Test\"}}");
         Files.writeString(Files.createDirectories(empty.resolve("skins/bad")).resolve("config.json"), "{");
         assertEquals("custom", PanelCatalog.read(empty).getFirst().category());
+        var missing = new CountDownLatch(1);
         var file = empty.resolve("settings.json");
         SwingUtilities.invokeAndWait(() -> {
             DashboardCatalog catalog = new DashboardCatalog(empty, PersistedSettings.load(file), url -> {}, url -> {});
             components(catalog.page, JButton.class).filter(b -> "☆".equals(b.getText())).findFirst().orElseThrow().doClick(0);
             assertTrue(PersistedSettings.load(file).favorites.contains("my-truck"));
             catalog.updateAddress(new Ipv4NetworkInterface("lan", "LAN", "10.0.0.1"), "http://10.0.0.1:8080/");
-            assertEquals(1, components(catalog.page, JLabel.class)
-                    .filter(l -> Language.tr("Нет превью", "No preview").equals(l.getText())).count());
+            components(catalog.page, JLabel.class).forEach(label ->
+                label.addPropertyChangeListener("text", event -> {
+                    if (Language.tr("Нет превью", "No preview").equals(event.getNewValue())) missing.countDown();
+                }));
             assertEquals(1, components(catalog.page, JTextArea.class).filter(a -> !a.getText().isEmpty()).count());
         });
+        assertTrue(missing.await(5, TimeUnit.SECONDS));
     }
 
     private static <T> Stream<T> components(Container parent, Class<T> type) {

@@ -145,6 +145,8 @@ If you've never changed these controls in the game, there's nothing to configure
 
 ### Assign keys in the Windows app
 
+Key bindings are saved in the background. Wait for confirmation before editing another binding or closing the window.
+
 Under **Controls**, click the button next to an action. Press a single key in the top field or choose from the list. Check the US keyboard position. Use the list for Tab, Esc and modifiers. Click **OK**, then **Save**. The server writes `config/keys.json` and applies the bindings immediately. Game settings and browser button labels stay unchanged.
 
 **Export** writes the current draft to a separate JSON file. **Import** replaces the entire list of allowed actions with the contents of the selected file. **Reset** restores the eight defaults. Review the list before saving or click **Revert** to return to the active bindings.
@@ -225,7 +227,7 @@ On a **Brazilian ABNT2 keyboard** almost every key matches the standard layout, 
 
 Under **Settings → Performance** select Economy (20 Hz), Balanced (30 Hz, default) or Maximum (60 Hz). The server shares a snapshot across dashboards and applies changes without a restart. If a preference cannot be saved, Windows restores its previous value and displays a warning.
 
-In the dashboard toolbar, **Auto** follows the server limit. Choose 20, 30 or 60 Hz to set a lower limit for this browser, address and port. The lower limit wins. The browser keeps its preference when the server rate changes. HTTP fallback waits 50 ms after each successful response. Rendering runs separately at up to 60 frames per second.
+In the dashboard toolbar, **Auto** follows the server limit. Choose 20, 30 or 60 Hz to set a lower limit for this browser, address and port. The lower limit wins. The browser keeps its preference when the server rate changes. HTTP fallback waits 50 ms after each successful response. Rendering runs separately at up to 60 frames per second. The browser smooths gauge movement and displays new gears, switch positions and speed limits immediately. Each WebSocket has its own pending write so that a slow connection does not hold up the others.
 
 File `config/app.properties` (restart the program after changing it). The file has no comments: this table is the reference for each key.
 
@@ -242,6 +244,8 @@ File `config/app.properties` (restart the program after changing it). The file h
 | `BroadcastUserId` / `BroadcastUserPassword` | | Sent in the `X-UserId` / `X-UserPassword` headers (Base64). |
 
 There's also `config/settings.json`, created by the program itself with the game folders and the chosen network. You don't need to edit it.
+
+Invalid fields fall back to their defaults while valid fields are retained. If the JSON cannot be parsed, the app uses defaults. Before overwriting a damaged file for the first time, it creates a private backup named `settings.json.*.bak` in `config`. Keep this backup private because it may contain local paths.
 
 ---
 

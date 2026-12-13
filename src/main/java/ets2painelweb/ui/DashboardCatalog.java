@@ -4,11 +4,9 @@ import ets2painelweb.catalog.*;
 import ets2painelweb.config.PersistedSettings;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +23,10 @@ final class DashboardCatalog {
             tr("Откройте панель на ПК или отсканируйте её QR-код телефоном.",
                     "Open a dashboard on this PC or scan its QR code with your phone."));
     private final List<Entry> entries = new ArrayList<>();
+    private record Preview(Path file, JLabel label, String title) {}
+    private record Loaded(Preview preview, BufferedImage image) {}
+    private final List<Preview> previews = new ArrayList<>();
+    private final SwingWorker<Void, Loaded> loader;
     private final Path skins;
     private final Consumer<String> open;
     private final Consumer<String> copy;
@@ -34,6 +36,11 @@ final class DashboardCatalog {
     private final List<String> groups = new ArrayList<>();
 
     DashboardCatalog(Path html, PersistedSettings settings, Consumer<String> open, Consumer<String> copy) {
+        this(html, settings, open, copy, new PreviewCache());
+    }
+
+    DashboardCatalog(Path html, PersistedSettings settings, Consumer<String> open, Consumer<String> copy,
+                     PreviewCache cache) {
         this.skins = html.resolve("skins");
         this.settings = settings;
         this.open = open;
@@ -49,6 +56,29 @@ final class DashboardCatalog {
         for (var panel : panels) addPanel(panel);
         page.add(empty);
         filter();
+        loader = new SwingWorker<>() {
+            @Override protected Void doInBackground() {
+                for (var preview : previews) {
+                    if (isCancelled()) break;
+                    publish(new Loaded(preview, cache.read(preview.file())));
+                }
+                return null;
+            }
+
+            @Override protected void process(List<Loaded> results) {
+                if (isCancelled()) return;
+                for (var loaded : results) {
+                    var view = loaded.preview();
+                    if (loaded.image() != null) {
+                        view.label().setText(null);
+                        view.label().setIcon(new ImageIcon(loaded.image(), view.title()));
+                    } else {
+                        view.label().setText(tr("Нет превью", "No preview"));
+                    }
+                }
+            }
+        };
+        loader.execute();
     }
 
     private final JLabel empty = new JLabel(tr("Нет панелей в этой категории", "No dashboards in this category"));
@@ -140,19 +170,14 @@ final class DashboardCatalog {
     }
 
     private JLabel preview(String id, String title) {
-        JLabel label = new JLabel(tr("Нет превью", "No preview"), SwingConstants.CENTER);
-        label.setPreferredSize(new Dimension(174, 90));
+        JLabel label = new JLabel(tr("Загрузка…", "Loading…"), SwingConstants.CENTER);
+        label.setPreferredSize(new Dimension(PreviewCache.WIDTH, PreviewCache.HEIGHT));
         Path file = skins.resolve(id).resolve(tr("dashboard.jpg", "dashboard.en.jpg"));
-        if (!java.nio.file.Files.isRegularFile(file)) file = skins.resolve(id).resolve("dashboard.jpg");
-        try {
-            BufferedImage image = ImageIO.read(file.toFile());
-            if (image != null) {
-                label.setText(null);
-                label.setIcon(new ImageIcon(image.getScaledInstance(174, 90, Image.SCALE_SMOOTH), title));
-            }
-        } catch (IOException ignored) {
-            // A missing preview must not prevent opening the dashboard.
-        }
+        previews.add(new Preview(file, label, title));
         return label;
+    }
+
+    void dispose() {
+        loader.cancel(false);
     }
 }

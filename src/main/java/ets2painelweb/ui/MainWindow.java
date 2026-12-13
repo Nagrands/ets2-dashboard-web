@@ -51,6 +51,7 @@ public final class MainWindow extends JFrame {
     private JLabel online;
     private JTextField networkUrlField, apiUrlField;
     private OverviewPanel overview;
+    private final PreviewCache previewCache = new PreviewCache();
     private DashboardCatalog catalog;
     private NetworkDiagnostics diagnostics;
     private PluginPanel ets2Plugin, atsPlugin;
@@ -113,7 +114,8 @@ public final class MainWindow extends JFrame {
         pages = new JPanel(new CardLayout());
         overview = new OverviewPanel(() -> open(dashboardUrl), () -> copy(dashboardUrl), config.keysAnyWindow());
         pages.add(scrollPage(overview.page), Page.OVERVIEW.name());
-        catalog = new DashboardCatalog(config.htmlDir(), settings, this::open, this::copy);
+        if (catalog != null) catalog.dispose();
+        catalog = new DashboardCatalog(config.htmlDir(), settings, this::open, this::copy, previewCache);
         pages.add(scrollPage(catalog.page), Page.PANELS.name());
         pages.add(scrollPage(network()), Page.NETWORK.name());
         pages.add(scrollPage(keyEditor.build()), Page.KEYS.name());
@@ -436,6 +438,7 @@ public final class MainWindow extends JFrame {
 
     @Override public void dispose() {
         disposed = true;
+        if (catalog != null) catalog.dispose();
         if (statusTimer != null) statusTimer.stop();
         removeTrayIcon();
         super.dispose();

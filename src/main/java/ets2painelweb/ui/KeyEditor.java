@@ -20,7 +20,8 @@ final class KeyEditor {
     private final GameKeyPressService service;
     private final Path file;
     private KeyActionWhitelist draft;
-    private JPanel page, rows;
+    private JPanel page, rows, toolbar;
+    private boolean saving;
     private JLabel status;
     private JButton save, undo;
 
@@ -35,9 +36,10 @@ final class KeyEditor {
                 "Choose the key assigned in the game. Use US keyboard positions."));
         save = primaryButton(tr("Сохранить", "Save"), this::save);
         undo = button(tr("Отменить", "Revert"), () -> replace(service.whitelist()));
-        addSection(page, actions(save, undo, button(tr("Импорт", "Import"), () -> choose(false)),
+        toolbar = actions(save, undo, button(tr("Импорт", "Import"), () -> choose(false)),
                 button(tr("Экспорт", "Export"), () -> choose(true)),
-                button(tr("Сброс", "Reset"), () -> replace(KeyActionWhitelist.defaults()))));
+                button(tr("Сброс", "Reset"), () -> replace(KeyActionWhitelist.defaults())));
+        addSection(page, toolbar);
         status = new JLabel(" ");
         addSection(page, status);
         rows = new JPanel(new GridLayout(0, 1, 0, 6));
@@ -51,6 +53,7 @@ final class KeyEditor {
     private boolean dirty() { return draft != service.whitelist(); }
 
     boolean canClose() {
+        if (saving) return false;
         return !dirty() || JOptionPane.showConfirmDialog(page,
                 tr("Закрыть без сохранения назначений?", "Close without saving key bindings?"),
                 tr("Клавиши", "Keys"), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
@@ -65,10 +68,12 @@ final class KeyEditor {
     }
 
     private void refresh() {
-        save.setEnabled(dirty());
-        undo.setEnabled(dirty());
+        for (var action : toolbar.getComponents()) action.setEnabled(!saving);
+        save.setEnabled(!saving && dirty());
+        undo.setEnabled(!saving && dirty());
         status.setText(dirty() ? tr("Изменения вступят в силу после сохранения.", "Save to apply these changes.")
                 : tr("Нажмите на клавишу, чтобы изменить назначение.", "Click a key to change its binding."));
+        if (saving) status.setText(tr("Сохранение назначений…", "Saving bindings…"));
         status.setForeground(dirty() ? warningColor() : UIManager.getColor("Label.foreground"));
         rows.removeAll();
         var defaults = KeyActionWhitelist.defaults();
@@ -83,6 +88,7 @@ final class KeyEditor {
             label.setText(title);
             row.add(label, BorderLayout.CENTER);
             JButton binding = button("", () -> edit(action));
+            binding.setEnabled(!saving);
             binding.putClientProperty("html.disable", true);
             binding.setText("%s   ·   0x%02X".formatted(action.key(), action.scancode()));
             binding.setPreferredSize(new Dimension(165, 30));
@@ -122,13 +128,30 @@ final class KeyEditor {
     }
 
     private void save() {
-        try {
-            service.saveBindings(file, draft);
-            refresh();
-            status.setText(tr("Назначения сохранены и применены.", "Bindings saved and applied."));
-        } catch (IOException e) {
-            error(e);
-        }
+        if (saving || !dirty()) return;
+        var snapshot = draft;
+        saving = true;
+        refresh();
+        new SwingWorker<Void, Void>() {
+            @Override protected Void doInBackground() throws IOException {
+                service.saveBindings(file, snapshot);
+                return null;
+            }
+
+            @Override protected void done() {
+                saving = false;
+                refresh();
+                try {
+                    get();
+                    status.setText(tr("Назначения сохранены и применены.", "Bindings saved and applied."));
+                } catch (java.util.concurrent.ExecutionException e) {
+                    error(new IOException(e.getCause().getMessage(), e.getCause()));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    error(new IOException(e));
+                }
+            }
+        }.execute();
     }
 
     private void choose(boolean export) {

@@ -2,7 +2,7 @@ package ets2painelweb;
 
 import static ets2painelweb.Language.tr;
 
-import ets2painelweb.broadcast.TelemetryBroadcaster;
+import ets2painelweb.runtime.ApplicationRuntime;
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.config.PersistedSettings;
 import ets2painelweb.keys.GameKeyPressService;
@@ -13,7 +13,6 @@ import ets2painelweb.telemetry.TelemetryJsonSource;
 import ets2painelweb.ui.Ipv4NetworkInterface;
 import ets2painelweb.ui.MainWindow;
 import ets2painelweb.ui.ThemeManager;
-import ets2painelweb.web.WebServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -73,42 +72,35 @@ public final class App {
             whitelist = KeyActionWhitelist.defaults();
         }
         GameKeyPressService keys = new GameKeyPressService(whitelist, new WindowsScancodeKeySender(), config);
-        WebServer web = new WebServer(config, telemetry, keys);
+        var runtime = new ApplicationRuntime(config, keys, telemetry);
         try {
-            web.start(config.port());
+            runtime.start(config.port());
         } catch (Exception e) {
             log.error(tr("Ошибка открытия порта {}", "Failed to open port {}"), config.port(), e);
             showFatalErrorAndExit(consoleOnly, tr("Не удалось открыть порт ", "Could not open port ") + config.port() + ".\n"
                     + tr("Возможно, порт уже занят другой программой или копией сервера.\n\n", "Is another application or server instance already using this port?\n\n") + e.getMessage());
             return;
         }
-        TelemetryBroadcaster broadcaster = new TelemetryBroadcaster(config, telemetry);
-        broadcaster.start();
-
-        Runnable shutdown = () -> {
-            log.info(tr("Завершение работы", "Shutting down"));
-            broadcaster.close();
-            web.close();
-            telemetry.close();
-        };
+        Runtime.getRuntime().addShutdownHook(new Thread(runtime::close, "shutdown"));
 
         if (consoleOnly) {
             keys.addKeyPressLogListener(System.out::println);
-            Runtime.getRuntime().addShutdownHook(new Thread(shutdown));
             System.out.println(tr("ETS2 Dashboard Web запущен на порту ", "ETS2 Dashboard Web running on port ") + config.port() + tr(". Для выхода нажмите Ctrl+C.", ". Press Ctrl+C to exit."));
             for (var network : Ipv4NetworkInterface.listActiveLocalNetworkFirst())
                 System.out.println("   http://" + network.ip() + ":" + config.port() + "/   (" + network.name() + ")");
             return;
         }
 
-        SwingUtilities.invokeLater(() -> {
+        launchWindow(runtime, () -> {
             MainWindow[] window = new MainWindow[1];
             FirstRunSetup setup = new FirstRunSetup(config, settings);
             Runnable exit = () -> {
                 window[0].removeTrayIcon();
                 window[0].dispose();
-                shutdown.run();
-                System.exit(0);
+                Thread.ofPlatform().name("stop-server").start(() -> {
+                    try { runtime.close(); }
+                    finally { System.exit(0); }
+                });
             };
             window[0] = new MainWindow(config, settings, telemetry, keys,
                     () -> setup.installMissing(window[0], true),
@@ -121,6 +113,15 @@ public final class App {
                     exit);
             window[0].setVisible(true);
         });
+    }
+
+    private static void launchWindow(ApplicationRuntime runtime, Runnable create) throws Exception {
+        try {
+            SwingUtilities.invokeAndWait(create);
+        } catch (Exception e) {
+            runtime.close();
+            throw e;
+        }
     }
 
     static AppConfig loadConfigWithCommandLineOverrides(Path programDirectory, List<String> arguments) throws Exception {

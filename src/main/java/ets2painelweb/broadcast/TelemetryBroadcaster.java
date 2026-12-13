@@ -70,5 +70,6 @@ public final class TelemetryBroadcaster implements AutoCloseable {
     @Override
     public void close() {
         if (timer != null) timer.shutdownNow();
+        http.shutdownNow();
     }
 }

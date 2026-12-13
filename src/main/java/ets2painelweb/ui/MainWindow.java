@@ -331,8 +331,22 @@ public final class MainWindow extends JFrame {
         if (trayIcon != null) trayIcon.setToolTip("ETS2 Dashboard Web - " + base);
     }
 
+    private boolean readingStatus;
+    private boolean disposed;
+
     private void updateStatus() {
-        TelemetryJsonSource.Status status = telemetry.status();
+        if (readingStatus || disposed) return;
+        readingStatus = true;
+        java.util.concurrent.CompletableFuture.supplyAsync(telemetry::status)
+                .whenCompleteAsync((status, error) -> {
+                    readingStatus = false;
+                    if (disposed) return;
+                    if (error == null) showStatus(status);
+                    else org.slf4j.LoggerFactory.getLogger(MainWindow.class).warn("Telemetry status", error);
+                }, SwingUtilities::invokeLater);
+    }
+
+    private void showStatus(TelemetryJsonSource.Status status) {
         if (lastStatus != null && lastStatus != status) {
             switch (status) {
                 case CONNECTED -> events.add(EventLog.Level.SUCCESS, () -> tr("Телеметрия подключена", "Telemetry connected"));
@@ -406,6 +420,7 @@ public final class MainWindow extends JFrame {
     }
 
     @Override public void dispose() {
+        disposed = true;
         if (statusTimer != null) statusTimer.stop();
         removeTrayIcon();
         super.dispose();

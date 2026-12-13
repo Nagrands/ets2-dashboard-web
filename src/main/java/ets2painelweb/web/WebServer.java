@@ -121,23 +121,20 @@ public final class WebServer implements AutoCloseable {
         app.get(TELEMETRY_PATH, this::telemetry);
         app.post(TELEMETRY_PATH, this::telemetry);
         app.ws(WS_PATH, ws -> {
-            var positions = new ConcurrentHashMap<String, Long>();
+            var clients = new ConcurrentHashMap<String, TelemetryClient>();
             ws.onConnect(ctx -> {
-                ctx.session.setIdleTimeout(java.time.Duration.ofSeconds(30));
-                positions.put(ctx.sessionId(), 0L);
+                var session = ctx.session;
+                session.setIdleTimeout(java.time.Duration.ofSeconds(30));
+                clients.put(ctx.sessionId(), new TelemetryClient(sampler,
+                        (json, callback) -> session.getRemote().sendString(json, callback), session::close));
             });
-            ws.onClose(ctx -> positions.remove(ctx.sessionId()));
+            ws.onClose(ctx -> {
+                var client = clients.remove(ctx.sessionId());
+                if (client != null) client.disconnect();
+            });
             ws.onMessage(ctx -> {
-                String id = ctx.sessionId();
-                Long previous = positions.get(id);
-                if (previous == null) return;
-                sampler.next(previous).whenComplete((sample, failure) -> {
-                    if (failure != null) {
-                        ctx.closeSession();
-                    } else if (positions.replace(id, sample.sequence()) != null && ctx.session.isOpen()) {
-                        ctx.send(sample.json());
-                    }
-                });
+                var client = clients.get(ctx.sessionId());
+                if (client != null) client.request();
             });
         });
     }

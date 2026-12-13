@@ -3,16 +3,28 @@
 ((Telemetry) => {
     const Dashboard = Telemetry.Dashboard;
 
-    // Collect only changed numeric fields once per snapshot. Discrete fields update immediately.
+    // Interpolate known continuous instruments only. IDs, gears, switch positions,
+    // thresholds and unrecognised skin fields take the newest value immediately.
+    const continuous = new Set([
+        'truck.speed', 'truck.cruiseControlSpeed', 'truck.engineRpm', 'truck.odometer',
+        'truck.airPressure', 'truck.oilPressure', 'truck.batteryVoltage', 'truck.fuel',
+        'truck.adblue', 'truck.oilTemperature', 'truck.waterTemperature', 'truck.brakeTemperature',
+        'truck.userSteer', 'truck.gameSteer', 'truck.gameThrottle', 'truck.gameBrake', 'truck.gameClutch',
+        'truck.userThrottle', 'truck.userBrake', 'truck.userClutch', 'navigation.estimatedDistance',
+        'derived.trip', 'derived.routeProgress'
+    ]);
+    const framePeriod = 1000 / 60;
+
+    // Collect only changed numeric fields once per snapshot.
     function prepare(dashboard, current, previous, prefix, bind) {
         for (const key of Object.keys(current)) {
             const value = current[key];
             const before = previous?.[key];
-            const path = bind ? prefix + key : '';
+            const path = prefix + key;
             if (value && typeof value === 'object') {
                 prepare(dashboard, value, before, path + '.', bind);
-            } else if (typeof value === 'number' && Number.isFinite(before) && value !== before) {
-                dashboard.changes.push({current, key, before, value, path});
+            } else if (typeof value === 'number' && Number.isFinite(before) && value !== before && continuous.has(path)) {
+                dashboard.changes.push({current, key, before, value, path: bind ? path : ''});
                 current[key] = before;
             } else if (bind) {
                 dashboard.bindField(path, value);
@@ -63,8 +75,11 @@
 
     Dashboard.prototype.animationLoop = function (now = performance.now()) {
         window.requestAnimationFrame(time => this.animationLoop(time));
-        if (this.lastPaint != null && now - this.lastPaint < 1000 / 60 - 0.8) return;
-        this.lastPaint = now;
+        // Preserve the fractional remainder at 90/144 Hz. Skip missed slots
+        // after a suspended tab instead of rendering a burst of catch-up frames.
+        const due = this.nextPaint ?? now;
+        if (now + 0.8 < due) return;
+        this.nextPaint = (now - due >= framePeriod ? now : due) + framePeriod;
         this.frame++;
         if (this.latestData) {
             this.internalRender();

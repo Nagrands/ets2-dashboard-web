@@ -4,6 +4,16 @@
         "title": "Volvo FH6 Digital Cluster",
         "author": "Lobo",
         "width": -1,
-        "height": -1
+        "height": -1,
+        "category": "classic",
+        "type": "classic",
+        "titles": {
+            "ru": "Volvo FH6 • цифровая",
+            "en": "Volvo FH6 Digital Cluster"
+        },
+        "descriptions": {
+            "ru": "Lobo",
+            "en": "Lobo"
+        }
     }
 }

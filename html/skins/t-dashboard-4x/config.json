@@ -4,6 +4,16 @@
         "title": "T Dashboard 4 (multimarca)",
         "author": "Jianqun Z. (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
-        "height": -1
+        "height": -1,
+        "category": "classic",
+        "type": "classic",
+        "titles": {
+            "ru": "T 4 • все марки",
+            "en": "T 4 • all brands"
+        },
+        "descriptions": {
+            "ru": "Jianqun Z. (обновление SVG: ETS2 Painel Web)",
+            "en": "Jianqun Z. (SVG redesign: ETS2 Painel Web)"
+        }
     }
 }

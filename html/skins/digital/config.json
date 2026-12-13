@@ -4,6 +4,17 @@
     "title": "Digital",
     "author": "ETS2 Dashboard Web",
     "width": -1,
-    "height": -1
+    "height": -1,
+    "category": "modern",
+    "type": "modern",
+    "order": 1,
+    "titles": {
+      "ru": "Цифровая",
+      "en": "Digital"
+    },
+    "descriptions": {
+      "ru": "Скорость и запас топлива",
+      "en": "Speed and fuel level"
+    }
   }
 }

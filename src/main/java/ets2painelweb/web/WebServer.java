@@ -2,7 +2,7 @@ package ets2painelweb.web;
 
 import static ets2painelweb.Language.tr;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import ets2painelweb.catalog.PanelCatalog;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -18,11 +18,8 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -170,24 +167,7 @@ public final class WebServer implements AutoCloseable {
 
     private void skinList(Context ctx) throws IOException {
         ArrayNode skins = JSON.createArrayNode();
-        Path dir = htmlDir.resolve("skins");
-        if (Files.isDirectory(dir)) {
-            List<Path> dirs = new ArrayList<>();
-            try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, Files::isDirectory)) {
-                ds.forEach(dirs::add);
-            }
-            dirs.sort(null);
-            for (Path d : dirs) {
-                Path cfg = d.resolve("config.json");
-                if (!Files.isRegularFile(cfg)) continue;
-                try {
-                    JsonNode node = JSON.readTree(cfg.toFile()).get("config");
-                    if (node != null) skins.add(node);
-                } catch (IOException e) {
-                    LOG.error(tr("Ошибка config.json: {}", "Invalid config.json: {}"), cfg, e);
-                }
-            }
-        }
+        for (var panel : PanelCatalog.read(htmlDir)) skins.add(panel.config());
         ObjectNode root = JSON.createObjectNode();
         root.set("skins", skins);
         noCache(ctx);

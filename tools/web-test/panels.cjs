@@ -171,6 +171,17 @@ async function check(page, lang) {
         await phone.waitForSelector('#modern .card');
         await check(phone, 'ru');
         await check(tablet, 'en');
+        await phone.route('**/config.json*', route => route.fulfill({ json: { skins: [...skins,
+            {name:'my-truck', title:'My truck', width:-1, height:-1}] } }));
+        await phone.route('**/skins/my-truck/*', route => route.fulfill({
+            path: path.join('html/skins/template', path.basename(new URL(route.request().url()).pathname))
+        }));
+        await phone.goto(origin);
+        await phone.click('[data-group=custom]');
+        assert.equal(await phone.locator('.card:visible strong').innerText(), 'My truck');
+        await phone.click('#custom .card');
+        await phone.waitForSelector('.cl-ready #cl-root svg');
+        await phone.unroute('**/config.json*');
         await checkTrip(phone, 'ru');
         await checkTrip(tablet, 'en');
         assert.deepEqual(actions, Array(6).fill('hazard'));

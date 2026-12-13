@@ -4,6 +4,16 @@
         "title": "Dashboard Skin Template",
         "author": "Funbit (modelo do cluster-kit)",
         "width": -1,
-        "height": -1
+        "height": -1,
+        "category": "classic",
+        "type": "classic",
+        "titles": {
+            "ru": "Шаблон панели",
+            "en": "Dashboard template"
+        },
+        "descriptions": {
+            "ru": "Funbit (шаблон cluster-kit)",
+            "en": "Funbit (cluster-kit template)"
+        }
     }
 }

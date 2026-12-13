@@ -4,6 +4,16 @@
         "title": "MAN TGX Dashboard / MPH",
         "author": "Klauzzy & Nino Scholz (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
-        "height": -1
+        "height": -1,
+        "category": "classic",
+        "type": "classic",
+        "titles": {
+            "ru": "MAN TGX / ми/ч",
+            "en": "MAN TGX / mph"
+        },
+        "descriptions": {
+            "ru": "Klauzzy & Nino Scholz (обновление SVG: ETS2 Painel Web)",
+            "en": "Klauzzy & Nino Scholz (SVG redesign: ETS2 Painel Web)"
+        }
     }
 }

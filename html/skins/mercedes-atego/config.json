@@ -4,6 +4,16 @@
         "title": "Mercedes-Benz Atego MP4 Dashboard",
         "author": "Klauzzy (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
-        "height": -1
+        "height": -1,
+        "category": "classic",
+        "type": "classic",
+        "titles": {
+            "ru": "Mercedes-Benz Atego MP4",
+            "en": "Mercedes-Benz Atego MP4"
+        },
+        "descriptions": {
+            "ru": "Klauzzy (обновление SVG: ETS2 Painel Web)",
+            "en": "Klauzzy (SVG redesign: ETS2 Painel Web)"
+        }
     }
 }

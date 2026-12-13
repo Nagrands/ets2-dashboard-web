@@ -97,7 +97,7 @@
                 App.prototype.initializeDashboard = function () {
                     var _this = this;
                     // The three modern panels share one renderer and control surface.
-                    const resources = Object.hasOwn(modernPanels, this.skinConfig.name) ? {name:'modern'} : this.skinConfig;
+                    const resources = this.skinConfig.type === 'modern' ? {name:'modern'} : this.skinConfig;
                     var skinCssUrl = this.config.getSkinResourceUrl(resources, 'dashboard.css');
                     var skinHtmlUrl = this.config.getSkinResourceUrl(resources, 'dashboard.html');
                     var skinJsUrl = this.config.getSkinResourceUrl(resources, 'dashboard.js');

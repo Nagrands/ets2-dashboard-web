@@ -4,6 +4,16 @@
         "title": "Volvo FH 2012 Dashboard",
         "author": "Klauzzy (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
-        "height": -1
+        "height": -1,
+        "category": "classic",
+        "type": "classic",
+        "titles": {
+            "ru": "Volvo FH 2012",
+            "en": "Volvo FH 2012"
+        },
+        "descriptions": {
+            "ru": "Klauzzy (обновление SVG: ETS2 Painel Web)",
+            "en": "Klauzzy (SVG redesign: ETS2 Painel Web)"
+        }
     }
 }

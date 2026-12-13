@@ -18,18 +18,8 @@ const DashboardPrefs = {
 const language = DashboardPrefs.read('language') === 'en' ? 'en' : 'ru';
 const tr = (ru, en) => language === 'en' ? en : ru;
 document.documentElement.lang = language;
-const modernPanels = {
-    digital: tr('Цифровая', 'Digital'),
-    gauges: tr('Со шкалами', 'Twin gauges'),
-    controls: tr('С кнопками', 'Touch controls')
-};
 function panelTitle(skin) {
-    if (Object.hasOwn(modernPanels, skin.name)) return modernPanels[skin.name];
-    return skin.title.replace(' (multimarca)', tr(' • все марки', ' • all brands'))
-        .replace('Dashboard Skin Template', tr('Шаблон панели', 'Dashboard template'))
-        .replace('Generic Dashboard', tr('Универсальная', 'Generic'))
-        .replace(' Digital Cluster', tr(' • цифровая', ' Digital Cluster'))
-        .replace(' Dashboard', '').replace('KMH', tr('км/ч', 'km/h')).replace('MPH', tr('ми/ч', 'mph'));
+    return skin.titles?.[language] || skin.title || skin.name;
 }
 function bindLanguage() {
     const select = document.querySelector('#language');

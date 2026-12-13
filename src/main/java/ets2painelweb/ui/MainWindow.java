@@ -113,7 +113,7 @@ public final class MainWindow extends JFrame {
         pages = new JPanel(new CardLayout());
         overview = new OverviewPanel(() -> open(dashboardUrl), () -> copy(dashboardUrl), config.keysAnyWindow());
         pages.add(scrollPage(overview.page), Page.OVERVIEW.name());
-        catalog = new DashboardCatalog(config.htmlDir(), this::open, this::copy);
+        catalog = new DashboardCatalog(config.htmlDir(), settings, this::open, this::copy);
         pages.add(scrollPage(catalog.page), Page.PANELS.name());
         pages.add(scrollPage(network()), Page.NETWORK.name());
         pages.add(scrollPage(keyEditor.build()), Page.KEYS.name());

@@ -4,6 +4,16 @@
         "title": "RenaultDash-Info",
         "author": "Argiano (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
-        "height": -1
+        "height": -1,
+        "category": "classic",
+        "type": "classic",
+        "titles": {
+            "ru": "RenaultDash-Info",
+            "en": "RenaultDash-Info"
+        },
+        "descriptions": {
+            "ru": "Argiano (обновление SVG: ETS2 Painel Web)",
+            "en": "Argiano (SVG redesign: ETS2 Painel Web)"
+        }
     }
 }

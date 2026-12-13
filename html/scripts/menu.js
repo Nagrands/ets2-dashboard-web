@@ -9,6 +9,7 @@ bindLanguage();
 find('h1').textContent = tr('Приборные панели', 'Dashboards');
 find('#new-title').textContent = tr('Современные', 'Modern');
 find('#old-title').textContent = tr('Классические', 'Classic');
+find('#custom-title').textContent = tr('Пользовательские', 'Custom');
 find('label').textContent = T.Strings.enterServerIpMessage;
 find('#connect').textContent = tr('Подключиться', 'Connect');
 find('#cancel').textContent = tr('Отмена', 'Cancel');
@@ -64,9 +65,11 @@ function setupFilters() {
     filters.setAttribute('aria-label', tr('Фильтр панелей', 'Filter dashboards'));
     const groups = {
         all: tr('Все', 'All'), modern: find('#new-title').textContent,
-        classic: find('#old-title').textContent, favorites: tr('Избранное', 'Favorites')
+        classic: find('#old-title').textContent, custom: find('#custom-title').textContent,
+        favorites: tr('Избранное', 'Favorites')
     };
     for (const [group, label] of Object.entries(groups)) {
+        if (!['all', 'favorites'].includes(group) && !cards.some(card => card.group === group)) continue;
         const button = document.createElement('button');
         button.dataset.group = group;
         button.textContent = label;
@@ -97,7 +100,6 @@ function setupFilters() {
 
 function showPanels(skins) {
     for (const skin of skins) {
-        const modern = Object.hasOwn(modernPanels, skin.name);
         const card = document.createElement('button');
         card.className = 'card';
         const img = new Image();
@@ -108,15 +110,10 @@ function showPanels(skins) {
         const title = document.createElement('strong');
         title.textContent = panelTitle(skin);
         const credit = document.createElement('small');
-        credit.textContent = modern ? {
-            digital: tr('Скорость и запас топлива', 'Speed and fuel level'),
-            gauges: tr('Спидометр и тахометр', 'Speedometer and tachometer'),
-            controls: tr('Крупные сенсорные кнопки', 'Large touch controls')
-        }[skin.name] : skin.author.replace('redesenho SVG', tr('обновление SVG', 'SVG redesign'))
-            .replace('modelo do cluster-kit', tr('шаблон cluster-kit', 'cluster-kit template'));
+        credit.textContent = skin.descriptions?.[language] || skin.author || '';
         card.append(img, title, credit);
         card.onclick = () => DashboardPrefs.open(skin.name);
-        const group = modern ? 'modern' : 'classic';
+        const group = ['modern','classic'].includes(skin.category) ? skin.category : 'custom';
         const tile = document.createElement('div');
         tile.className = 'tile';
         const star = document.createElement('button');

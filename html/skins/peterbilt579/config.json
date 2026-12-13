@@ -4,6 +4,16 @@
         "title": "Peterbilt 579 / MPH",
         "author": "NightstalkerPL, Lisek Chytrusek (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
-        "height": -1
+        "height": -1,
+        "category": "classic",
+        "type": "classic",
+        "titles": {
+            "ru": "Peterbilt 579 / ми/ч",
+            "en": "Peterbilt 579 / mph"
+        },
+        "descriptions": {
+            "ru": "NightstalkerPL, Lisek Chytrusek (обновление SVG: ETS2 Painel Web)",
+            "en": "NightstalkerPL, Lisek Chytrusek (SVG redesign: ETS2 Painel Web)"
+        }
     }
 }

@@ -4,6 +4,17 @@
     "title": "Gauges",
     "author": "ETS2 Dashboard Web",
     "width": -1,
-    "height": -1
+    "height": -1,
+    "category": "modern",
+    "type": "modern",
+    "order": 2,
+    "titles": {
+      "ru": "Со шкалами",
+      "en": "Twin gauges"
+    },
+    "descriptions": {
+      "ru": "Спидометр и тахометр",
+      "en": "Speedometer and tachometer"
+    }
   }
 }

@@ -4,6 +4,16 @@
         "title": "Generic Dashboard / KMH",
         "author": "Funbit (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
-        "height": -1
+        "height": -1,
+        "category": "classic",
+        "type": "classic",
+        "titles": {
+            "ru": "Универсальная / км/ч",
+            "en": "Generic / km/h"
+        },
+        "descriptions": {
+            "ru": "Funbit (обновление SVG: ETS2 Painel Web)",
+            "en": "Funbit (SVG redesign: ETS2 Painel Web)"
+        }
     }
 }

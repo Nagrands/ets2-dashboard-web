@@ -4,6 +4,17 @@
     "title": "Controls",
     "author": "ETS2 Dashboard Web",
     "width": -1,
-    "height": -1
+    "height": -1,
+    "category": "modern",
+    "type": "modern",
+    "order": 3,
+    "titles": {
+      "ru": "С кнопками",
+      "en": "Touch controls"
+    },
+    "descriptions": {
+      "ru": "Крупные сенсорные кнопки",
+      "en": "Large touch controls"
+    }
   }
 }

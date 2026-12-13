@@ -143,7 +143,7 @@
                 };
 
                 Configuration.prototype.getSkinResourceUrl = function (skinConfig, name) {
-                    return Configuration.getUrl('/skins/' + skinConfig.name + '/' + name + '?seed=' + this.anticacheSeed++);
+                    return Configuration.getUrl('/skins/' + encodeURIComponent(skinConfig.name) + '/' + name + '?seed=' + this.anticacheSeed++);
                 };
 
                 Configuration.prototype.initialize = function () {

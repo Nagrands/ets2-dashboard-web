@@ -84,7 +84,7 @@ public final class MainWindow extends JFrame {
         });
 
         interfaces.addActionListener(e -> {
-            if (!refreshingInterfaces) onInterfaceChanged();
+            if (!refreshingInterfaces) selectInterface();
         });
         rebuild();
         setMinimumSize(MINIMUM_SIZE);
@@ -250,8 +250,10 @@ public final class MainWindow extends JFrame {
 
     private void changeLanguage(String language) {
         if (language.equals(settings.language)) return;
-        settings.language = language;
-        settings.save();
+        if (!savePreference(draft -> draft.language = language)) {
+            rebuild();
+            return;
+        }
         Language.select(language);
         removeTrayIcon();
         rebuild();
@@ -267,8 +269,7 @@ public final class MainWindow extends JFrame {
             rebuild();
             return;
         }
-        settings.theme = theme;
-        settings.save();
+        if (!savePreference(draft -> draft.theme = theme)) ThemeManager.apply(settings.theme);
         Language.select(settings.language);
         SwingUtilities.updateComponentTreeUI(this);
         rebuild();
@@ -288,9 +289,32 @@ public final class MainWindow extends JFrame {
         onInterfaceChanged();
     }
 
+    private boolean savePreference(java.util.function.Consumer<PersistedSettings> change) {
+        if (settings.update(change)) return true;
+        JOptionPane.showMessageDialog(this, tr("Не удалось сохранить настройку. Изменение отменено.",
+                "Could not save setting. Change reverted."), getTitle(), JOptionPane.WARNING_MESSAGE);
+        return false;
+    }
+
+    private Ipv4NetworkInterface activeInterface;
+
+    private void selectInterface() {
+        var chosen = (Ipv4NetworkInterface) interfaces.getSelectedItem();
+        if (chosen == null) return;
+        if (!chosen.id().equals(settings.defaultNetworkInterface)
+                && !savePreference(draft -> draft.defaultNetworkInterface = chosen.id())) {
+            refreshingInterfaces = true;
+            try { interfaces.setSelectedItem(activeInterface); }
+            finally { refreshingInterfaces = false; }
+            return;
+        }
+        onInterfaceChanged();
+    }
+
     private void onInterfaceChanged() {
         Ipv4NetworkInterface n = (Ipv4NetworkInterface) interfaces.getSelectedItem();
         if (n == null) return;
+        activeInterface = n;
         String base = "http://" + n.ip() + ":" + config.port();
         String next = base + "/";
         if (!dashboardUrl.isEmpty() && !dashboardUrl.equals(next))
@@ -304,10 +328,6 @@ public final class MainWindow extends JFrame {
         catalog.updateAddress(n, dashboardUrl);
         networkUrlField.setText(dashboardUrl);
         apiUrlField.setText(apiUrl);
-        if (!n.id().equals(settings.defaultNetworkInterface)) {
-            settings.defaultNetworkInterface = n.id();
-            settings.save();
-        }
         if (trayIcon != null) trayIcon.setToolTip("ETS2 Dashboard Web - " + base);
     }
 

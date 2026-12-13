@@ -37,11 +37,14 @@ public final class FirstRunSetup {
     }
 
     public void installMissing(Component owner, boolean reinstallPluginsEvenIfUpToDate) {
-        settings.ets2GamePath = installPluginInGame(owner, PluginInstaller.Game.ETS2, settings.ets2GamePath,
+        String ets = installPluginInGame(owner, PluginInstaller.Game.ETS2, settings.ets2GamePath,
                 reinstallPluginsEvenIfUpToDate);
-        settings.atsGamePath = installPluginInGame(owner, PluginInstaller.Game.ATS, settings.atsGamePath,
+        String ats = installPluginInGame(owner, PluginInstaller.Game.ATS, settings.atsGamePath,
                 reinstallPluginsEvenIfUpToDate);
-        settings.save();
+        if (!settings.update(draft -> {
+            draft.ets2GamePath = ets;
+            draft.atsGamePath = ats;
+        })) warnSettings(owner);
 
         if (!settings.firewallSetupHadErrors && !firewall.exists()) {
             int answer = JOptionPane.showConfirmDialog(owner,
@@ -54,18 +57,22 @@ public final class FirstRunSetup {
                     firewall.createAsAdministrator();
                 } catch (IOException e) {
                     LOG.error(tr("Брандмауэр", "Firewall"), e);
-                    stopAskingAboutFirewall();
+                    stopAskingAboutFirewall(owner);
                     JOptionPane.showMessageDialog(owner, e.getMessage(), tr("Брандмауэр", "Firewall"), JOptionPane.WARNING_MESSAGE);
                 }
             } else {
-                stopAskingAboutFirewall();
+                stopAskingAboutFirewall(owner);
             }
         }
     }
 
-    private void stopAskingAboutFirewall() {
-        settings.firewallSetupHadErrors = true;
-        settings.save();
+    private void stopAskingAboutFirewall(Component owner) {
+        if (!settings.update(draft -> draft.firewallSetupHadErrors = true)) warnSettings(owner);
+    }
+
+    private void warnSettings(Component owner) {
+        JOptionPane.showMessageDialog(owner, tr("Не удалось сохранить настройки. Проверьте состояние установки.",
+                "Settings could not be saved. Check installation status."), "ETS2 Dashboard Web", JOptionPane.WARNING_MESSAGE);
     }
 
     private String installPluginInGame(Component owner, PluginInstaller.Game game, String savedPath,
@@ -118,10 +125,11 @@ public final class FirstRunSetup {
                 errors.append(e.getMessage()).append('\n');
             }
         }
-        settings.ets2GamePath = null;
-        settings.atsGamePath = null;
-        settings.firewallSetupHadErrors = false;
-        settings.save();
+        if (!settings.update(draft -> {
+            draft.ets2GamePath = null;
+            draft.atsGamePath = null;
+            draft.firewallSetupHadErrors = false;
+        })) errors.append(tr("Не удалось сохранить настройки.", "Failed to save settings."));
         if (errors.length() > 0)
             JOptionPane.showMessageDialog(owner, errors.toString(), tr("Удаление", "Uninstall"), JOptionPane.WARNING_MESSAGE);
         else

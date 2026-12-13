@@ -42,9 +42,7 @@ final class StartupPreferences {
         automatic.setOpaque(false);
         automatic.addActionListener(e -> {
             boolean previous = settings.checkUpdatesOnStartup;
-            settings.checkUpdatesOnStartup = automatic.isSelected();
-            if (!settings.trySave()) {
-                settings.checkUpdatesOnStartup = previous;
+            if (!settings.update(draft -> draft.checkUpdatesOnStartup = automatic.isSelected())) {
                 automatic.setSelected(previous);
                 JOptionPane.showMessageDialog(page, tr("Не удалось сохранить настройку.", "Could not save setting."),
                         tr("Обновления", "Updates"), JOptionPane.ERROR_MESSAGE);

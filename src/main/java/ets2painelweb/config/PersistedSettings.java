@@ -3,21 +3,16 @@ package ets2painelweb.config;
 import static ets2painelweb.Language.tr;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
+import static ets2painelweb.config.SettingsStore.JSON;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.function.Consumer;
+import org.slf4j.LoggerFactory;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public final class PersistedSettings {
-
-    private static final Logger LOG = LoggerFactory.getLogger(PersistedSettings.class);
-    private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
-
     public String language = "ru";
     public String theme = "dark";
     public String ets2GamePath;
@@ -26,34 +21,30 @@ public final class PersistedSettings {
     public boolean firewallSetupHadErrors;
     public boolean checkUpdatesOnStartup;
 
-    private transient Path file;
+    public Set<String> favorites = new LinkedHashSet<>();
+    public volatile int telemetryHz = 30;
+    private transient SettingsStore store;
 
     public static PersistedSettings load(Path file) {
-        PersistedSettings settings = null;
-        if (Files.exists(file)) {
-            try {
-                settings = JSON.readValue(file.toFile(), PersistedSettings.class);
-            } catch (IOException e) {
-                LOG.warn(tr("Ошибка settings.json, использованы стандартные настройки: {}", "Invalid settings.json, using defaults: {}"), e.getMessage());
-            }
-        }
-        if (settings == null) settings = new PersistedSettings();
-        settings.file = file;
+        var store = new SettingsStore(file);
+        var settings = store.read();
+        settings.store = store;
+        if (settings.favorites == null) settings.favorites = new LinkedHashSet<>();
+        if (settings.telemetryHz != 20 && settings.telemetryHz != 60) settings.telemetryHz = 30;
         return settings;
     }
 
-    public void save() {
-        trySave();
-    }
-
-    public synchronized boolean trySave() {
-        if (file == null) return false;
+    // Callers keep the same settings instance. Only publish a successfully written draft.
+    public synchronized boolean update(Consumer<PersistedSettings> change) {
+        if (store == null) return false;
+        var draft = JSON.convertValue(this, PersistedSettings.class);
+        change.accept(draft);
         try {
-            Files.createDirectories(file.getParent());
-            JSON.writeValue(file.toFile(), this);
+            store.write(draft);
+            JSON.updateValue(this, draft);
             return true;
         } catch (IOException e) {
-            LOG.error(tr("Не удалось записать {}", "Could not write {}"), file, e);
+            LoggerFactory.getLogger(PersistedSettings.class).error(tr("Ошибка записи настроек", "Settings write failed"), e);
             return false;
         }
     }

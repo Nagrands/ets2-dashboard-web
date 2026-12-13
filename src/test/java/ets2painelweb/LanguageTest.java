@@ -21,10 +21,11 @@ class LanguageTest {
         assertEquals("ru", settings.language);
         assertEquals("dark", settings.theme);
         assertFalse(settings.checkUpdatesOnStartup);
-        settings.checkUpdatesOnStartup = true;
-        settings.language = "en";
-        settings.theme = "light";
-        settings.save();
+        assertTrue(settings.update(draft -> {
+            draft.checkUpdatesOnStartup = true;
+            draft.language = "en";
+            draft.theme = "light";
+        }));
         var restored = PersistedSettings.load(file);
         assertTrue(restored.checkUpdatesOnStartup);
         assertEquals("en", restored.language);

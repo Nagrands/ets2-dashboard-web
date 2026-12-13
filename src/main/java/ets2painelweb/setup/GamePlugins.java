@@ -29,10 +29,12 @@ public final class GamePlugins {
         return path == null || isMarkedAsNotOwned(path) ? "" : path;
     }
 
-    private void remember(Game game, String path) {
-        if (game == Game.ETS2) settings.ets2GamePath = path;
-        else settings.atsGamePath = path;
-        settings.save();
+    private void remember(Game game, String path) throws IOException {
+        if (!settings.update(draft -> {
+            if (game == Game.ETS2) draft.ets2GamePath = path;
+            else draft.atsGamePath = path;
+        })) throw new IOException(tr("Файлы плагина изменены, но путь не сохранён.",
+                "Plugin files changed, but the path could not be saved."));
     }
 
     private static boolean matches(Game game, Path folder) {

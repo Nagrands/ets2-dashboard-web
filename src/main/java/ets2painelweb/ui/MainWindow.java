@@ -214,6 +214,21 @@ public final class MainWindow extends JFrame {
                 new JLabel(tr("Системная тема использует стандартное оформление ОС.",
                         "System uses the operating system's native look and feel."))));
         addSection(panel, card(tr("Язык", "Language"), languageChoices));
+        int[] rates = {20, 30, 60};
+        JComboBox<String> performance = new JComboBox<>(new String[]{
+                tr("Экономичный · 20 Гц", "Economy · 20 Hz"),
+                tr("Сбалансированный · 30 Гц", "Balanced · 30 Hz"),
+                tr("Максимальный · 60 Гц", "Maximum · 60 Hz")
+        });
+        performance.setSelectedIndex(java.util.Arrays.binarySearch(rates, settings.telemetryHz));
+        performance.addActionListener(event -> {
+            int hz = rates[performance.getSelectedIndex()];
+            if (hz != settings.telemetryHz && !savePreference(draft -> draft.telemetryHz = hz))
+                performance.setSelectedIndex(java.util.Arrays.binarySearch(rates, settings.telemetryHz));
+        });
+        addSection(panel, card(tr("Производительность", "Performance"), performance,
+                new JLabel(tr("Браузер может снизить частоту для своего устройства.",
+                        "Each browser can set a lower refresh rate."))));
         startup.addTo(panel);
         addSection(panel, card(tr("Приложение", "Application"),
                 actions(button(tr("Папка приложения", "Application folder"), this::openFolder),

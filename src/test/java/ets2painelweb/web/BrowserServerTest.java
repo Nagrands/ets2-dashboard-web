@@ -39,8 +39,16 @@ class BrowserServerTest {
             public String foregroundProcessNameLowercaseWithoutExe() { return "test"; }
         };
         var keys = new GameKeyPressService(KeyActionWhitelist.defaults(), sender, config);
-        try (source; var server = new WebServer(config, source, keys)) {
-            var app = server.javalinForTests().start("127.0.0.1", 0);
+        var rate = new java.util.concurrent.atomic.AtomicInteger(Integer.getInteger("hz", 30));
+        try (source; var server = new WebServer(config.htmlDir(), source, keys, "test", rate::get)) {
+            var app = server.javalinForTests();
+            app.post("/test-rate/{hz}", ctx -> {
+                int hz = Integer.parseInt(ctx.pathParam("hz"));
+                if (hz != 20 && hz != 30 && hz != 60) { ctx.status(400); return; }
+                rate.set(hz);
+                ctx.status(204);
+            });
+            app.start("127.0.0.1", 0);
             var child = new ProcessBuilder("node", "tools/web-test/" + System.getProperty("browser") + ".cjs",
                     "http://127.0.0.1:" + app.port()).redirectErrorStream(true).start();
             try {

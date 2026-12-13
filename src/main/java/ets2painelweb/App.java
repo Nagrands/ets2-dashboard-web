@@ -72,7 +72,7 @@ public final class App {
             whitelist = KeyActionWhitelist.defaults();
         }
         GameKeyPressService keys = new GameKeyPressService(whitelist, new WindowsScancodeKeySender(), config);
-        var runtime = new ApplicationRuntime(config, keys, telemetry);
+        var runtime = new ApplicationRuntime(config, keys, telemetry, () -> settings.telemetryHz);
         try {
             runtime.start(config.port());
         } catch (Exception e) {

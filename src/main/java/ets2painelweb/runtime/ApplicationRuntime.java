@@ -14,8 +14,13 @@ public final class ApplicationRuntime implements AutoCloseable {
     private boolean closed;
 
     public ApplicationRuntime(AppConfig config, GameKeyPressService keys, TelemetryJsonSource source) {
+        this(config, keys, source, () -> 30);
+    }
+
+    public ApplicationRuntime(AppConfig config, GameKeyPressService keys, TelemetryJsonSource source,
+                              java.util.function.IntSupplier rate) {
         this.source = source;
-        web = new WebServer(config, source, keys);
+        web = new WebServer(config.htmlDir(), source, keys, AppConfig.version(), rate);
         broadcast = new TelemetryBroadcaster(config, source);
     }
 

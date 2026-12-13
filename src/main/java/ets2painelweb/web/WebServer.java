@@ -9,6 +9,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.keys.GameKeyPressService;
 import ets2painelweb.telemetry.TelemetryJsonSource;
+import ets2painelweb.telemetry.TelemetrySampler;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntSupplier;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -58,7 +61,7 @@ public final class WebServer implements AutoCloseable {
 
     private final Javalin app;
     private final Path htmlDir;
-    private final TelemetryJsonSource telemetry;
+    private final TelemetrySampler sampler;
     private final GameKeyPressService keys;
     private final String version;
 
@@ -67,11 +70,17 @@ public final class WebServer implements AutoCloseable {
     }
 
     public WebServer(Path htmlDir, TelemetryJsonSource telemetry, GameKeyPressService keys, String version) {
+        this(htmlDir, telemetry, keys, version, () -> 30);
+    }
+
+    public WebServer(Path htmlDir, TelemetryJsonSource telemetry, GameKeyPressService keys, String version,
+                     IntSupplier rate) {
         this.htmlDir = htmlDir.toAbsolutePath().normalize();
-        this.telemetry = telemetry;
+        this.sampler = new TelemetrySampler(telemetry::currentJson, rate);
         this.keys = keys;
         this.version = version;
         this.app = Javalin.create(cfg -> {
+            cfg.events.serverStopped(sampler::close);
             cfg.showJavalinBanner = false;
             cfg.http.defaultContentType = "application/json";
         });
@@ -89,7 +98,7 @@ public final class WebServer implements AutoCloseable {
 
     @Override
     public void close() {
-        app.stop();
+        try { app.stop(); } finally { sampler.close(); }
     }
 
     private void registerRoutes() {
@@ -112,8 +121,24 @@ public final class WebServer implements AutoCloseable {
         app.get(TELEMETRY_PATH, this::telemetry);
         app.post(TELEMETRY_PATH, this::telemetry);
         app.ws(WS_PATH, ws -> {
-            ws.onConnect(ctx -> ctx.session.setIdleTimeout(java.time.Duration.ofSeconds(30)));
-            ws.onMessage(ctx -> ctx.send(telemetry.currentJson()));
+            var positions = new ConcurrentHashMap<String, Long>();
+            ws.onConnect(ctx -> {
+                ctx.session.setIdleTimeout(java.time.Duration.ofSeconds(30));
+                positions.put(ctx.sessionId(), 0L);
+            });
+            ws.onClose(ctx -> positions.remove(ctx.sessionId()));
+            ws.onMessage(ctx -> {
+                String id = ctx.sessionId();
+                Long previous = positions.get(id);
+                if (previous == null) return;
+                sampler.next(previous).whenComplete((sample, failure) -> {
+                    if (failure != null) {
+                        ctx.closeSession();
+                    } else if (positions.replace(id, sample.sequence()) != null && ctx.session.isOpen()) {
+                        ctx.send(sample.json());
+                    }
+                });
+            });
         });
     }
 
@@ -151,7 +176,7 @@ public final class WebServer implements AutoCloseable {
 
     private void telemetry(Context ctx) {
         noCache(ctx);
-        ctx.contentType("application/json; charset=utf-8").result(telemetry.currentJson());
+        ctx.contentType("application/json; charset=utf-8").result(sampler.next(0).join().json());
     }
 
     private void index(Context ctx) throws IOException {

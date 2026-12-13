@@ -41,6 +41,7 @@ public final class MainWindow extends JFrame {
     private final Runnable onUninstall;
     private final Runnable onExit;
     private final KeyEditor keyEditor;
+    private final StartupPreferences startup;
 
     private final JComboBox<Ipv4NetworkInterface> interfaces = new JComboBox<>();
     private final EventLog events = new EventLog(this::eventsChanged);
@@ -70,6 +71,7 @@ public final class MainWindow extends JFrame {
         this.telemetry = telemetry;
         this.onReinstall = () -> runSetup(onReinstall);
         this.onUninstall = () -> runSetup(onUninstall);
+        startup = new StartupPreferences(settings, events, this::open);
         keyEditor = new KeyEditor(keys, config.keysFile());
         this.onExit = () -> {
             if (keyEditor.canClose()) onExit.run();
@@ -101,6 +103,7 @@ public final class MainWindow extends JFrame {
         statusTimer.start();
         updateStatus();
         events.add(EventLog.Level.SUCCESS, () -> tr("Сервер запущен на порту ", "Server started on port ") + config.port());
+        if (settings.checkUpdatesOnStartup) startup.checkNow();
         if (config.keysAnyWindow())
             events.add(EventLog.Level.WARNING, () -> tr("Внимание: KeysAnyWindow=true. Клавиши отправляются в ЛЮБОЕ активное окно.",
                     "Warning: KeysAnyWindow=true sends keys to ANY active window."));
@@ -312,8 +315,8 @@ public final class MainWindow extends JFrame {
                 new JLabel(tr("Системная тема использует стандартное оформление ОС.",
                         "System uses the operating system's native look and feel."))));
         addSection(panel, card(tr("Язык", "Language"), languageChoices));
+        startup.addTo(panel);
         addSection(panel, card(tr("Приложение", "Application"),
-                new JLabel("ETS2 Dashboard Web " + AppConfig.version()),
                 actions(button(tr("Папка приложения", "Application folder"), this::openFolder),
                         button(tr("Руководство", "User guide"), this::openGuide))));
         return panel;

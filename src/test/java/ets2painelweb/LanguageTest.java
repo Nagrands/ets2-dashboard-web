@@ -20,10 +20,13 @@ class LanguageTest {
         var settings = PersistedSettings.load(file);
         assertEquals("ru", settings.language);
         assertEquals("dark", settings.theme);
+        assertFalse(settings.checkUpdatesOnStartup);
+        settings.checkUpdatesOnStartup = true;
         settings.language = "en";
         settings.theme = "light";
         settings.save();
         var restored = PersistedSettings.load(file);
+        assertTrue(restored.checkUpdatesOnStartup);
         assertEquals("en", restored.language);
         assertEquals("light", restored.theme);
         assertEquals("D:/Games/ETS2", restored.ets2GamePath);

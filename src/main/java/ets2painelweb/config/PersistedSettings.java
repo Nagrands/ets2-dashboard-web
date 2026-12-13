@@ -24,6 +24,7 @@ public final class PersistedSettings {
     public String atsGamePath;
     public String defaultNetworkInterface;
     public boolean firewallSetupHadErrors;
+    public boolean checkUpdatesOnStartup;
 
     private transient Path file;
 
@@ -41,13 +42,19 @@ public final class PersistedSettings {
         return settings;
     }
 
-    public synchronized void save() {
-        if (file == null) return;
+    public void save() {
+        trySave();
+    }
+
+    public synchronized boolean trySave() {
+        if (file == null) return false;
         try {
             Files.createDirectories(file.getParent());
             JSON.writeValue(file.toFile(), this);
+            return true;
         } catch (IOException e) {
             LOG.error(tr("Не удалось записать {}", "Could not write {}"), file, e);
+            return false;
         }
     }
 }

@@ -1,9 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#2b2f6b"/>
-  <rect x="10" y="18" width="44" height="28" rx="5" fill="#0f1230" stroke="#c9cdf5" stroke-width="2.5"/>
-  <path d="M17 38 A9 9 0 1 1 33 38" fill="none" stroke="#5b8cff" stroke-width="3" stroke-linecap="round"/>
-  <line x1="25" y1="36" x2="29" y2="29" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
-  <rect x="37" y="24" width="12" height="5" rx="1.5" fill="#f04b4b"/>
-  <rect x="37" y="31" width="12" height="5" rx="1.5" fill="#ffb020"/>
-  <rect x="37" y="38" width="12" height="4" rx="1.5" fill="#3fc27a"/>
+  <defs>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#333943"/><stop offset="1" stop-color="#000205"/></linearGradient>
+    <linearGradient id="dial" x2="0" y2="1"><stop stop-color="#19ffdf"/><stop offset="1" stop-color="#008393"/></linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="63" height="63" rx="18" fill="#0b0d13" stroke="url(#rim)"/>
+  <rect x="8" y="11" width="48" height="47" rx="11" fill="#030509"/>
+  <rect x="9.5" y="9.5" width="45" height="45" rx="10" fill="#0c1016" stroke="url(#rim)"/>
+  <rect x="13" y="14" width="38" height="36" rx="7" fill="#031016"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M20.4 41.8 A14 14 0 0 1 39.2 22 M44.36 27.43 A14 14 0 0 1 43.6 41.8" stroke="url(#dial)" stroke-width="2.45"/>
+    <path d="M19 34h2.4 M22.8 24.8l1.7 1.7 M32 21v2.4 M45 34h-2.4" stroke="#0bdad2" stroke-width="1.55"/>
+  </g>
+  <path d="M30.5 32.5 45 20.4 33.5 35.5Z" fill="#00e3da"/>
+  <circle cx="32" cy="34" r="2.4" fill="#051216" stroke="#00e3da" stroke-width="2"/>
 </svg>

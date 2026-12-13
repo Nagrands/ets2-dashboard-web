@@ -92,11 +92,13 @@ To prevent anyone from pressing keys on your PC improperly, the server:
    - **Installs the telemetry plugin** in ETS2 and ATS. It looks for the games in every Steam library. If it can't find one, it asks for the game folder (e.g. `D:\STEAM\steamapps\common\Euro Truck Simulator 2`). Click **Cancel** to skip a game you don't own.
    - **Opens port 25555 in Windows Firewall**, for the local network only. Windows asks for administrator permission.
 4. The program window shows the **dashboard address**, for example `http://192.168.0.10:25555/`. Under **Network**, select the adapter connected to the same network as your phone. If you see `127.0.0.1`, the address only works on this PC. Connect the PC to the network and click **Refresh list**.
-5. Scan the QR code on **Overview** with your phone camera or open the address in your browser. Click **QR code** to enlarge it. Choose a dashboard on your phone.
+5. Scan the QR code on **Overview** with your phone camera or open the address in your browser. Click the code itself to enlarge it. Choose a dashboard on your phone.
    - Tip: use "Add to Home Screen" to open the dashboard full screen, like an app.
 6. Start the game. Once you're on the road, the dashboard lights up.
 
-The Windows application has seven sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Digital, Twin gauges and Touch controls previews), **Network** (network adapter, refresh, dashboard and API addresses), **Keys** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (search, filters and export), and **Settings** (theme, language, startup and updates).
+Use **•••** in the header to open the Server, Language and Help menus. The footer shows network status, port and version.
+
+The Windows application has seven sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Digital, Twin gauges and Touch controls previews), **Network** (network adapter, refresh, dashboard and API addresses), **Controls** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (search, filters and export), and **Settings** (theme, language, startup and updates).
 
 Under **Panels**, open a dashboard on the PC, copy its direct link or scan its QR code. Links update when you switch network adapters.
 
@@ -139,7 +141,7 @@ If you've never changed these controls in the game, there's nothing to configure
 
 ### Assign keys in the Windows app
 
-Under **Keys**, click the button next to an action. Press a single key in the top field or choose from the list. Check the US keyboard position. Use the list for Tab, Esc and modifiers. Click **OK**, then **Save**. The server writes `config/keys.json` and applies the bindings immediately. Game settings and browser button labels stay unchanged.
+Under **Controls**, click the button next to an action. Press a single key in the top field or choose from the list. Check the US keyboard position. Use the list for Tab, Esc and modifiers. Click **OK**, then **Save**. The server writes `config/keys.json` and applies the bindings immediately. Game settings and browser button labels stay unchanged.
 
 **Export** writes the current draft to a separate JSON file. **Import** replaces the entire list of allowed actions with the contents of the selected file. **Reset** restores the eight defaults. Review the list before saving or click **Revert** to return to the active bindings.
 
@@ -316,7 +318,7 @@ html/               menu, dashboard core and skins (JavaScript/SVG)
 config/             app.properties and keys.json
 plugins/            the game's telemetry plugin (DLL)
 tools/layout-gen/   generates telemetry-layout.json from the plugin's struct definition
-tools/icon-gen/     generates the icon (app.ico and app-icon.png): java tools\icon-gen\IconGen.java
+tools/icon-gen/     generates the icon (app.ico, app-icon.png and tray-icon.png): java tools\icon-gen\IconGen.java
 packaging/          executable icon (app-icon.svg is the reference drawing)
 ```
 

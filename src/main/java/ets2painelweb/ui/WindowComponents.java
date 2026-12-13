@@ -11,11 +11,12 @@ final class WindowComponents {
     static JPanel page(String title, String subtitle) {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBorder(new EmptyBorder(22, 24, 22, 24));
+        p.setBorder(new EmptyBorder(16, 16, 4, 16));
         JLabel heading = label(title, 26, true);
         heading.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(heading);
         JLabel sub = new JLabel(subtitle);
+        sub.setForeground(mutedColor());
         sub.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(Box.createVerticalStrut(4));
         p.add(sub);
@@ -43,11 +44,7 @@ final class WindowComponents {
     static JPanel card(String title, JComponent... contents) {
         JPanel box = new JPanel();
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
-        Color surface = UIManager.getColor("TextField.background");
-        if (surface != null) box.setBackground(surface);
-        box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(borderColor(), 1, true),
-                new EmptyBorder(12, 14, 12, 14)));
-        JLabel heading = label(title, 15, true);
+        JLabel heading = label(title, 16, true);
         heading.setAlignmentX(Component.LEFT_ALIGNMENT);
         box.add(heading);
         for (JComponent child : contents) {
@@ -56,6 +53,19 @@ final class WindowComponents {
             child.setMaximumSize(new Dimension(Integer.MAX_VALUE, child.getPreferredSize().height));
             box.add(child);
         }
+        return framed(box);
+    }
+
+    static JPanel framed(JPanel box) {
+        box.setBorder(new EmptyBorder(13, 14, 13, 14) {
+            @Override public void paintBorder(Component c, Graphics graphics, int x, int y, int width, int height) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(borderColor());
+                g.drawRoundRect(x, y, width - 1, height - 1, 22, 22);
+                g.dispose();
+            }
+        });
         return box;
     }
 
@@ -95,12 +105,16 @@ final class WindowComponents {
         return field;
     }
 
+    static Color mutedColor() {
+        return ThemeManager.isDark() ? new Color(0xa6aec9) : new Color(0x526179);
+    }
+
     static Color borderColor() {
-        return ThemeManager.isDark() ? new Color(77, 82, 91) : new Color(211, 216, 225);
+        return ThemeManager.isDark() ? new Color(0x444859) : new Color(211, 216, 225);
     }
 
     static Color successColor() {
-        return ThemeManager.isDark() ? new Color(104, 211, 145) : new Color(0, 115, 64);
+        return ThemeManager.isDark() ? new Color(0xa6e3a1) : new Color(0, 115, 64);
     }
 
     static Color warningColor() {

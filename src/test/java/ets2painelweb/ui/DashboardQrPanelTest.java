@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DashboardQrPanelTest {
     @Test void bothSizesEncodeTheExactUrl() throws Exception {
         String url = "http://192.168.123.234:65535/";
-        for (int size : new int[]{144, 300}) {
+        for (int size : new int[]{80, 300}) {
             ImageIcon icon = DashboardQrPanel.code(url, size);
             assertEquals(size, icon.getIconWidth());
             assertEquals(size, icon.getIconHeight());
@@ -34,7 +34,7 @@ class DashboardQrPanelTest {
                     for (String lang : new String[]{"ru", "en"}) {
                         Language.select(lang);
                         DashboardQrPanel panel = new DashboardQrPanel(() -> {}, () -> {});
-                        JLabel preview = (JLabel) ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.EAST);
+                        JButton preview = (JButton) ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.EAST);
                         for (String ip : new String[]{"192.168.0.10", "10.0.0.3", "127.0.0.1", "192.168.0.11"}) {
                             String url = "http://" + ip + ":25560/";
                             panel.updateAddress(new Ipv4NetworkInterface(ip, "Ethernet", ip), url);

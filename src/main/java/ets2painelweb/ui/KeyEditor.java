@@ -31,7 +31,7 @@ final class KeyEditor {
     }
 
     JPanel build() {
-        page = page(tr("Клавиши", "Keys"), tr("Выберите клавишу, назначенную в игре. Используйте позиции раскладки US.",
+        page = page(tr("Управление", "Controls"), tr("Выберите клавишу, назначенную в игре. Используйте позиции раскладки US.",
                 "Choose the key assigned in the game. Use US keyboard positions."));
         save = primaryButton(tr("Сохранить", "Save"), this::save);
         undo = button(tr("Отменить", "Revert"), () -> replace(service.whitelist()));

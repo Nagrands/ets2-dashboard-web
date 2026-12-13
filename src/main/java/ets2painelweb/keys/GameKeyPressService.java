@@ -43,7 +43,10 @@ public final class GameKeyPressService {
         }
     }
 
-    public record KeyEvent(String time, String ip, String action, Result result) {
+    public record KeyEvent(String time, String ip, String actionName, String keyName, Result result) {
+        public String action() { return keyName == null ? actionName : actionName + " [" + keyName + "]"; }
+
+
         public String message() {
             String outcome = switch (result) {
                 case OK -> "ok";
@@ -51,7 +54,7 @@ public final class GameKeyPressService {
                 case GAME_NOT_FOCUSED -> tr("Пропущено (игра не в фокусе)", "Ignored (game not in focus)");
                 case UNKNOWN_ACTION -> result.message();
             };
-            return ip + "  " + action + "  " + outcome;
+            return ip + "  " + action() + "  " + outcome;
         }
 
         public String line() { return time + "  " + message(); }
@@ -124,13 +127,18 @@ public final class GameKeyPressService {
             return Result.GAME_NOT_FOCUSED;
         }
         sender.pressAndRelease(action.get().scancode(), holdMs, pauseAfterReleaseMs);
-        logKeyPress(remoteIp, action.get().name() + " [" + action.get().key() + "]", Result.OK);
+        logKeyPress(remoteIp, action.get().name(), action.get().key(), Result.OK);
         return Result.OK;
     }
 
     private void logKeyPress(String ip, String action, Result result) {
+        logKeyPress(ip, action, null, result);
+    }
+
+    private void logKeyPress(String ip, String action, String key, Result result) {
+        if (key != null) key = key.replace('\r', ' ').replace('\n', ' ');
         String name = String.valueOf(action).replace('\r', ' ').replace('\n', ' ');
-        KeyEvent event = new KeyEvent(LocalTime.now().format(HHMMSS), ip, name, result);
+        KeyEvent event = new KeyEvent(LocalTime.now().format(HHMMSS), ip, name, key, result);
         LOG.info(tr("Клавиша: {}", "Key: {}"), event.line());
         for (Consumer<KeyEvent> listener : keyPressLogListeners) {
             try {

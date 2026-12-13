@@ -2,6 +2,9 @@ import javax.imageio.ImageIO;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.GradientPaint;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Line2D;
@@ -20,29 +23,22 @@ public class IconGen {
 
     static final double SVG_VIEWBOX_SIZE = 64.0;
 
-    static final Color FUNDO = new Color(0x2b2f6b);
-    static final Color TELA = new Color(0x0f1230);
-    static final Color MOLDURA = new Color(0xc9cdf5);
-    static final Color ARCO = new Color(0x5b8cff);
-    static final Color VERMELHO = new Color(0xf04b4b);
-    static final Color AMARELO = new Color(0xffb020);
-    static final Color VERDE = new Color(0x3fc27a);
-
     public static void main(String[] args) throws IOException {
         Path projectRoot = Path.of(args.length > 0 ? args[0] : ".");
 
         int[] tamanhos = {16, 20, 24, 32, 40, 48, 64, 128, 256};
         List<BufferedImage> imagens = new ArrayList<>();
-        for (int s : tamanhos) imagens.add(drawTabletWithDashboardIcon(s));
+        for (int s : tamanhos) imagens.add(speedometer(s, s <= 32));
 
         Files.write(projectRoot.resolve("packaging/app.ico"), icoWithBmpBelow256AndPngAt256(imagens));
-        BufferedImage png128 = drawTabletWithDashboardIcon(128);
+        ImageIO.write(speedometer(64, true), "png", projectRoot.resolve("src/main/resources/tray-icon.png").toFile());
+        BufferedImage png128 = speedometer(128, false);
         ImageIO.write(png128, "png", projectRoot.resolve("src/main/resources/app-icon.png").toFile());
         ImageIO.write(png128, "png", projectRoot.resolve("html/images/app-icon.png").toFile());
         System.out.println("Icones gerados.");
     }
 
-    static BufferedImage drawTabletWithDashboardIcon(int size) {
+    static BufferedImage speedometer(int size, boolean small) {
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -50,35 +46,45 @@ public class IconGen {
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         g.scale(size / SVG_VIEWBOX_SIZE, size / SVG_VIEWBOX_SIZE);
 
-        g.setColor(FUNDO);
-        g.fill(new RoundRectangle2D.Double(2, 2, 60, 60, 28, 28));
-
-        RoundRectangle2D tela = new RoundRectangle2D.Double(10, 18, 44, 28, 10, 10);
-        g.setColor(TELA);
-        g.fill(tela);
-        g.setColor(MOLDURA);
-        g.setStroke(new BasicStroke(2.5f));
-        g.draw(tela);
-
-        double gaugeRadius = 9, gaugeLeftX = 17, gaugeRightX = 33, gaugeEndsY = 38;
-        double halfChord = (gaugeRightX - gaugeLeftX) / 2;
-        double cx = gaugeLeftX + halfChord;
-        double cy = gaugeEndsY - Math.sqrt(gaugeRadius * gaugeRadius - halfChord * halfChord), r = gaugeRadius;
-        double ang = Math.toDegrees(Math.atan2(gaugeEndsY - cy, halfChord));
-        g.setColor(ARCO);
-        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new Arc2D.Double(cx - r, cy - r, 2 * r, 2 * r, -ang, 180 + 2 * ang, Arc2D.OPEN));
-
-        g.setColor(Color.WHITE);
-        g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new Line2D.Double(25, 36, 29, 29));
-
-        g.setColor(VERMELHO);
-        g.fill(new RoundRectangle2D.Double(37, 24, 12, 5, 3, 3));
-        g.setColor(AMARELO);
-        g.fill(new RoundRectangle2D.Double(37, 31, 12, 5, 3, 3));
-        g.setColor(VERDE);
-        g.fill(new RoundRectangle2D.Double(37, 38, 12, 4, 3, 3));
+        g.setPaint(new GradientPaint(0, 0, new Color(0x212631), 0, 64, new Color(0x06080e)));
+        g.fill(new RoundRectangle2D.Double(0, 0, 64, 64, 38, 38));
+        g.setColor(new Color(0x0b0d13));
+        g.fill(new RoundRectangle2D.Double(1, 1, 62, 62, 36, 36));
+        if (!small) {
+            g.setColor(new Color(0x030509));
+            g.fill(new RoundRectangle2D.Double(8, 11, 48, 47, 21, 21));
+            g.setPaint(new GradientPaint(0, 9, new Color(0x333943), 0, 45, new Color(0x000205)));
+            g.fill(new RoundRectangle2D.Double(9, 9, 46, 46, 20, 20));
+            g.setPaint(new GradientPaint(0, 10, new Color(0x11151c), 0, 52, new Color(0x03090d)));
+            g.fill(new RoundRectangle2D.Double(10, 10, 44, 44, 18, 18));
+            g.setColor(new Color(0x031016));
+            g.fill(new RoundRectangle2D.Double(13, 14, 38, 36, 14, 14));
+        }
+        g.translate(32, small ? 35 : 34);
+        if (small) g.scale(1.43, 1.43);
+        g.setPaint(new GradientPaint(0, -14, new Color(0x19ffdf), 0, 9, new Color(0x008393)));
+        g.setStroke(new BasicStroke(small ? 3.6f : 2.45f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Arc2D.Double(-14, -14, 28, 28, 59, 155, Arc2D.OPEN));
+        g.draw(new Arc2D.Double(-14, -14, 28, 28, -34, 62, Arc2D.OPEN));
+        g.setStroke(new BasicStroke(1.55f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        if (size >= 24) {
+            for (int angle : new int[]{180, 135, 90, 0}) {
+                double x = Math.cos(Math.toRadians(angle)), y = -Math.sin(Math.toRadians(angle));
+                g.draw(new Line2D.Double(x * 10.6, y * 10.6, x * 13, y * 13));
+            }
+        }
+        g.setColor(new Color(0x00e3da));
+        Path2D needle = new Path2D.Double();
+        needle.moveTo(-1.5, -1.5);
+        needle.lineTo(13, -13.6);
+        needle.lineTo(1.5, 1.5);
+        needle.closePath();
+        g.fill(needle);
+        g.fill(new Ellipse2D.Double(-3.4, -3.4, 6.8, 6.8));
+        if (size >= 24) {
+            g.setColor(new Color(0x051216));
+            g.fill(new Ellipse2D.Double(-1.35, -1.35, 2.7, 2.7));
+        }
 
         g.dispose();
         return img;

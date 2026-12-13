@@ -1,0 +1,143 @@
+package ets2painelweb.ui;
+
+import ets2painelweb.keys.KeyActionWhitelist;
+import ets2painelweb.telemetry.TelemetryJsonSource.Status;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+
+import static ets2painelweb.Language.tr;
+import static ets2painelweb.ui.WindowComponents.*;
+
+final class OverviewPanel {
+    private final KeyActionWhitelist labels = KeyActionWhitelist.defaults();
+    final JPanel page = new JPanel();
+    final DashboardQrPanel connection;
+    private final JLabel game = label(" ", 16, true);
+    private final JLabel gameDetail = label(" ", 14, false);
+    private final JLabel telemetry = label(" ", 16, true);
+    private final JLabel telemetryDetail = label(" ", 14, false);
+    private final JLabel[] messages = new JLabel[3];
+    private final JLabel[] symbols = new JLabel[3];
+
+    OverviewPanel(Runnable open, Runnable copy, boolean anyWindow) {
+        page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
+        page.setBorder(new EmptyBorder(16, 16, 4, 16));
+        JPanel title = new JPanel(new BorderLayout());
+        title.add(label(tr("Обзор", "Overview"), 30, true), BorderLayout.WEST);
+        JLabel badge = new JLabel(tr("Сервер работает", "Server running")) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color color = getForeground();
+                g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 33));
+                g.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        badge.setForeground(successColor());
+        badge.setBorder(new EmptyBorder(3, 10, 3, 10));
+        JPanel badgeSlot = new JPanel(new GridBagLayout());
+        badgeSlot.add(badge);
+        title.add(badgeSlot, BorderLayout.EAST);
+        addSection(page, title);
+
+        JPanel status = new JPanel(new GridLayout(1, 2, 9, 0));
+        status.add(indicator(tr("Игра", "Game"), DashboardIcon.GAME, game, gameDetail));
+        status.add(indicator(tr("Телеметрия", "Telemetry"), DashboardIcon.SIGNAL, telemetry, telemetryDetail));
+        addSection(page, status);
+        if (anyWindow) {
+            JLabel warning = new JLabel(tr("Внимание: клавиши разрешены в любом активном окне!",
+                    "Warning: keys can be sent to any active window!"));
+            warning.setForeground(warningColor());
+            addSection(page, warning);
+        }
+        connection = new DashboardQrPanel(open, copy);
+        addSection(page, card(tr("Подключение устройства", "Connect a device"), connection));
+
+        JPanel rows = new JPanel(new GridLayout(3, 1, 0, 6));
+        for (int i = 0; i < messages.length; i++) {
+            JPanel row = new JPanel(new BorderLayout(6, 0));
+            symbols[i] = new JLabel();
+            messages[i] = label(" ", 14, false);
+            messages[i].putClientProperty("html.disable", true);
+            messages[i].setPreferredSize(new Dimension(1, 27));
+            row.add(symbols[i], BorderLayout.WEST);
+            row.add(messages[i], BorderLayout.CENTER);
+            rows.add(row);
+        }
+        addSection(page, card(tr("Последние события", "Recent events"), rows));
+    }
+
+    private JPanel indicator(String title, DashboardIcon icon, JLabel value, JLabel detail) {
+        JLabel heading = label(title, 15, false);
+        heading.setForeground(mutedColor());
+        heading.setIcon(icon);
+        JPanel rows = new JPanel(new GridLayout(3, 1, 0, 6));
+        rows.add(heading);
+        rows.add(value);
+        rows.add(detail);
+        detail.setIcon(DashboardIcon.DOT);
+        return framed(rows);
+    }
+
+    void updateStatus(Status status, String name) {
+        boolean connected = status == Status.CONNECTED;
+        boolean running = connected || status == Status.GAME_RUNNING;
+        boolean test = status == Status.TEST_FILE;
+        String gameName = "ETS2".equals(name) ? "Euro Truck Simulator 2"
+                : "ATS".equals(name) ? "American Truck Simulator" : tr("Игра запущена", "Game running");
+        game.setText(running ? gameName : test ? tr("Тестовый режим", "Test mode") : tr("Не запущена", "Not running"));
+        gameDetail.setText(connected ? tr("Подключено", "Connected") : running ? tr("Игра запущена", "Game running")
+                : test ? tr("Без подключения к игре", "No game required") : tr("Ожидание ETS2 / ATS", "Waiting for ETS2 / ATS"));
+        gameDetail.setForeground(running ? successColor() : mutedColor());
+        telemetry.setText(switch (status) {
+            case CONNECTED -> tr("Активна", "Active");
+            case GAME_RUNNING -> tr("Ожидание", "Waiting");
+            case TEST_FILE -> tr("Тестовые данные", "Test data");
+            case GAME_NOT_RUNNING -> tr("Нет подключения", "Disconnected");
+        });
+        telemetryDetail.setText(switch (status) {
+            case CONNECTED -> tr("Плагин подключён", "Plugin connected");
+            case GAME_RUNNING -> tr("Ожидание плагина", "Waiting for plugin");
+            case TEST_FILE -> "Ets2TestTelemetry.json";
+            case GAME_NOT_RUNNING -> tr("Запустите игру", "Start the game");
+        });
+        telemetryDetail.setForeground(connected ? successColor() : running || test ? warningColor() : mutedColor());
+    }
+
+    private String summary(EventLog.Entry entry) {
+        var key = entry.key();
+        if (key == null || entry.level() != EventLog.Level.SUCCESS) return entry.message().get();
+        String action = key.actionName();
+        String title = "hazard".equals(action) ? tr("Аварийная сигнализация", "Hazard lights")
+                : labels.find(action).map(KeyActionWhitelist.Action::description).orElse(action);
+        return title + " [" + key.keyName() + "]";
+    }
+
+    void updateEvents(EventLog log) {
+        var entries = log.latest();
+        for (int i = 0; i < messages.length; i++) {
+            var entry = i < entries.size() ? entries.get(i) : null;
+            messages[i].setText(entry == null ? " " : summary(entry).replace('\n', ' ').replace('\r', ' '));
+            messages[i].setToolTipText(entry == null ? null : entry.toString());
+            if (entry == null) {
+                symbols[i].setIcon(null);
+                continue;
+            }
+            symbols[i].setIcon(switch (entry.level()) {
+                case SUCCESS -> entry.key() == null ? DashboardIcon.CHECK : DashboardIcon.KEYS;
+                case INFO -> DashboardIcon.INFO;
+                case WARNING, ERROR -> DashboardIcon.WARNING;
+            });
+            symbols[i].setForeground(switch (entry.level()) {
+                case SUCCESS -> entry.key() == null ? successColor() : mutedColor();
+                case INFO -> mutedColor();
+                case WARNING -> warningColor();
+                case ERROR -> ThemeManager.isDark() ? new Color(0xff9393) : new Color(0xa91a28);
+            });
+        }
+    }
+}

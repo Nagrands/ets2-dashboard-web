@@ -1,5 +1,7 @@
 package ets2painelweb.ui;
 
+import ets2painelweb.keys.GameKeyPressService;
+
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
@@ -29,7 +31,7 @@ final class EventLog {
         }
     }
 
-    record Entry(String time, Level level, Supplier<String> message) {
+    record Entry(String time, Level level, Supplier<String> message, GameKeyPressService.KeyEvent key) {
         @Override public String toString() {
             return time + "  [" + level + "]  " + message.get().replace('\n', ' ').replace('\r', ' ');
         }
@@ -41,10 +43,15 @@ final class EventLog {
     EventLog(Runnable changed) { this.changed = changed; }
 
     void add(Level level, Supplier<String> message) {
-        add(new Entry(LocalTime.now().format(CLOCK), level, message));
+        add(new Entry(LocalTime.now().format(CLOCK), level, message, null));
     }
 
-    void add(Entry entry) {
+    void addKey(GameKeyPressService.KeyEvent key) {
+        Level level = key.result() == GameKeyPressService.Result.OK ? Level.SUCCESS : Level.WARNING;
+        add(new Entry(key.time(), level, key::message, key));
+    }
+
+    private void add(Entry entry) {
         entries.addFirst(entry);
         if (entries.size() > LIMIT) entries.removeLast();
         changed.run();
@@ -57,8 +64,12 @@ final class EventLog {
 
     int size() { return entries.size(); }
 
+    List<Entry> latest() {
+        return entries.stream().limit(3).toList();
+    }
+
     String recent() {
-        return entries.stream().limit(3).map(Entry::toString).collect(Collectors.joining("\n"));
+        return latest().stream().map(Entry::toString).collect(Collectors.joining("\n"));
     }
 
     List<Entry> matching(Level filter, String query) {

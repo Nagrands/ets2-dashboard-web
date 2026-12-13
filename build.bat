@@ -2,7 +2,8 @@
 setlocal
 cd /d "%~dp0"
 
-if not defined DASHBOARD_VERSION set "DASHBOARD_VERSION=5.0.0"
+for /f "delims=" %%V in ('powershell.exe -NoProfile -Command "([xml](Get-Content -Raw -LiteralPath pom.xml)).project.version"') do set "DASHBOARD_VERSION=%%V"
+if not defined DASHBOARD_VERSION goto erro
 set JPACKAGE=jpackage
 if defined JAVA_HOME set JPACKAGE="%JAVA_HOME%\bin\jpackage.exe"
 

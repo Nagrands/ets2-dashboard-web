@@ -38,8 +38,21 @@ jobs:
               content = pom.read_text(encoding="utf-8")
               content = re.sub(r"<version>[^<]+</version>", f"<version>{number}</version>", content, count=1)
               pom.write_text(content, encoding="utf-8")
-              with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-                  print(f"DASHBOARD_VERSION={number}", file=env)
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/web-test/package-lock.json
+      - name: Test dashboards and WebSocket recovery
+        shell: pwsh
+        run: |
+          npm ci --prefix tools/web-test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm --prefix tools/web-test run browser
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tools/web-test/panels.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\mvnw.cmd "-Dtest=BrowserServerTest" "-Dbrowser=transport" test
       - name: Test and build Windows application
         shell: cmd
         run: call build.bat
@@ -52,6 +65,9 @@ jobs:
           foreach ($file in @('ets2-dashboard-web.exe','runtime/bin/server/jvm.dll',
               'app/ets2-dashboard-web.jar','config/keys.json','config/app.properties',
               'plugins/ets2-telemetry-server.dll','html/index.html','html/scripts/language.js',
+              'html/scripts/telemetry/transport.js','html/scripts/telemetry/frame.js',
+              'html/scripts/telemetry/bindings.js','html/scripts/cluster/units.js',
+              'html/scripts/cluster/instruments.js','html/scripts/cluster/controls.js',
               'html/skins/modern/dashboard.js','README.md','README.en.md','LICENSE')) {
             if (!(Test-Path "$app/$file" -PathType Leaf)) { throw "Missing $file" }
           }

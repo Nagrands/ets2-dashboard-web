@@ -1,0 +1,11 @@
+{
+  "name": "ets2-dashboard-web-tests",
+  "private": true,
+  "scripts": {
+    "test": "cd ../.. && node tools/web-test/panels.cjs",
+    "browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

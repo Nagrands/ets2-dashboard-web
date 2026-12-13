@@ -102,7 +102,7 @@ To prevent anyone from pressing keys on your PC improperly, the server:
 
 Use **•••** in the header to open the Server, Language and Help menus. The footer shows network status, port and version.
 
-The Windows application has seven sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Digital, Twin gauges and Touch controls previews), **Network** (network adapter, refresh, dashboard and API addresses), **Controls** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (search, filters and export), and **Settings** (theme, language, startup and updates).
+The Windows application has seven sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Modern, Classic and Custom dashboards with independent Windows favorites), **Network** (network adapter, refresh, dashboard and API addresses), **Controls** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (search, filters and export), and **Settings** (theme, language, performance, startup and updates).
 
 Under **Panels**, open a dashboard on the PC, copy its direct link or scan its QR code. Links update when you switch network adapters.
 
@@ -223,6 +223,10 @@ On a **Brazilian ABNT2 keyboard** almost every key matches the standard layout, 
 
 ## Other settings
 
+Under **Settings → Performance** select Economy (20 Hz), Balanced (30 Hz, default) or Maximum (60 Hz). The server shares a snapshot across dashboards and applies changes without a restart. If a preference cannot be saved, Windows restores its previous value and displays a warning.
+
+In the dashboard toolbar, **Auto** follows the server limit. Choose 20, 30 or 60 Hz to set a lower limit for this browser, address and port. The lower limit wins. The browser keeps its preference when the server rate changes. HTTP fallback waits 50 ms after each successful response. Rendering runs separately at up to 60 frames per second.
+
 File `config/app.properties` (restart the program after changing it). The file has no comments: this table is the reference for each key.
 
 | Key | Default | Purpose |
@@ -309,8 +313,10 @@ After the tests and ZIP checks pass, GitHub Actions publishes a [release](https:
 ```
 src/main/java/ets2painelweb/
   App.java          entry point and command-line options
-  config/           AppConfig (app.properties) and PersistedSettings (settings.json)
-  telemetry/        GameSharedMemoryReader (JNA), TelemetryStructLayout, TelemetryJsonMapper, TelemetryJsonSource
+  runtime/          ApplicationRuntime starts and stops services
+  catalog/          PanelCatalog and PanelDefinition for Windows and the browser
+  config/           AppConfig, PersistedSettings and atomic writes through SettingsStore
+  telemetry/        GameSharedMemoryReader (JNA), TelemetryStructLayout, TelemetryJsonMapper, TelemetryJsonSource, TelemetrySampler
   keys/             KeyActionWhitelist, GameKeyPressService, LocalNetworkAddresses, WindowsScancodeKeySender (SendInput)
   web/              WebServer: HTTP and WebSocket (Javalin)
   setup/            FirstRunSetup, PluginInstaller, SteamLibraryLocator, LocalSubnetFirewallRule (UAC)
@@ -326,7 +332,7 @@ tools/icon-gen/     generates the icon (app.ico, app-icon.png and tray-icon.png)
 packaging/          executable icon (app-icon.svg is the reference drawing)
 ```
 
-The modern panels share `html/skins/modern/`. Run `npm install --no-save --package-lock=false playwright`, `npx playwright install chromium` and `node tools/web-test/panels.cjs` to test both languages using simulated telemetry and controls.
+The modern panels share `html/skins/modern/`. Run `npm ci --prefix tools/web-test`, `npm --prefix tools/web-test run browser` and `node tools/web-test/panels.cjs` to test both languages using simulated telemetry and controls.
 
 ### Shared memory
 
@@ -337,7 +343,7 @@ The plugin publishes a 21,520-byte structure at `Local\SimTelemetrySCS`. The `te
 ## Creating a skin
 
 1. Copy the `html/skins/template` folder to `html/skins/<skin-name>` (lowercase letters, digits and `-` only).
-2. In `config.json`, change `name` (same as the folder name), `title` and `author`. Leave `width` and `height` at `-1`: the size is responsive and the kit fits the dashboard and the button bar to any screen.
+2. In `config.json`, change `name` (same as the folder name), `title` and `author`. Set `category` to `custom` and replace or remove the template's `titles` and `descriptions` (keys `ru` and `en`). Missing categories default to Custom. Keep `type` set to `classic` for the template. The `modern` type loads shared modern assets. Optional `order` controls sorting. Set `autoBind` to false only if the skin updates all fields itself. Refresh the browser menu and restart the desktop app to refresh its list. Leave `width` and `height` at `-1`: the size is responsive and the kit fits the dashboard and the button bar to any screen.
 3. Don't touch `dashboard.html`: it only holds the four slots the kit uses (`#cl-cluster`, `#cl-root`, `#cl-status` and `#cl-controls`).
 4. In `dashboard.js`, `build(k)` returns the dashboard SVG and `render(k, data)` updates the values every frame.
 5. Background and button bar colors: CSS variables in `dashboard.css` (the full list, with default values, is in `html/scripts/cluster-kit.css`).

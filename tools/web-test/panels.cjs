@@ -120,6 +120,19 @@ async function check(page, lang) {
         await page.waitForFunction(() => document.querySelector('#k-status.ok'));
         await page.waitForFunction(() => document.querySelector('#velocity, #c-speed, #c-speedVal, #c-gearText, #c-gearNum')?.textContent.match(/[1-9]/));
         assert.equal(await page.locator('#panel').inputValue(), name);
+        if (name === 'default-mph' || name === 'man-tgx-mph') {
+            assert.equal(await page.textContent('#c-speedVal'), String(Math.round(telemetry.truck.speed * .621371)));
+        }
+        if (name === 'default') {
+            await page.evaluate(odo => {
+                localStorage.removeItem('cl.tripStart');
+                localStorage.setItem('fh6.tripStart', String(odo - 10));
+            }, telemetry.truck.odometer);
+            await page.waitForFunction(() => document.querySelector('#c-tripVal').textContent === '10.0');
+            await page.locator('.cl-trip-reset').dispatchEvent('click');
+            await page.waitForFunction(() => document.querySelector('#c-tripVal').textContent === '0.0');
+            assert.equal(await page.evaluate(() => Number(localStorage.getItem('cl.tripStart'))), telemetry.truck.odometer);
+        }
         const body = await page.locator('body').innerText();
         assert.match(body, lang === 'ru' ? /Кнопки готовы/ : /Controls ready/);
         assert.doesNotMatch(body, /Câmbio|LIMPADOR|Botões|FREIO|Autonomia|COMBUSTÍVEL|CARRETA/);

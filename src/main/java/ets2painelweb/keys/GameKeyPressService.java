@@ -117,6 +117,11 @@ public final class GameKeyPressService {
             logKeyPress(remoteIp, actionName, Result.FORBIDDEN);
             return Result.FORBIDDEN;
         }
+        return sendWhenReady(actionName, remoteIp);
+    }
+
+    // Serialize the final binding lookup and focus check with the actual key press.
+    private synchronized Result sendWhenReady(String actionName, String remoteIp) {
         var action = whitelist.find(actionName);
         if (action.isEmpty()) {
             logKeyPress(remoteIp, actionName, Result.UNKNOWN_ACTION);

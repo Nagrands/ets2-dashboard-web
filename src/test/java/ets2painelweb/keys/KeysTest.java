@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -18,6 +19,38 @@ class KeysTest {
         String foreground = "eurotrucks2";
         @Override public void pressAndRelease(int scancode, int holdMs, int pauseAfterReleaseMs) { pressed.add(scancode); }
         @Override public String foregroundProcessNameLowercaseWithoutExe() { return foreground; }
+    }
+
+    @Test void queuedCommandRechecksFocus() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var secondStarted = new CountDownLatch(1);
+        var sender = new KeySender() {
+            volatile String focus = "eurotrucks2";
+            int sent;
+            public String foregroundProcessNameLowercaseWithoutExe() { return focus; }
+            public void pressAndRelease(int code, int hold, int pause) {
+                sent++;
+                entered.countDown();
+                try { assertTrue(release.await(5, TimeUnit.SECONDS)); }
+                catch (InterruptedException e) { throw new AssertionError(e); }
+            }
+        };
+        var service = new GameKeyPressService(KeyActionWhitelist.defaults(), sender, true, false, 0, 0);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> service.pressIfAllowed("hazard", "127.0.0.1"));
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            var second = pool.submit(() -> {
+                secondStarted.countDown();
+                return service.pressIfAllowed("parkbrake", "127.0.0.1");
+            });
+            assertTrue(secondStarted.await(5, TimeUnit.SECONDS));
+            sender.focus = "explorer";
+            release.countDown();
+            assertEquals(GameKeyPressService.Result.OK, first.get());
+            assertEquals(GameKeyPressService.Result.GAME_NOT_FOCUSED, second.get());
+            assertEquals(1, sender.sent);
+        }
     }
 
     @Test

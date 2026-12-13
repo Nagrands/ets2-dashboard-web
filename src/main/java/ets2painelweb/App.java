@@ -18,7 +18,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -124,23 +123,16 @@ public final class App {
         });
     }
 
-    private static AppConfig loadConfigWithCommandLineOverrides(Path programDirectory, List<String> arguments) throws Exception {
-        AppConfig fromFile = AppConfig.loadFromProgramDirectory(programDirectory);
+    static AppConfig loadConfigWithCommandLineOverrides(Path programDirectory, List<String> arguments) throws Exception {
         String port = arguments.stream().filter(s -> s.startsWith(ARG_PORT_PREFIX))
                 .map(s -> s.substring(ARG_PORT_PREFIX.length())).findFirst().orElse(null);
         boolean anyWindow = arguments.contains(ARG_SEND_KEYS_TO_ANY_WINDOW);
         boolean testData = arguments.contains(ARG_USE_TEST_TELEMETRY_FILE);
-        if (port == null && !anyWindow && !testData) return fromFile;
-
         Properties properties = new Properties();
-        try (var reader = Files.newBufferedReader(AppConfig.propertiesFile(programDirectory))) {
-            properties.load(reader);
-        } catch (Exception ignored) {
-        }
         if (port != null) properties.setProperty("Port", port);
         if (anyWindow) properties.setProperty("KeysAnyWindow", "true");
         if (testData) properties.setProperty("UseTestTelemetry", "true");
-        return AppConfig.fromProperties(programDirectory, properties);
+        return AppConfig.loadFromProgramDirectory(programDirectory, properties);
     }
 
     private static void showFatalErrorAndExit(boolean consoleOnly, String message) {

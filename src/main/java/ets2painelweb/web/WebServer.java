@@ -99,13 +99,28 @@ public final class WebServer implements AutoCloseable {
         allowCrossOriginSoTheMenuCanTestOtherServerAddresses();
         app.options("/<path>", ctx -> ctx.status(HttpStatus.NO_CONTENT));
 
+        registerTelemetry();
+        registerCommands();
+        app.get("/api/<path>", ctx -> {
+            ctx.status(HttpStatus.NOT_FOUND).contentType("application/json")
+                    .json(java.util.Map.of("ok", false, "erro", tr("Неизвестный маршрут", "Invalid route")));
+        });
+
+        app.get("/", this::index);
+        app.get(SKIN_LIST_PATH, this::skinList);
+        app.get("/<path>", this::staticFile);
+    }
+
+    private void registerTelemetry() {
         app.get(TELEMETRY_PATH, this::telemetry);
         app.post(TELEMETRY_PATH, this::telemetry);
         app.ws(WS_PATH, ws -> {
             ws.onConnect(ctx -> ctx.session.setIdleTimeout(java.time.Duration.ofSeconds(30)));
             ws.onMessage(ctx -> ctx.send(telemetry.currentJson()));
         });
+    }
 
+    private void registerCommands() {
         app.get(KEYS_PING_PATH, ctx -> {
             String ip = remoteIp(ctx);
             if (!keys.isFromAllowedNetwork(ip)) {
@@ -127,14 +142,6 @@ public final class WebServer implements AutoCloseable {
                 error(ctx, res);
             }
         });
-        app.get("/api/<path>", ctx -> {
-            ctx.status(HttpStatus.NOT_FOUND).contentType("application/json")
-                    .json(java.util.Map.of("ok", false, "erro", tr("Неизвестный маршрут", "Invalid route")));
-        });
-
-        app.get("/", this::index);
-        app.get(SKIN_LIST_PATH, this::skinList);
-        app.get("/<path>", this::staticFile);
     }
 
     private void allowCrossOriginSoTheMenuCanTestOtherServerAddresses() {

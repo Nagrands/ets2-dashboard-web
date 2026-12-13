@@ -42,6 +42,10 @@ public final class AppConfig {
     }
 
     public static AppConfig loadFromProgramDirectory(Path programDirectory) throws IOException {
+        return loadFromProgramDirectory(programDirectory, new Properties());
+    }
+
+    public static AppConfig loadFromProgramDirectory(Path programDirectory, Properties overrides) throws IOException {
         Properties properties = new Properties();
         Path file = propertiesFile(programDirectory);
         if (Files.exists(file)) {
@@ -49,6 +53,7 @@ public final class AppConfig {
                 properties.load(reader);
             }
         }
+        properties.putAll(overrides);
         return new AppConfig(programDirectory, properties);
     }
 

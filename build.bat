@@ -32,8 +32,10 @@ if errorlevel 1 goto erro
 
 echo [4/5] Copying dashboards, settings and plugin...
 if exist html (xcopy /e /i /y /q html dist\ets2-dashboard-web\html >nul) else (echo Missing html directory & goto erro)
-xcopy /e /i /y /q config dist\ets2-dashboard-web\config >nul
-if exist dist\ets2-dashboard-web\config\settings.json del dist\ets2-dashboard-web\config\settings.json
+mkdir dist\ets2-dashboard-web\config || goto erro
+for %%F in (app.properties keys.json) do (
+    copy /y "config\%%F" "dist\ets2-dashboard-web\config\%%F" >nul || goto erro
+)
 xcopy /e /i /y /q plugins dist\ets2-dashboard-web\plugins >nul
 copy /y Ets2TestTelemetry.json dist\ets2-dashboard-web\ >nul
 copy /y README.md dist\ets2-dashboard-web\ >nul

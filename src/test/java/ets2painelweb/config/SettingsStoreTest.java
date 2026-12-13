@@ -33,4 +33,40 @@ class SettingsStoreTest {
         assertFalse(settings.update(s -> s.language = "en"));
         assertEquals("ru", settings.language);
     }
+
+    @Test void repairsFieldsWithoutDiscardingTheRest(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("settings.json");
+        String raw = """
+                {"language":"en","theme":null,"telemetryHz":"oops","ets2GamePath":"D:/ETS2",
+                 "favorites":["digital",42,"gauges"],"checkUpdatesOnStartup":true,"extension":{"v":1}}
+                """;
+        Files.writeString(file, raw);
+        var settings = PersistedSettings.load(file);
+        assertEquals(30, settings.telemetryHz);
+        assertEquals("dark", settings.theme);
+        assertEquals(java.util.Set.of("digital", "gauges"), settings.favorites);
+        assertEquals(raw, Files.readString(file));
+        assertTrue(settings.update(s -> s.theme = "light"));
+        assertTrue(settings.update(s -> s.telemetryHz = 60));
+        var loaded = PersistedSettings.load(file);
+        assertEquals("en", loaded.language);
+        assertEquals("D:/ETS2", loaded.ets2GamePath);
+        assertTrue(loaded.checkUpdatesOnStartup);
+        assertEquals(60, loaded.telemetryHz);
+        assertEquals(1, SettingsStore.JSON.readTree(file.toFile()).at("/extension/v").asInt());
+        try (var backups = Files.newDirectoryStream(dir, "settings.json.*.bak")) {
+            var it = backups.iterator();
+            assertEquals(raw, Files.readString(it.next()));
+            assertFalse(it.hasNext());
+        }
+    }
+
+    @Test void savesOriginalBeforeReplacingTruncatedJson(@TempDir Path dir) throws Exception {
+        Path file = Files.writeString(dir.resolve("settings.json"), "{");
+        var settings = PersistedSettings.load(file);
+        assertTrue(settings.update(s -> s.language = "en"));
+        try (var backups = Files.newDirectoryStream(dir, "*.bak")) {
+            assertEquals("{", Files.readString(backups.iterator().next()));
+        }
+    }
 }

@@ -55,7 +55,11 @@ jobs:
           .\mvnw.cmd "-Dtest=BrowserServerTest" "-Dbrowser=transport" test
       - name: Test and build Windows application
         shell: cmd
-        run: call build.bat
+        run: |
+          echo test>config\.settings-probe.tmp
+          echo test>config\settings.json.probe.bak
+          echo test>config\settings.json
+          call build.bat
       - name: Verify the freshly built archive
         shell: pwsh
         run: |
@@ -71,7 +75,8 @@ jobs:
               'html/skins/modern/dashboard.js','README.md','README.en.md','LICENSE')) {
             if (!(Test-Path "$app/$file" -PathType Leaf)) { throw "Missing $file" }
           }
-          if (Test-Path "$app/config/settings.json") { throw 'Local settings in package' }
+          $configFiles = @(Get-ChildItem -LiteralPath "$app/config" -Force | ForEach-Object Name)
+          if (Compare-Object @('app.properties','keys.json') $configFiles) { throw 'Unexpected config contents' }
           Get-ChildItem html/skins/*/config.json | ForEach-Object {
             $name = $_.Directory.Name
             foreach ($file in @('config.json','dashboard.jpg','dashboard.en.jpg')) {

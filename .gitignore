@@ -6,6 +6,8 @@ tools/layout-gen/*.exe
 *.log
 logs/
 settings.json
+/config/.settings-*.tmp
+/config/settings.json.*.bak
 
 .idea/
 *.iml

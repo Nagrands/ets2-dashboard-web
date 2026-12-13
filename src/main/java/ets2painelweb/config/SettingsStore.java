@@ -2,7 +2,11 @@ package ets2painelweb.config;
 
 import java.io.IOException;
 import java.nio.file.*;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.Set;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.slf4j.LoggerFactory;
 import static ets2painelweb.Language.tr;
@@ -10,28 +14,78 @@ import static ets2painelweb.Language.tr;
 final class SettingsStore {
     static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
     private final Path file;
+    private final ObjectNode extra = JSON.createObjectNode();
+    private boolean preserveOriginal;
 
     SettingsStore(Path file) {
         this.file = file.toAbsolutePath();
     }
 
     PersistedSettings read() {
-        if (Files.exists(file)) {
-            try {
-                var settings = JSON.readValue(file.toFile(), PersistedSettings.class);
-                if (settings != null) return settings;
-            } catch (IOException e) {
-                LoggerFactory.getLogger(SettingsStore.class).warn(tr("Ошибка settings.json: {}", "Invalid settings.json: {}"), e.getMessage());
-            }
+        if (Files.notExists(file)) return new PersistedSettings();
+        try (var stream = Files.newInputStream(file)) {
+            JsonNode root = JSON.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(stream);
+            if (!(root instanceof ObjectNode input)) throw new IOException("Expected a JSON object");
+            var valid = JSON.createObjectNode();
+            var defaults = JSON.valueToTree(new PersistedSettings());
+            input.fields().forEachRemaining(field -> {
+                String key = field.getKey();
+                JsonNode value = field.getValue();
+                if (!defaults.has(key)) {
+                    extra.set(key, value);
+                } else if (key.equals("favorites") && value.isArray()) {
+                    var items = valid.putArray(key);
+                    for (var item : value) {
+                        if (item.isTextual() && !item.asText().isBlank()) items.add(item);
+                        else preserveOriginal = true;
+                    }
+                } else if (validField(key, value)) {
+                    valid.set(key, value);
+                } else {
+                    preserveOriginal = true;
+                }
+            });
+            if (preserveOriginal) LoggerFactory.getLogger(SettingsStore.class).warn(
+                    tr("Пропущены неверные поля settings.json", "Skipped invalid settings.json fields"));
+            return JSON.treeToValue(valid, PersistedSettings.class);
+        } catch (IOException e) {
+            preserveOriginal = true;
+            LoggerFactory.getLogger(SettingsStore.class).warn(tr("Ошибка settings.json: {}", "Invalid settings.json: {}"), e.getMessage());
+            return new PersistedSettings();
         }
-        return new PersistedSettings();
+    }
+
+    private static boolean validField(String key, JsonNode value) {
+        return switch (key) {
+            case "language" -> Set.of("ru", "en").contains(value.asText());
+            case "theme" -> Set.of("dark", "light", "system").contains(value.asText());
+            case "telemetryHz" -> value.isIntegralNumber() && value.canConvertToInt()
+                    && Set.of(20, 30, 60).contains(value.intValue());
+            case "firewallSetupHadErrors", "checkUpdatesOnStartup" -> value.isBoolean();
+            case "ets2GamePath", "atsGamePath", "defaultNetworkInterface" -> value.isNull() || value.isTextual();
+            default -> false;
+        };
+    }
+
+    private void backupOriginal() throws IOException {
+        Path backup = Files.createTempFile(file.getParent(), "settings.json.", ".bak");
+        try {
+            Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+            preserveOriginal = false;
+        } catch (IOException e) {
+            Files.deleteIfExists(backup);
+            throw e;
+        }
     }
 
     void write(PersistedSettings draft) throws IOException {
         Files.createDirectories(file.getParent());
         Path temp = Files.createTempFile(file.getParent(), ".settings-", ".tmp");
         try {
-            JSON.writeValue(temp.toFile(), draft);
+            ObjectNode data = JSON.valueToTree(draft);
+            data.setAll(extra);
+            JSON.writeValue(temp.toFile(), data);
+            if (preserveOriginal) backupOriginal();
             Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(temp);

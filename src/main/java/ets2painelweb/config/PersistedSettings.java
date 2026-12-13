@@ -29,8 +29,6 @@ public final class PersistedSettings {
         var store = new SettingsStore(file);
         var settings = store.read();
         settings.store = store;
-        if (settings.favorites == null) settings.favorites = new LinkedHashSet<>();
-        if (settings.telemetryHz != 20 && settings.telemetryHz != 60) settings.telemetryHz = 30;
         return settings;
     }
 

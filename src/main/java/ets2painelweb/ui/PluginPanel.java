@@ -15,13 +15,15 @@ import static ets2painelweb.ui.WindowComponents.*;
 final class PluginPanel {
     private final GamePlugins plugins;
     private final Game game;
+    private final EventLog events;
     private final JTextField path = readOnlyField();
     private final JLabel status = new JLabel(" ");
     private final JButton install = button(tr("Переустановить", "Reinstall"), () -> install(false));
     private final JButton remove = button(tr("Удалить…", "Remove…"), this::remove);
     private int revision;
 
-    PluginPanel(GamePlugins plugins, Game game) {
+    PluginPanel(GamePlugins plugins, Game game, EventLog events) {
+        this.events = events;
         this.plugins = plugins;
         this.game = game;
     }
@@ -81,9 +83,12 @@ final class PluginPanel {
             folder = Path.of(plugins.folder(game));
         }
         if (!confirm(tr("Установить плагин с заменой существующей DLL?", "Install the plugin and replace any existing DLL?"), folder.toString())) return;
+        String name = game.shortName;
         try {
             plugins.install(game, folder);
+            events.add(EventLog.Level.SUCCESS, () -> name + " · " + tr("Плагин установлен", "Plugin installed"));
         } catch (IOException e) {
+            events.add(EventLog.Level.ERROR, () -> name + " · " + tr("Ошибка установки плагина", "Plugin installation failed"));
             JOptionPane.showMessageDialog(status, e.getMessage(), game.shortName, JOptionPane.ERROR_MESSAGE);
         }
         refresh();
@@ -92,9 +97,12 @@ final class PluginPanel {
     private void remove() {
         if (!confirm(tr("Удалить плагин только из этой игры? Файл .bak будет заменён.",
                 "Remove the plugin from this game only? Any existing .bak will be replaced."), plugins.folder(game))) return;
+        String name = game.shortName;
         try {
             plugins.remove(game);
+            events.add(EventLog.Level.SUCCESS, () -> name + " · " + tr("Плагин удалён", "Plugin removed"));
         } catch (IOException e) {
+            events.add(EventLog.Level.ERROR, () -> name + " · " + tr("Ошибка удаления плагина", "Plugin removal failed"));
             JOptionPane.showMessageDialog(status, e.getMessage(), game.shortName, JOptionPane.ERROR_MESSAGE);
         }
         refresh();

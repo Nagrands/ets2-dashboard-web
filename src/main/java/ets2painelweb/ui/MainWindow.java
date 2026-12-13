@@ -25,14 +25,10 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
 
 public final class MainWindow extends JFrame {
     private static final long serialVersionUID = 1L;
-    private static final int MAX_LOG_LINES = 300;
-    private static final int MAX_RECENT_EVENTS = 3;
     private static final Dimension MINIMUM_SIZE = new Dimension(800, 560);
     private static final Dimension INITIAL_SIZE = new Dimension(960, 680);
 
@@ -47,8 +43,9 @@ public final class MainWindow extends JFrame {
     private final KeyEditor keyEditor;
 
     private final JComboBox<Ipv4NetworkInterface> interfaces = new JComboBox<>();
-    private final JTextArea log = new JTextArea();
-    private final Deque<String> recentEvents = new ArrayDeque<>();
+    private final EventLog events = new EventLog(this::eventsChanged);
+    private final LogPanel logs = new LogPanel(events);
+    private TelemetryJsonSource.Status lastStatus;
     private final Timer statusTimer;
 
     private JLabel gameValue, gameDetail, telemetryValue, telemetryDetail, footer;
@@ -86,8 +83,6 @@ public final class MainWindow extends JFrame {
             @Override public void windowIconified(WindowEvent e) { minimizeToTray(); }
         });
 
-        log.setEditable(false);
-        log.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         interfaces.addActionListener(e -> {
             if (!refreshingInterfaces) onInterfaceChanged();
         });
@@ -96,15 +91,18 @@ public final class MainWindow extends JFrame {
         setSize(INITIAL_SIZE);
         setLocationRelativeTo(null);
 
-        keys.addKeyPressLogListener(line -> SwingUtilities.invokeLater(() -> appendLog(line)));
+        keys.addKeyEventListener(event -> SwingUtilities.invokeLater(() -> {
+            var level = event.result() == GameKeyPressService.Result.OK ? EventLog.Level.SUCCESS : EventLog.Level.WARNING;
+            events.add(new EventLog.Entry(event.time(), level, event::message));
+        }));
         refreshInterfaces();
         setupTray(icon);
         statusTimer = new Timer(1000, e -> updateStatus());
         statusTimer.start();
         updateStatus();
-        appendLog(tr("Сервер запущен на порту ", "Server started on port ") + config.port());
+        events.add(EventLog.Level.SUCCESS, () -> tr("Сервер запущен на порту ", "Server started on port ") + config.port());
         if (config.keysAnyWindow())
-            appendLog(tr("Внимание: KeysAnyWindow=true. Клавиши отправляются в ЛЮБОЕ активное окно.",
+            events.add(EventLog.Level.WARNING, () -> tr("Внимание: KeysAnyWindow=true. Клавиши отправляются в ЛЮБОЕ активное окно.",
                     "Warning: KeysAnyWindow=true sends keys to ANY active window."));
     }
 
@@ -118,7 +116,7 @@ public final class MainWindow extends JFrame {
         pages.add(scrollPage(network()), Page.NETWORK.name());
         pages.add(scrollPage(keyEditor.build()), Page.KEYS.name());
         pages.add(scrollPage(plugins()), Page.PLUGINS.name());
-        pages.add(logs(), Page.LOGS.name());
+        pages.add(logs.build(this::copy, this::openFolder), Page.LOGS.name());
         pages.add(scrollPage(preferences()), Page.SETTINGS.name());
         root.add(sidebar(), BorderLayout.WEST);
         root.add(pages, BorderLayout.CENTER);
@@ -245,7 +243,7 @@ public final class MainWindow extends JFrame {
                 new JLabel(tr("HTTP-порт: ", "HTTP port: ") + config.port()),
                 new JLabel(tr("Выбор меняет адрес подключения, а не привязку сервера.",
                         "Selection changes the connection address, not the server binding."))));
-        diagnostics = new NetworkDiagnostics(config.port());
+        diagnostics = new NetworkDiagnostics(config.port(), events);
         addSection(panel, diagnostics.panel());
         addSection(panel, card(tr("Адрес приборной панели", "Dashboard URL"), networkUrlField,
                 actions(primaryButton(tr("Открыть", "Open"), () -> open(dashboardUrl)),
@@ -271,30 +269,14 @@ public final class MainWindow extends JFrame {
         JPanel panel = page(pageName(Page.PLUGINS), tr("Закройте игру перед установкой или удалением плагина.",
                 "Close the game before installing or removing the plugin."));
         GamePlugins plugins = new GamePlugins(config.pluginDll(), settings);
-        ets2Plugin = new PluginPanel(plugins, Game.ETS2);
-        atsPlugin = new PluginPanel(plugins, Game.ATS);
+        ets2Plugin = new PluginPanel(plugins, Game.ETS2, events);
+        atsPlugin = new PluginPanel(plugins, Game.ATS, events);
         addSection(panel, ets2Plugin.panel());
         addSection(panel, atsPlugin.panel());
         addSection(panel, actions(button(tr("Проверить снова", "Check again"), this::refreshPlugins)));
         addSection(panel, card(tr("Обе игры и брандмауэр", "Both games and firewall"),
                 actions(button(tr("Мастер установки…", "Setup wizard…"), onReinstall),
                         button(tr("Удалить плагины и правило…", "Remove plugins and rule…"), onUninstall))));
-        return panel;
-    }
-
-    private JPanel logs() {
-        JPanel panel = new JPanel(new BorderLayout(0, 12));
-        panel.setBorder(new EmptyBorder(22, 24, 22, 24));
-        JPanel header = new JPanel();
-        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
-        header.add(label(pageName(Page.LOGS), 26, true));
-        header.add(new JLabel(tr("События сервера и отправленные клавиши (до 300 строк).",
-                "Server events and keys sent to the game (up to 300 lines).")));
-        panel.add(header, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(log);
-        panel.add(scroll, BorderLayout.CENTER);
-        panel.add(actions(button(tr("Копировать журнал", "Copy log"), () -> copy(log.getText())),
-                button(tr("Открыть папку приложения", "Open application folder"), this::openFolder)), BorderLayout.SOUTH);
         return panel;
     }
 
@@ -403,7 +385,10 @@ public final class MainWindow extends JFrame {
         Ipv4NetworkInterface n = (Ipv4NetworkInterface) interfaces.getSelectedItem();
         if (n == null) return;
         String base = "http://" + n.ip() + ":" + config.port();
-        dashboardUrl = base + "/";
+        String next = base + "/";
+        if (!dashboardUrl.isEmpty() && !dashboardUrl.equals(next))
+            events.add(EventLog.Level.INFO, () -> tr("Адрес панели: ", "Dashboard address: ") + next);
+        dashboardUrl = next;
         apiUrl = base + WebServer.TELEMETRY_PATH;
         diagnostics.reset(dashboardUrl, n.localOnly());
         connection.updateAddress(n, dashboardUrl);
@@ -419,6 +404,15 @@ public final class MainWindow extends JFrame {
 
     private void updateStatus() {
         TelemetryJsonSource.Status status = telemetry.status();
+        if (lastStatus != null && lastStatus != status) {
+            switch (status) {
+                case CONNECTED -> events.add(EventLog.Level.SUCCESS, () -> tr("Телеметрия подключена", "Telemetry connected"));
+                case GAME_RUNNING -> events.add(EventLog.Level.WARNING, () -> tr("Ожидание плагина", "Waiting for plugin"));
+                case GAME_NOT_RUNNING -> events.add(EventLog.Level.INFO, () -> tr("Игра закрыта", "Game closed"));
+                case TEST_FILE -> events.add(EventLog.Level.INFO, () -> tr("Тестовая телеметрия", "Test telemetry"));
+            }
+        }
+        lastStatus = status;
         String game = RunningGameDetector.lastSeenGameShortNameOrNull();
         boolean running = status == TelemetryJsonSource.Status.CONNECTED || status == TelemetryJsonSource.Status.GAME_RUNNING;
         gameValue.setText(running ? (game == null ? tr("Игра запущена", "Game running") : game)
@@ -463,22 +457,13 @@ public final class MainWindow extends JFrame {
         }
     }
 
-    public void appendLog(String line) {
-        log.append(line + "\n");
-        int extra = log.getLineCount() - 1 - MAX_LOG_LINES;
-        if (extra > 0) {
-            try {
-                log.replaceRange("", 0, log.getLineEndOffset(extra - 1));
-            } catch (javax.swing.text.BadLocationException ignored) {}
-        }
-        log.setCaretPosition(log.getDocument().getLength());
-        recentEvents.addFirst(line);
-        while (recentEvents.size() > MAX_RECENT_EVENTS) recentEvents.removeLast();
+    private void eventsChanged() {
+        logs.refresh();
         updateRecentLog();
     }
 
     private void updateRecentLog() {
-        recentLog.setText(String.join("\n", recentEvents));
+        recentLog.setText(events.recent());
         recentLog.setCaretPosition(0);
     }
 

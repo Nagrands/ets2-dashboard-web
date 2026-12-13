@@ -74,6 +74,28 @@ class KeysTest {
     }
 
     @Test
+    void structuredEventsAndConsoleLinesAgreeForEveryOutcome() {
+        FakeSender sender = new FakeSender();
+        var service = new GameKeyPressService(KeyActionWhitelist.defaults(), sender, true, false, 0, 0);
+        List<GameKeyPressService.KeyEvent> events = new ArrayList<>();
+        List<String> lines = new ArrayList<>();
+        service.addKeyEventListener(events::add);
+        service.addKeyPressLogListener(lines::add);
+        service.pressIfAllowed("hazard", "127.0.0.1");
+        service.pressIfAllowed("hazard", "8.8.8.8");
+        service.pressIfAllowed("unknown\r\nname", "127.0.0.1");
+        sender.foreground = "other";
+        service.pressIfAllowed("engine", "127.0.0.1");
+        assertEquals(List.of(GameKeyPressService.Result.OK, GameKeyPressService.Result.FORBIDDEN,
+                GameKeyPressService.Result.UNKNOWN_ACTION, GameKeyPressService.Result.GAME_NOT_FOCUSED),
+                events.stream().map(GameKeyPressService.KeyEvent::result).toList());
+        assertEquals(lines, events.stream().map(GameKeyPressService.KeyEvent::line).toList());
+        assertTrue(lines.getFirst().endsWith("127.0.0.1  hazard [F]  ok"));
+        assertTrue(lines.stream().allMatch(line -> line.lines().count() == 1));
+        assertEquals(List.of(0x21), sender.pressed);
+    }
+
+    @Test
     void modoQualquerJanela() {
         FakeSender s = new FakeSender();
         s.foreground = "notepad";

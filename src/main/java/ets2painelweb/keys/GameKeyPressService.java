@@ -43,13 +43,27 @@ public final class GameKeyPressService {
         }
     }
 
+    public record KeyEvent(String time, String ip, String action, Result result) {
+        public String message() {
+            String outcome = switch (result) {
+                case OK -> "ok";
+                case FORBIDDEN -> tr("Отклонено (вне локальной сети)", "Denied (outside local network)");
+                case GAME_NOT_FOCUSED -> tr("Пропущено (игра не в фокусе)", "Ignored (game not in focus)");
+                case UNKNOWN_ACTION -> result.message();
+            };
+            return ip + "  " + action + "  " + outcome;
+        }
+
+        public String line() { return time + "  " + message(); }
+    }
+
     private volatile KeyActionWhitelist whitelist;
     private final KeySender sender;
     private final boolean onlyLocalNetwork;
     private final boolean sendToAnyWindow;
     private final int holdMs;
     private final int pauseAfterReleaseMs;
-    private final List<Consumer<String>> keyPressLogListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<KeyEvent>> keyPressLogListeners = new CopyOnWriteArrayList<>();
 
     public GameKeyPressService(KeyActionWhitelist whitelist, KeySender sender, boolean onlyLocalNetwork,
                                boolean sendToAnyWindow, int holdMs, int pauseAfterReleaseMs) {
@@ -66,6 +80,10 @@ public final class GameKeyPressService {
     }
 
     public void addKeyPressLogListener(Consumer<String> listener) {
+        addKeyEventListener(event -> listener.accept(event.line()));
+    }
+
+    public void addKeyEventListener(Consumer<KeyEvent> listener) {
         keyPressLogListeners.add(listener);
     }
 
@@ -93,26 +111,30 @@ public final class GameKeyPressService {
 
     public Result pressIfAllowed(String actionName, String remoteIp) {
         if (!isFromAllowedNetwork(remoteIp)) {
-            logKeyPress(remoteIp, actionName, tr("Отклонено (вне локальной сети)", "Denied (outside local network)"));
+            logKeyPress(remoteIp, actionName, Result.FORBIDDEN);
             return Result.FORBIDDEN;
         }
         var action = whitelist.find(actionName);
-        if (action.isEmpty()) return Result.UNKNOWN_ACTION;
+        if (action.isEmpty()) {
+            logKeyPress(remoteIp, actionName, Result.UNKNOWN_ACTION);
+            return Result.UNKNOWN_ACTION;
+        }
         if (!sendToAnyWindow && !isGameWindowInForeground()) {
-            logKeyPress(remoteIp, action.get().name(), tr("Пропущено (игра не в фокусе)", "Ignored (game not in focus)"));
+            logKeyPress(remoteIp, action.get().name(), Result.GAME_NOT_FOCUSED);
             return Result.GAME_NOT_FOCUSED;
         }
         sender.pressAndRelease(action.get().scancode(), holdMs, pauseAfterReleaseMs);
-        logKeyPress(remoteIp, action.get().name() + " [" + action.get().key() + "]", "ok");
+        logKeyPress(remoteIp, action.get().name() + " [" + action.get().key() + "]", Result.OK);
         return Result.OK;
     }
 
-    private void logKeyPress(String ip, String action, String result) {
-        String line = LocalTime.now().format(HHMMSS) + "  " + ip + "  " + action + "  " + result;
-        LOG.info(tr("Клавиша: {}", "Key: {}"), line);
-        for (Consumer<String> listener : keyPressLogListeners) {
+    private void logKeyPress(String ip, String action, Result result) {
+        String name = String.valueOf(action).replace('\r', ' ').replace('\n', ' ');
+        KeyEvent event = new KeyEvent(LocalTime.now().format(HHMMSS), ip, name, result);
+        LOG.info(tr("Клавиша: {}", "Key: {}"), event.line());
+        for (Consumer<KeyEvent> listener : keyPressLogListeners) {
             try {
-                listener.accept(line);
+                listener.accept(event);
             } catch (RuntimeException ignored) {
             }
         }

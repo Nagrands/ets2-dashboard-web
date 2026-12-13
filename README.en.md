@@ -96,13 +96,15 @@ To prevent anyone from pressing keys on your PC improperly, the server:
    - Tip: use "Add to Home Screen" to open the dashboard full screen, like an app.
 6. Start the game. Once you're on the road, the dashboard lights up.
 
-The Windows application has seven sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Digital, Twin gauges and Touch controls previews), **Network** (network adapter, refresh, dashboard and API addresses), **Keys** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (copyable event history), and **Settings** (dark, light or native system appearance and language).
+The Windows application has seven sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Digital, Twin gauges and Touch controls previews), **Network** (network adapter, refresh, dashboard and API addresses), **Keys** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (search, filters and export), and **Settings** (dark, light or native system appearance and language).
 
 Under **Panels**, open a dashboard on the PC, copy its direct link or scan its QR code. Links update when you switch network adapters.
 
 Under **Network**, click **Check** to request the panel list from the selected address on this PC and look for the Windows firewall rule for the server port. This does not change firewall settings. Check access from your phone separately.
 
 Under **Plugins**, the ETS2 and ATS cards compare each installed DLL with the bundled file. Close the game, click **Choose folder…**, select the game directory containing `base.scs` and confirm installation. **Remove…** renames that game's DLL to `.bak`, replacing any previous backup, and skips automatic installation for that game. Choose its folder again to reinstall. The shared wizard and the option to remove both plugins and the firewall rule remain available separately.
+
+**Logs** shows the last 300 session events, newest first. Search for text, an IP address or a command and filter by level. **Copy** and **Export** use only matching entries. Export saves UTF-8 text. After confirmation, **Clear all** clears the window history, including hidden entries and recent events on **Overview**. The server file `ets2-dashboard-web.log` is kept.
 
 Closing the window stops the server. Minimizing sends the program to the **Windows system tray** (next to the clock); double-click the icon to reopen it.
 

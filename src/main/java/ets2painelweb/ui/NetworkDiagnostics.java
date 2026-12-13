@@ -16,6 +16,7 @@ import static ets2painelweb.ui.WindowComponents.*;
 
 final class NetworkDiagnostics {
     private final int port;
+    private final EventLog events;
     private final JLabel scope = new JLabel(" ");
     private final JLabel http = new JLabel(" ");
     private final JLabel firewall = new JLabel(" ");
@@ -23,7 +24,8 @@ final class NetworkDiagnostics {
     private String address;
     private int revision;
 
-    NetworkDiagnostics(int port) {
+    NetworkDiagnostics(int port, EventLog events) {
+        this.events = events;
         this.port = port;
     }
 
@@ -85,12 +87,19 @@ final class NetworkDiagnostics {
                 check.setEnabled(true);
                 try {
                     Result result = get();
+                    EventLog.Level level = result.count < 0 ? EventLog.Level.ERROR
+                            : result.rule && result.count > 0 ? EventLog.Level.SUCCESS : EventLog.Level.WARNING;
+                    events.add(level, () -> target + (result.count < 0 ? tr(" Нет ответа", " No response")
+                            : tr(" Панелей: ", " Panels: ") + result.count)
+                            + (result.rule ? tr(" · Правило найдено", " · Rule found")
+                            : tr(" · Правило не подтверждено", " · Rule not confirmed")));
                     http.setText(result.count < 0 ? tr("Нет ответа Dashboard. Обновите список адаптеров.",
                             "No Dashboard response. Refresh the adapter list.")
                             : tr("Сервер отвечает. Панелей: ", "Server responding. Panels: ") + result.count);
                     firewall.setText((result.rule ? tr("Правило Windows найдено", "Windows rule found")
                             : tr("Правило Windows не подтверждено", "Windows rule not confirmed")) + " · TCP " + port);
                 } catch (InterruptedException | ExecutionException e) {
+                    events.add(EventLog.Level.ERROR, () -> tr("Ошибка проверки сети: ", "Network check failed: ") + target);
                     http.setText(tr("Проверка не удалась.", "Check failed."));
                 }
             }

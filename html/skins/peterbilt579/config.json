@@ -14,6 +14,7 @@
         "descriptions": {
             "ru": "NightstalkerPL, Lisek Chytrusek (обновление SVG: ETS2 Painel Web)",
             "en": "NightstalkerPL, Lisek Chytrusek (SVG redesign: ETS2 Painel Web)"
-        }
+        },
+        "autoBind": false
     }
 }

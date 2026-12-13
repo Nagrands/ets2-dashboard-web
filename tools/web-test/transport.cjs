@@ -29,5 +29,21 @@ const assert = require('node:assert/strict');
         await page.waitForTimeout(400);
         assert.equal(http, before);
         assert(await page.locator('#velocity').textContent());
+        await page.selectOption('#local-rate', '30');
+        for (const [server, ceiling] of [[60,30], [20,20], [60,30]]) {
+            const response = await page.request.post(process.argv[2] + '/test-rate/' + server);
+            assert.equal(response.status(), 204);
+            await page.waitForTimeout(200);
+            const hz = await page.evaluate(async () => {
+                const ws = sockets.at(-1);
+                const start = ws.messages;
+                const time = performance.now();
+                await new Promise(resolve => setTimeout(resolve, 1200));
+                return (ws.messages - start) * 1000 / (performance.now() - time);
+            });
+            assert(hz <= ceiling + 1 && hz > ceiling * .75, 'Unexpected rate ' + hz);
+        }
+        await page.reload();
+        await page.waitForFunction(() => document.querySelector('#local-rate').value === '30');
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

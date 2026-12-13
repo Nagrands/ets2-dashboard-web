@@ -6,7 +6,7 @@ async function measure(browser, count) {
     const pages = await Promise.all(Array.from({length:count}, async () => {
         const page = await browser.newPage();
         await page.addInitScript(() => {
-            window.metrics = {frames:[], age:[], received:0};
+            window.metrics = {frames:[], age:[], displayed:[], received:0};
             const Native = WebSocket;
             window.WebSocket = class extends Native {
                 constructor(...args) {
@@ -30,6 +30,14 @@ async function measure(browser, count) {
                 metrics.frames.push(now - previous);
                 previous = now;
                 metrics.age.push(Date.now() - metrics.latest.testTime);
+                // The test source changes speed once per 16 ms tick. Ignore turns of the ramp.
+                const tick = Math.floor(Date.now() / 16);
+                const phase = tick % 90;
+                if (phase > 12 && phase < 78) {
+                    const speed = Number(document.querySelector('#velocity').textContent);
+                    const offset = tick % 180 < 90 ? 90 - speed : speed;
+                    metrics.displayed.push(Date.now() - (tick - phase + offset) * 16);
+                }
             };
         });
         return page;
@@ -37,7 +45,7 @@ async function measure(browser, count) {
     await pages[0].waitForTimeout(1000);
     const start = await pages[0].evaluate(() => metrics.latest);
     await Promise.all(pages.map(p => p.evaluate(() => {
-        metrics.frames = []; metrics.age = []; metrics.received = 0;
+        metrics.frames = []; metrics.age = []; metrics.displayed = []; metrics.received = 0;
     })));
     await pages[0].waitForTimeout(3000);
     const results = await Promise.all(pages.map(p => p.evaluate(() => metrics)));
@@ -51,7 +59,7 @@ async function measure(browser, count) {
     console.log('BENCH', JSON.stringify({count, samplesPerSec: Math.round((end.samples-start.samples)/seconds),
         repliesPerSec: results.map(m => Math.round(m.received/seconds)),
         cpuMsPerSec: Math.round((end.cpu-start.cpu)/seconds),
-        frameMs:percentiles('frames'), latestAgeAtRenderMs:percentiles('age')}));
+        displayedSpeedAgeMs:percentiles('displayed'), frameMs:percentiles('frames'), latestAgeAtRenderMs:percentiles('age')}));
     await Promise.all(pages.map(p => p.close()));
 }
 

@@ -50,6 +50,7 @@ async function checkTrip(page, lang) {
     const ru = lang === 'ru';
     const sample = structuredClone(telemetry);
     sample.game.gameName = 'ATS';
+    sample.truck.fuelCapacity = 0;
     sample.navigation.speedLimit = 40;
     sample.truck.airPressureEmergencyOn = true;
     sample.truck.fuelWarningOn = true;
@@ -62,6 +63,7 @@ async function checkTrip(page, lang) {
     assert.equal(await page.textContent('#speed-limit'), '25');
     assert.equal(await page.textContent('#coolant'), '128 °F');
     assert.equal(await page.textContent('#air'), '140 psi');
+    assert.equal(await page.locator('#level').evaluate(m => m.value), 0);
     assert.equal(await page.textContent('#freight'), sample.cargo.cargo);
     assert.equal(await page.locator('#freight b').count(), 0);
     const warnings = await page.textContent('#warnings');
@@ -176,11 +178,16 @@ async function check(page, lang) {
         await phone.route('**/skins/my-truck/*', route => route.fulfill({
             path: path.join('html/skins/template', path.basename(new URL(route.request().url()).pathname))
         }));
+        await phone.route('**/skins/my-truck/dashboard.html*', route => route.fulfill({
+            contentType: 'text/html',
+            body: fs.readFileSync('html/skins/template/dashboard.html', 'utf8') + '<span class="truck-speed"></span>'
+        }));
         await phone.goto(origin);
         await phone.click('[data-group=custom]');
         assert.equal(await phone.locator('.card:visible strong').innerText(), 'My truck');
         await phone.click('#custom .card');
         await phone.waitForSelector('.cl-ready #cl-root svg');
+        await phone.waitForFunction(() => document.querySelector('.truck-speed')?.textContent === '54');
         await phone.unroute('**/config.json*');
         await checkTrip(phone, 'ru');
         await checkTrip(tablet, 'en');

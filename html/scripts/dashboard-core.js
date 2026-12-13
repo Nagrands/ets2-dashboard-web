@@ -274,7 +274,7 @@
             var Dashboard = (function () {
                 function Dashboard(telemetryEndpointUrl, skinConfig) {
                     var _this = this;
-                    this.$cache = [];
+                    this.$cache = Object.create(null);
                     this.lastDataRequestFrame = 0;
                     this.lastDataRequestFrameDiff = 0;
                     this.frame = 0;
@@ -326,128 +326,6 @@
                         window.cancelAnimationFrame = function (id) {
                             clearTimeout(id);
                         };
-                };
-
-                Dashboard.prototype.animationLoop = function () {
-                    var _this = this;
-                    this.frame++;
-                    window.requestAnimationFrame(function () {
-                        return _this.animationLoop();
-                    });
-
-                    if (this.latestData && this.prevData) {
-                        this.internalRender();
-
-                        this.render(this.frameData, this.utils);
-                    }
-                };
-
-                Dashboard.prototype.process = function (data, reason) {
-                    if (typeof reason === "undefined") { reason = ''; }
-                    if (data != null && data.game != null && !data.game.connected) {
-                        reason = Telemetry.Strings.connectedAndWaitingForDrive;
-
-                        data = new Ets2TelemetryData();
-                    } else if (data === null) {
-                        data = new Ets2TelemetryData();
-                    }
-
-                    $('.statusMessage').html(reason);
-
-                    data = this.filter(data, this.utils);
-
-                    data = this.internalFilter(data);
-
-                    this.lastDataRequestFrameDiff = this.frame - this.lastDataRequestFrame;
-                    // Offline placeholders and live snapshots can have different trailer fields.
-                    // Start a new frame instead of interpolating across a connection change.
-                    const previous = this.latestData;
-                    this.prevData = previous && previous.game.connected === data.game.connected ? previous : data;
-                    this.frameData = this.prevData;
-                    this.latestData = data;
-                };
-
-                Dashboard.prototype.internalFilter = function (data) {
-                    data.game.time = this.timeToReadableString(data.game.time);
-                    data.job.deadlineTime = this.timeToReadableString(data.job.deadlineTime);
-                    data.job.remainingTime = this.timeDifferenceToReadableString(data.job.remainingTime);
-                    return data;
-                };
-
-                Dashboard.prototype.internalRender = function (parent, propNamePrefix) {
-                    if (typeof parent === "undefined") { parent = null; }
-                    if (typeof propNamePrefix === "undefined") { propNamePrefix = null; }
-                    var propSplitter = '.';
-                    var cssPropertySplitter = '-';
-                    var frames = Math.max(1, this.lastDataRequestFrameDiff) * 1.0;
-                    var object = parent != null ? parent : this.latestData;
-                    for (var propName in object) {
-                        var fullPropName = propNamePrefix != null ? propNamePrefix + propName : propName;
-                        var value = object[propName];
-                        var $e = this.$cache[fullPropName] !== undefined ? this.$cache[fullPropName] : this.$cache[fullPropName] = $('.' + this.replaceAll(fullPropName, propSplitter, cssPropertySplitter));
-                        if (typeof value === "number") {
-                            var prevValue = this.resolveObjectByPath(this.prevData, fullPropName);
-                            value = this.resolveObjectByPath(this.frameData, fullPropName) + (value - prevValue) / frames;
-                            if (propNamePrefix == null) {
-                                this.frameData[propName] = value;
-                            } else {
-                                var parentPropName = fullPropName.substr(0, fullPropName.lastIndexOf(propSplitter));
-                                this.resolveObjectByPath(this.frameData, parentPropName)[propName] = value;
-                            }
-                            var $meters = $e.filter('[data-type="meter"]');
-                            if ($meters.length > 0) {
-                                var minValue = $meters.data('min');
-                                if (/^[a-z\.]+$/i.test(minValue)) {
-                                    minValue = this.resolveObjectByPath(this.latestData, minValue);
-                                }
-                                var maxValue = $meters.data('max');
-                                if (/^[a-z\.]+$/i.test(maxValue)) {
-                                    maxValue = this.resolveObjectByPath(this.latestData, maxValue);
-                                }
-                                this.setMeter($meters, value, parseFloat(minValue), parseFloat(maxValue));
-                            } else {
-                                var $notMeters = $e.not('[data-type="meter"]');
-                                if ($notMeters.length > 0) {
-                                    value = "" + Math.round(value);
-                                    $notMeters.html(value);
-                                }
-                            }
-                        } else if (typeof value === "boolean") {
-                            if (value) {
-                                $e.addClass('yes');
-                            } else {
-                                $e.removeClass('yes');
-                            }
-                        } else if (typeof value === "string") {
-                            $e.html(value);
-                        } else if ($.isArray(value)) {
-                            for (var j = 0; j < value.length; j++) {
-                                this.internalRender(value[j], fullPropName + propSplitter + j + propSplitter);
-                            }
-                        } else if (value !== null && typeof value === "object") {
-                            this.internalRender(value, fullPropName + propSplitter);
-                        }
-                        $e.attr('data-value', value);
-                    }
-                };
-
-                Dashboard.prototype.setMeter = function ($meter, value, minValue, maxValue) {
-                    var maxValue = maxValue ? maxValue : $meter.data('max');
-                    var minAngle = $meter.data('min-angle');
-                    var maxAngle = $meter.data('max-angle');
-                    value = Math.min(value, maxValue);
-                    value = Math.max(value, minValue);
-                    var offset = (value - minValue) / (maxValue - minValue);
-                    var angle = (maxAngle - minAngle) * offset + minAngle;
-                    var updateTransform = function (v) {
-                        $meter.css({
-                            'transform': v,
-                            '-webkit-transform': v,
-                            '-moz-transform': v,
-                            '-ms-transform': v
-                        });
-                    };
-                    updateTransform('rotate(' + angle + 'deg)');
                 };
 
                 Dashboard.prototype.utilityFunctions = function (skinConfig) {
@@ -536,6 +414,7 @@
                 Dashboard.staleTimeout = 5000;
                 return Dashboard;
             })();
+            Dashboard.emptyData = () => new Ets2TelemetryData();
             Telemetry.Dashboard = Dashboard;
         })(Ets.Telemetry || (Ets.Telemetry = {}));
         var Telemetry = Ets.Telemetry;

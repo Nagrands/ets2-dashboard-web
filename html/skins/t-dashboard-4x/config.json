@@ -14,6 +14,7 @@
         "descriptions": {
             "ru": "Jianqun Z. (обновление SVG: ETS2 Painel Web)",
             "en": "Jianqun Z. (SVG redesign: ETS2 Painel Web)"
-        }
+        },
+        "autoBind": false
     }
 }

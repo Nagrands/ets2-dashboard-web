@@ -30,7 +30,14 @@ public class IconGen {
         List<BufferedImage> imagens = new ArrayList<>();
         for (int s : tamanhos) imagens.add(speedometer(s, s <= 32));
 
-        Files.write(projectRoot.resolve("packaging/app.ico"), icoWithBmpBelow256AndPngAt256(imagens));
+        byte[] icon = icoWithBmpBelow256AndPngAt256(imagens);
+        Files.write(projectRoot.resolve("packaging/app.ico"), icon);
+        Files.write(projectRoot.resolve("html/images/app.ico"), icon);
+        for (BufferedImage image : imagens) {
+            if (image.getWidth() == 32) {
+                ImageIO.write(image, "png", projectRoot.resolve("html/images/app-icon-32.png").toFile());
+            }
+        }
         ImageIO.write(speedometer(64, true), "png", projectRoot.resolve("src/main/resources/tray-icon.png").toFile());
         BufferedImage png128 = speedometer(128, false);
         ImageIO.write(png128, "png", projectRoot.resolve("src/main/resources/app-icon.png").toFile());

@@ -23,6 +23,30 @@
                     var firefox = /Firefox/i.test(navigator.userAgent);
                     var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
                     bindLanguage();
+                    if (document.fullscreenEnabled) {
+                        const toggle = document.querySelector('#fullscreen');
+                        const update = () => {
+                            const active = !!document.fullscreenElement;
+                            toggle.title = active ? tr('Выйти из полноэкранного режима', 'Exit fullscreen')
+                                : tr('На весь экран', 'Enter fullscreen');
+                            toggle.setAttribute('aria-label', toggle.title);
+                            toggle.querySelector('path').setAttribute('d', active
+                                ? 'M9 3v6H3m12-6v6h6m0 6h-6v6M9 21v-6H3'
+                                : 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6');
+                        };
+                        toggle.hidden = false;
+                        update();
+                        document.addEventListener('fullscreenchange', update);
+                        toggle.onclick = async () => {
+                            try {
+                                if (document.fullscreenElement) await document.exitFullscreen();
+                                else await document.documentElement.requestFullscreen();
+                            } catch {
+                                alert(tr('Браузер не смог переключить полноэкранный режим.',
+                                    'The browser could not switch fullscreen mode.'));
+                            }
+                        };
+                    }
                     document.querySelector('#toolbar a').textContent = tr('‹ Меню', '‹ Menu');
                     const list = document.querySelector('#panel');
                     list.setAttribute('aria-label', tr('Панель', 'Dashboard'));

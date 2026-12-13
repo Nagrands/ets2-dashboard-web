@@ -35,7 +35,11 @@
             '<span id="eta"></span></article>';
         instruments.innerHTML = gauges ? speed + '<div>' + gear + tank + route + '</div>' + revs :
             '<div>' + tank + gear + '</div>' + speed + '<div>' + route + revs + '</div>';
-        instruments.querySelectorAll('[id]').forEach(node => { values[node.id] = node; });
+        deck.querySelectorAll('#instruments [id], #info [id]').forEach(node => { values[node.id] = node; });
+
+        put('due-label', tr('До срока', 'Due in'));
+        put('coolant-label', tr('Охлаждение', 'Coolant'));
+        put('air-label', tr('Воздух', 'Air'));
 
         const buttons = [
             ['startstop', tr('Зажигание','Ignition'), tr('Удерживать · мотор','Hold · engine')],
@@ -64,7 +68,56 @@
         setInterval(keys.ping, 5000);
     };
 
-    dashboard.filter = data => Cluster.filter(ctx, data);
+    const alerts = [
+        ['oilPressureWarningOn', tr('Низкое давление масла', 'Low oil pressure')],
+        ['waterTemperatureWarningOn', tr('Перегрев двигателя', 'Engine overheating')],
+        ['batteryVoltageWarningOn', tr('Низкое напряжение', 'Low battery voltage')],
+        ['fuelWarningOn', tr('Мало топлива', 'Low fuel')],
+        ['adblueWarningOn', tr('Мало AdBlue', 'Low AdBlue')]
+    ];
+
+    // Limits and warning flags are discrete values. Read them before frame interpolation.
+    dashboard.filter = data => {
+        const filtered = Cluster.filter(ctx, data);
+        const live = !!data.game?.connected;
+        if (values.trip.hidden === live) values.trip.hidden = !live;
+        if (!live) {
+            deck.classList.remove('overspeed');
+            put('warnings', '');
+            return filtered;
+        }
+        const truck = data.truck || {};
+        const job = data.job || {};
+        const limit = Math.round(data.navigation?.speedLimit * ctx.kmToCurrentUnit);
+        const speeding = limit > 0 && Math.round(ctx.speed(truck)) > limit;
+        const sign = values['speed-limit'];
+        if (sign.hidden === (limit > 0)) sign.hidden = !(limit > 0);
+        if (limit > 0) {
+            put('speed-limit', String(limit));
+            const label = tr('Ограничение скорости ', 'Speed limit ') + limit + ' ' + ctx.u.speed;
+            if (sign.getAttribute('aria-label') !== label) sign.setAttribute('aria-label', label);
+        }
+        deck.classList.toggle('overspeed', speeding);
+        const cities = [job.sourceCity, job.destinationCity].filter(Boolean).join(' → ');
+        put('cities', job.destinationCity ? cities : tr('Без заказа', 'No active job'));
+        put('freight', job.destinationCity ? Cluster.cargoName(data) || '—' :
+            [truck.make, truck.model].filter(Boolean).join(' ') || '—');
+        put('due', filtered.derived.jobLeft === '--:--' ? '—' : filtered.derived.jobLeft);
+        put('coolant', Number.isFinite(truck.waterTemperature)
+            ? Math.round(ctx.temp(truck.waterTemperature)) + ' ' + ctx.u.temp : '—');
+        put('air', Number.isFinite(truck.airPressure)
+            ? ctx.press(truck.airPressure).toFixed(ctx.mph ? 0 : 1) + ' ' + ctx.u.press : '—');
+
+        const warnings = [];
+        if (truck.airPressureEmergencyOn) warnings.push(tr('Критически низкое давление воздуха', 'Critical air pressure'));
+        else if (truck.airPressureWarningOn) warnings.push(tr('Низкое давление воздуха', 'Low air pressure'));
+        for (const [flag, label] of alerts) {
+            if (truck[flag]) warnings.push(label);
+        }
+        if (speeding) warnings.push(tr('Превышение скорости', 'Speeding'));
+        put('warnings', warnings.join(' · '));
+        return filtered;
+    };
     dashboard.render = data => {
         const truck = data.truck || {};
         const speed = Math.round(ctx.speed(truck));

@@ -1,6 +1,16 @@
 <main id="deck">
   <section id="instruments"></section>
-  <div class="statusMessage" role="status"></div>
+  <section id="info">
+    <div id="trip" hidden>
+      <strong id="speed-limit" hidden></strong>
+      <div id="dispatch"><strong id="cities"></strong><span id="freight"></span></div>
+      <div><small id="due-label"></small><strong id="due"></strong></div>
+      <div><small id="coolant-label"></small><strong id="coolant"></strong></div>
+      <div><small id="air-label"></small><strong id="air"></strong></div>
+    </div>
+    <div id="warnings" role="status"></div>
+    <div class="statusMessage" role="status"></div>
+  </section>
   <section id="switches"></section>
   <footer id="k-status" role="status"><i></i><span></span></footer>
 </main>

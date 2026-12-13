@@ -16,6 +16,10 @@ The dashboard opens right in the browser (no app to install) and adapts to the s
 
 Russian is the default. Choose **English** in the top bar and independently under **Язык → English** in Windows. Each browser remembers the last panel and language for this address. Use **Resume** to open the last panel again. The Windows application saves its language and theme to `config/settings.json`.
 
+Choose a category or search by dashboard name, for example **MAN TGX**. Tap ☆ on a card to save it to your favorites. The ★ filter shows only saved dashboards. Favorites are local to this browser, address and port. On supported browsers, use the button next to the language selector on an open dashboard to enter or exit fullscreen.
+
+The three modern dashboards show the job route, cargo, time until delivery is due (hours and minutes), coolant temperature and air pressure. The speed limit appears on the left when available. Your speed turns red above the limit. The row below shows warnings for low air or oil pressure, overheating, low voltage, low fuel and low AdBlue. ATS uses mph, °F and psi.
+
 Choose Digital, Twin gauges or Touch controls under **Modern** or open an original skin under **Classic**. Switch panels from the top bar. Tap Ignition briefly for Q or hold for 700 ms for E.
 
 ![Digital dashboard](html/skins/digital/dashboard.en.jpg)

@@ -502,8 +502,11 @@
                     data = this.internalFilter(data);
 
                     this.lastDataRequestFrameDiff = this.frame - this.lastDataRequestFrame;
-                    this.prevData = this.latestData;
-                    this.frameData = this.latestData;
+                    // Offline placeholders and live snapshots can have different trailer fields.
+                    // Start a new frame instead of interpolating across a connection change.
+                    const previous = this.latestData;
+                    this.prevData = previous && previous.game.connected === data.game.connected ? previous : data;
+                    this.frameData = this.prevData;
                     this.latestData = data;
                 };
 
@@ -564,7 +567,7 @@
                             for (var j = 0; j < value.length; j++) {
                                 this.internalRender(value[j], fullPropName + propSplitter + j + propSplitter);
                             }
-                        } else if (typeof value === "object") {
+                        } else if (value !== null && typeof value === "object") {
                             this.internalRender(value, fullPropName + propSplitter);
                         }
                         $e.attr('data-value', value);

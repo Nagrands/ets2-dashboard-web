@@ -23,3 +23,6 @@
 #toolbar #language {flex:none}
 html.cl-kit body .dashboard {top:44px!important;height:calc(100% - 44px)!important}
 #cl-status:not(:empty){background:#0b1017e8;padding:.5em 0;color:#ffca76}
+#toolbar #fullscreen{flex:none;width:44px;height:42px;border:0;background:transparent;color:#69e4cd;cursor:pointer}
+#fullscreen svg{vertical-align:middle}
+@media(max-width:480px){#toolbar{gap:4px;padding:0 4px}#toolbar #panel{flex:1;max-width:none}}

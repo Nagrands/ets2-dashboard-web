@@ -13,6 +13,7 @@ public final class WindowsScancodeKeySender implements KeySender {
     private static final int KEYEVENTF_SCANCODE = 0x0008;
 
     private final Object oneKeyAtATime = new Object();
+    @Override public void change(int scan, boolean down) { sendScancodeEvent(scan, down ? 0 : KEYEVENTF_KEYUP); }
 
     @Override
     public void pressAndRelease(int scancode, int holdMs, int pauseAfterReleaseMs) {

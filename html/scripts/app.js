@@ -123,6 +123,7 @@
                         }
                         _this.dashboard = new Funbit.Ets.Telemetry.Dashboard(Telemetry.Configuration.getUrl('/api/ets2/telemetry'), _this.skinConfig);
                         controlTab.hidden = !document.querySelector('#cl-keys, #switches, #amber');
+                        if (!controlTab.hidden) startCommands();
                         DashboardPrefs.save('panel', _this.skinConfig.name);
                     }).fail(function () {
                         alert(Telemetry.Strings.dashboardHtmlLoadFailed + _this.skinConfig.name);

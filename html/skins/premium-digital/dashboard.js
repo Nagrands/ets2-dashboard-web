@@ -36,6 +36,7 @@
             const update = instrument(el,id,size);
             if (editing) editor.bind(el,id);
             else if (action) {
+                Amber.bindCommand?.(el,id);
                 el.disabled = true;
                 let origin, moved;
                 el.onpointerdown = e => {

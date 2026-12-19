@@ -346,7 +346,7 @@ var Cluster = (function () {
         var r = function (n) { return Math.round(n) + 'px'; };
         var cs = cluster.style;
 
-        if (!ctrl || !keys || document.documentElement.classList.contains('controls-hidden')) {
+        if (!ctrl || !keys || document.documentElement.classList.contains('no-commands') || document.documentElement.classList.contains('controls-hidden')) {
             controlTab.classList.toggle('side', aw / ah > CW / CH);
             var s0 = Math.min(aw / CW, ah / CH);
             cs.left = r((W - CW * s0) / 2); cs.top = r((H - CH * s0) / 2); cs.width = r(CW * s0); cs.height = r(CH * s0);

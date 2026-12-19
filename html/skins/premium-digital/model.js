@@ -57,7 +57,7 @@ window.Amber = (() => {
                 if (!Array.isArray(pair)) return false;
                 const [id,size] = pair;
                 if (typeof id !== 'string' || typeof size !== 'string' || !Object.hasOwn(sizes,size) ||
-                    !(Object.hasOwn(labels,id) || Object.hasOwn(commands,id))) return false;
+                    !id.length) return false;
                 if (index ? !names.delete(id) : names.has(id)) return false;
                 if (!index) names.add(id);
             }

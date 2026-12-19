@@ -7,6 +7,40 @@ Amber.editor = function (root, rebuild) {
     const inspector = find('#inspector'), sheet = find('#sheet'), section = sheet.querySelector('section');
     const orientation = matchMedia('(orientation: portrait)');
     let config = Amber.load(), draft, index = 0, original = 0, selected;
+    // A saved layout can refer to commands whose catalogue has not arrived yet.
+    const known = id => Object.hasOwn(labels,id) || Object.hasOwn(commands,id);
+    Amber.syncCommands = (actions,label,mark) => {
+        const previous = Array.isArray(config.commandIds) ? config.commandIds : Object.keys(commands);
+        for (const id of Object.keys(commands)) delete commands[id];
+        Amber.bindCommand = (el,id) => {
+            const a = actions.find(item => item.name===id);
+            if (!a) return;
+            mark(el,a);
+            if (a.icon || id.startsWith('custom-')) {
+                const glyph = document.createElement('span');
+                glyph.textContent = a.icon || '●';
+                el.querySelector('svg')?.replaceWith(glyph);
+            }
+        };
+        for (const a of actions) {
+            if (Object.hasOwn(labels,a.name) || a.name in Object.prototype) continue;
+            commands[a.name]=names[a.name]=label(a);
+        }
+        for (const state of [config,draft].filter(Boolean)) {
+            const controls = state.pages.find(p => p.preset===2);
+            for (const p of state.pages) for (const orientation of ['wide','tall']) {
+                p[orientation]=p[orientation].filter(([id])=>known(id));
+                if (p===controls) for (const id of Object.keys(commands)) {
+                    if (!previous.includes(id) && !p[orientation].some(([key])=>key===id))
+                        p[orientation].push([id,'L']);
+                }
+            }
+            state.commandIds=Object.keys(commands);
+        }
+        if (!known(selected)) selected=null;
+        Amber.save(config);
+        refresh();
+    };
     const current = () => draft || config;
     const page = () => current().pages[index];
     const items = () => page()[orientation.matches ? 'tall' : 'wide'];
@@ -35,8 +69,8 @@ Amber.editor = function (root, rebuild) {
         pager.replaceChildren();
         const all = current().pages;
         const hidden = !draft && document.documentElement.classList.contains('controls-hidden');
-        const visible = all.map((p,i) => i).filter(i => !hidden || !all[i].wide.length ||
-            all[i].wide.some(([id]) => !commands[id]));
+        const visible = all.map((p,i) => i).filter(i => (draft || all[i].preset!==2 || all[i].wide.length) && (!hidden || !all[i].wide.length ||
+            all[i].wide.some(([id]) => !commands[id])));
         if (visible.length && !visible.includes(index)) {
             index = visible.reduce((a,b) => Math.abs(a-index) <= Math.abs(b-index) ? a : b);
         }
@@ -54,7 +88,7 @@ Amber.editor = function (root, rebuild) {
         find('#edit').hidden = !!draft;
         find('#save').hidden = find('#cancel').hidden = inspector.hidden = !draft;
         controlTab.hidden = !!draft;
-        rebuild(hidden ? items().filter(([id]) => !commands[id]) : items(),!!draft,selected);
+        rebuild(items().filter(([id]) => known(id) && !(hidden && commands[id])),!!draft,selected);
         if (!visible.length) find('#grid').textContent = tr('Управление свёрнуто', 'Controls hidden');
         if (draft) inspect();
     }

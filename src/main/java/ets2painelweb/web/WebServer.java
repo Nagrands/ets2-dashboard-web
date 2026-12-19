@@ -80,7 +80,12 @@ public final class WebServer implements AutoCloseable {
         this.keys = keys;
         this.version = version;
         this.app = Javalin.create(cfg -> {
-            cfg.events.serverStopped(sampler::close);
+            var timer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
+                    Thread.ofPlatform().daemon().name("key-release").factory());
+            cfg.events.serverStarted(() -> timer.scheduleWithFixedDelay(() -> {
+                try { keys.tick(); } catch (RuntimeException ex) { LOG.warn("Key release",ex); }
+            },0,15,java.util.concurrent.TimeUnit.MILLISECONDS));
+            cfg.events.serverStopped(() -> { timer.shutdownNow(); keys.clearPanels(); sampler.close(); });
             cfg.showJavalinBanner = false;
             cfg.http.defaultContentType = "application/json";
         });
@@ -140,6 +145,19 @@ public final class WebServer implements AutoCloseable {
     }
 
     private void registerCommands() {
+        app.post("/api/controls", ctx -> {
+            String origin = ctx.header("Origin");
+            if (!keys.isFromAllowedNetwork(remoteIp(ctx)) || !"1".equals(ctx.header("X-Dashboard"))
+                    || (origin != null && !origin.equalsIgnoreCase(ctx.scheme()+"://"+ctx.header("Host")))) {
+                ctx.status(403);
+                return;
+            }
+            var body = JSON.readTree(ctx.body());
+            String client = body.path("client").asText("");
+            if (!client.matches("[a-zA-Z0-9-]{8,64}")) { ctx.status(400); return; }
+            ctx.result(JSON.writeValueAsString(keys.panel(client,body.path("op").asText(),
+                    body.path("id").asText(),body.path("revision").asLong(),remoteIp(ctx))));
+        });
         app.get(KEYS_PING_PATH, ctx -> {
             String ip = remoteIp(ctx);
             if (!keys.isFromAllowedNetwork(ip)) {

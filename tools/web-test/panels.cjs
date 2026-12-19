@@ -28,6 +28,7 @@ async function client(browser, width, height) {
         const resource = url.pathname;
         if (resource === '/config.json') return route.fulfill({ json: { skins } });
         if (resource === '/api/ets2/telemetry') return route.fulfill({ json: telemetry });
+        if (resource === '/api/controls') return route.fulfill({status:404});
         if (resource.startsWith('/api/keys/')) {
             if (!resource.endsWith('/ping')) actions.push(resource.split('/').pop());
             return route.fulfill({ json: { ok: true, jogoEmFoco: true } });
@@ -254,6 +255,7 @@ async function check(page, lang) {
             await page.waitForSelector('#deck.' + name);
             assert.equal(await page.locator('#language').inputValue(),lang);
         }
+        await require("./commands.cjs")(phone,origin);
         assert.deepEqual(errors, []);
         console.log('Passed both languages and independent settings for', skins.length, 'panels');
     } finally { await browser.close(); }

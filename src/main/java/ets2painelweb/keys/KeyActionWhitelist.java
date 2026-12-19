@@ -17,11 +17,66 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Optional;
 
 public final class KeyActionWhitelist {
 
-    public record Action(String name, int scancode, String key, String description) {}
+    public enum Mode { PRESS, HOLD, TIMER, TOGGLE }
+    public static final List<String> ICONS = List.of("●","Ⓟ","⚠","↟","↡","⇄","✓","⚙","☀","☂","♪","⚡","◉","↗","↙","⊕","⊖","❄","◀","▶");
+    public record Action(String name, int scancode, String key, String description,
+                         Mode mode, int duration, int modifiers, boolean visible, String icon, String title) {
+        public Action(String name, int scan, String key, String description) {
+            this(name, scan, key, description, Mode.PRESS, 1000, 0, true, "", "");
+        }
+        public List<Integer> codes() {
+            List<Integer> keys = new ArrayList<>();
+            if ((modifiers & 1) != 0) keys.add(29);
+            if ((modifiers & 2) != 0) keys.add(42);
+            if ((modifiers & 4) != 0) keys.add(56);
+            if (!keys.contains(scancode)) keys.add(scancode);
+            return keys;
+        }
+        public String binding() {
+            return ((modifiers & 1) != 0 ? "Ctrl+" : "") + ((modifiers & 2) != 0 ? "Shift+" : "")
+                    + ((modifiers & 4) != 0 ? "Alt+" : "") + key;
+        }
+    }
+
+    public KeyActionWhitelist ordered(List<Action> list) {
+        ObjectNode copy = document.deepCopy();
+        ObjectNode entries = copy.putObject("acoes");
+        copy.put("formatVersion", 2);
+        Map<String,Action> actions = new LinkedHashMap<>();
+        Map<String,ObjectNode> previous = new LinkedHashMap<>();
+        document.path("acoes").fields().forEachRemaining(e ->
+                previous.put(e.getKey().toLowerCase(Locale.ROOT),(ObjectNode)e.getValue()));
+        for (Action a : list) {
+            ObjectNode node = JSON.createObjectNode();
+            if (previous.containsKey(a.name())) node.setAll(previous.get(a.name()));
+            node.put("scancode","0x%02X".formatted(a.scancode())).put("tecla",a.key()).put("descricao",a.description())
+                .put("mode",a.mode().name()).put("duration",a.duration()).put("modifiers",a.modifiers())
+                .put("visible",a.visible()).put("icon",a.icon()).put("title",a.title());
+            entries.set(a.name(), node);
+            actions.put(a.name(),a);
+        }
+        return new KeyActionWhitelist(copy,actions);
+    }
+
+    public KeyActionWhitelist merge(KeyActionWhitelist other, boolean overwrite) {
+        var merged = new LinkedHashMap<>(all());
+        other.all().forEach((id,a) -> {
+            if (overwrite || !merged.containsKey(id)) merged.put(id,a);
+        });
+        var result = ordered(new ArrayList<>(merged.values()));
+        other.document.path("acoes").fields().forEachRemaining(e -> {
+            String id = e.getKey().toLowerCase(Locale.ROOT);
+            if (overwrite || !all().containsKey(id))
+                ((ObjectNode)result.document.path("acoes").path(id)).setAll(((ObjectNode)e.getValue()).deepCopy());
+        });
+        return result;
+    }
 
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
@@ -71,10 +126,21 @@ public final class KeyActionWhitelist {
             if (name.isBlank() || actions.containsKey(name))
                 throw new IOException(tr("Пустое или повторное действие", "Empty or duplicate action"));
             int scancode = parseScancode(entry.getValue().path("scancode").asText());
-            add(actions, name, scancode, entry.getValue().path("tecla").asText(""),
-                    entry.getValue().path("descricao").asText(""));
+            var node = entry.getValue();
+            int ms = node.path("duration").asInt(1000);
+            int mods = node.path("modifiers").asInt();
+            String icon = node.path("icon").asText("");
+            try {
+                if (ms < 1 || ms > 3600000 || mods < 0 || mods > 7 || (!icon.isEmpty() && !ICONS.contains(icon)))
+                    throw new IllegalArgumentException();
+                actions.put(name,new Action(name,scancode,node.path("tecla").asText(""),node.path("descricao").asText(""),
+                    Mode.valueOf(node.path("mode").asText("PRESS")),ms,mods,node.path("visible").asBoolean(true),
+                    icon,node.path("title").asText("")));
+            } catch (IllegalArgumentException ex) {
+                throw new IOException(tr("Ошибка команды ", "Invalid command ") + name,ex);
+            }
         }
-        if (actions.isEmpty()) throw new IOException(tr("В keys.json нет действий", "No actions in keys.json"));
+        if (actions.isEmpty() && document.path("formatVersion").asInt() != 2) throw new IOException(tr("В keys.json нет действий", "No actions in keys.json"));
         return new KeyActionWhitelist((ObjectNode) document, actions);
     }
 

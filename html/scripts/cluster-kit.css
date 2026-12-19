@@ -610,3 +610,29 @@ html.cl-kit body {
 .k-status.ok i { background: var(--k-ok-dot); }
 .k-status.warn i { background: var(--k-warn-dot); }
 .k-status.err i { background: var(--k-err-dot); }
+
+.no-commands #cl-controls,.no-commands #deck #switches,.no-commands #deck #k-status {display:none!important}
+#deck #switches.command-grid {grid-template-columns:repeat(8,minmax(0,1fr))}
+#deck.controls #switches.command-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+#deck #switches.command-grid #k-startstop {grid-area:auto}
+@media (orientation:portrait) {
+    #deck #switches.command-grid,#deck.controls #switches.command-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.command-grid button.command-key,.command-grid .k-label {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.command-grid .k-label {max-width:245px}
+.k-buttons>button.command-key {background:#162431;color:var(--k-label);border:2px solid #546375;border-radius:22px;width:185px;height:220px;font:22px system-ui}
+.k-buttons>button.command-key b {display:block;font-size:64px}
+[data-command].command-key {touch-action:pan-y!important;cursor:pointer}
+button.command-key {position:relative}
+.command-active {outline:3px solid #47dbde;outline-offset:-4px}
+.command-key.error {outline:4px solid #ff635c}
+.command-time {position:absolute;inset:auto 0 0;text-align:center;background:linear-gradient(#47dbde,#47dbde) bottom left/var(--remaining) 4px no-repeat #061522ec;color:white;font:600 16px system-ui;padding-bottom:5px;pointer-events:none}
+#command-pages {text-align:center;max-height:42px;overflow:auto}
+#command-pages button {min-width:36px;font-size:22px;background:transparent;color:#89c9e6;border:none;cursor:pointer}
+.command-notice {position:fixed;bottom:10%;left:50%;transform:translateX(-50%);z-index:9999;background:#7b2231;color:white;padding:10px 18px;border-radius:12px;pointer-events:none}
+.controls-hidden #command-pages {display:none}
+.k-buttons .command-key {font-size:38px}
+.k-buttons .k-label {letter-spacing:.5px}
+#deck .command-grid .command-key {min-width:0}
+#deck .command-grid .command-key b {overflow:hidden;text-overflow:ellipsis}
+#amber .command-key {position:relative}

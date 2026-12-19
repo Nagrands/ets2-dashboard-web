@@ -161,9 +161,13 @@ If you've never changed these controls in the game, there's nothing to configure
 
 Key bindings are saved in the background. Wait for confirmation before editing another binding or closing the window.
 
-Under **Controls**, click the button next to an action. Press a single key in the top field or choose from the list. Check the US keyboard position. Use the list for Tab, Esc and modifiers. Click **OK**, then **Save**. The server writes `config/keys.json` and applies the bindings immediately. Game settings and browser button labels stay unchanged.
+In **Controls**, click **+ Add** or an existing binding. Choose a name, built-in icon and physical US keyboard key. You can combine it with Ctrl, Shift and Alt. Use the list for Tab, Esc and individual modifiers. Duplicate shortcuts show ⚠. Use the arrows to reorder entries and × to delete one. **OK** updates the draft. **Save** writes `config/keys.json` and updates connected dashboards. Game settings stay unchanged.
 
-**Export** writes the current draft to a separate JSON file. **Import** replaces the entire list of allowed actions with the contents of the selected file. **Reset** restores the eight defaults. Review the list before saving or click **Revert** to return to the active bindings.
+Choose Press, Hold, Timer (milliseconds) or Toggle. Tap again on any dashboard to cancel a timer or turn off a toggle. Conflicting presses are rejected. The server releases keys when the game loses focus under default settings or the last working panel disconnects. Detection takes up to 2.5 seconds after the last heartbeat.
+
+Swipe or use the dots to change button pages. An empty list hides controls. Amber preserves its local layout. If you deleted the controls page, add buttons from the widget library.
+
+**Export** saves the draft to a separate JSON file. Import can replace the list, add missing commands or update matches and add new ones. Restore selected defaults or all missing defaults. **Reset** replaces the draft with eight factory commands after confirmation. **Revert** restores saved bindings.
 
 ### Edit the file manually
 
@@ -231,7 +235,7 @@ On a **Brazilian ABNT2 keyboard** almost every key matches the standard layout, 
 
 ### Limitations
 
-- **One key per action.** Combinations such as *Shift + F* are not supported. If the game uses a combination, change it in the game to a single key.
+- **Shortcuts** support Ctrl, Shift and Alt with one main key.
 - **"Extended" keys don't work:** arrows, Insert, Delete, Home, End, Page Up/Down, **right** Ctrl and Alt, numpad Enter and `/`. Use another key for those functions in the game.
 - The dashboard has 3 wiper speeds; the game only reports on/off, so the dashboard counts the taps. If you change the wipers from the keyboard, the dashboard resyncs right after.
 
@@ -319,12 +323,6 @@ Produces `dist\ets2-dashboard-web\` with `ets2-dashboard-web.exe`, the bundled J
 
 - Build and run the tests only: `mvnw.cmd test`
 - Run without packaging: `mvnw.cmd package`, then `java -jar target\ets2-dashboard-web.jar` (from the project folder)
-
-### Publishing a release
-
-Push a new tag for the desired commit, for example `git tag v5.0.1` followed by `git push origin v5.0.1`. Each new tag triggers a Windows x64 build. Tags such as `v5.0.1`, `5.0.1` and `v5.0.1-rc.1` set the numeric EXE and JAR version to `5.0.1`. Other tag names keep the project version.
-
-After the tests and ZIP checks pass, GitHub Actions publishes a [release](https://github.com/Nagrands/ets2-dashboard-web/releases) with generated notes and `ets2-dashboard-web-windows-x64.zip`. Reruns leave existing releases unchanged. Pushes to `main` and manual runs only produce build artifacts.
 
 ### Code structure
 

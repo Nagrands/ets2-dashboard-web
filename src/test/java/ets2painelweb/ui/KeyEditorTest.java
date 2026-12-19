@@ -23,7 +23,7 @@ class KeyEditorTest {
         var custom = KeyActionWhitelist.defaults().withKey("hazard", 0x23, "H");
         var service = new GameKeyPressService(custom, null, true, false, 0, 0);
         String language = Language.tr("ru", "en");
-        var editor = new KeyEditor(service, path);
+        var editor = new KeyEditor(service, path, () -> true);
         var finished = new CountDownLatch(1);
         var uiResponded = new CountDownLatch(1);
         var current = new AtomicReference<JPanel>();

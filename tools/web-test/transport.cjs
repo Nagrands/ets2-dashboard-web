@@ -21,6 +21,7 @@ const assert = require('node:assert/strict');
             };
         });
         await page.goto(process.argv[2] + '/dashboard-host.html?skin=digital');
+        await page.waitForSelector('[data-command="parkbrake"]',{timeout:5000});
         await page.waitForFunction(() => sockets[0]?.messages > 2);
         await page.evaluate(() => sockets[0].close());
         await page.waitForFunction(() => sockets[1]?.messages > 2);
@@ -90,5 +91,7 @@ const assert = require('node:assert/strict');
             /^\d+$/.test(document.querySelector('#amber [data-id=speed] strong')?.textContent));
         await page.evaluate(() => sockets[0].close());
         await page.waitForFunction(() => sockets[1]?.messages > 2);
+        await page.locator('#pages button').last().click();
+        await page.waitForSelector('[data-command="parkbrake"]',{timeout:5000});
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

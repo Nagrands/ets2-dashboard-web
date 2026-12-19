@@ -12,6 +12,9 @@ import java.nio.file.Path;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -26,6 +29,7 @@ public final class GameKeyPressService {
     public enum Result {
         OK(200, "OK", "OK"),
         FORBIDDEN(403, "Вне локальной сети", "Outside local network"),
+        CONFLICT(409,"Конфликт клавиш","Key conflict"),
         UNKNOWN_ACTION(404, "Неизвестная команда", "Unknown action"),
         GAME_NOT_FOCUSED(409, "Игра не в фокусе", "Game not in focus");
 
@@ -51,6 +55,7 @@ public final class GameKeyPressService {
             String outcome = switch (result) {
                 case OK -> "ok";
                 case FORBIDDEN -> tr("Отклонено (вне локальной сети)", "Denied (outside local network)");
+                case CONFLICT -> result.message();
                 case GAME_NOT_FOCUSED -> tr("Пропущено (игра не в фокусе)", "Ignored (game not in focus)");
                 case UNKNOWN_ACTION -> result.message();
             };
@@ -107,9 +112,115 @@ public final class GameKeyPressService {
         return whitelist;
     }
 
-    public synchronized void saveBindings(Path file, KeyActionWhitelist updated) throws IOException {
-        updated.write(file);
+    private record Active(KeyActionWhitelist.Action action, String owner, long until) {}
+    private final Map<String,Active> active = new LinkedHashMap<>();
+    private final Map<String,Long> panels = new HashMap<>();
+    private String targetProcess;
+    private long revision = System.currentTimeMillis();
+    private final Map<Integer,Long> cooldown = new HashMap<>();
+
+    private static boolean modifier(int scan) {
+        return scan == 29 || scan == 42 || scan == 54 || scan == 56;
+    }
+
+    private boolean conflicts(KeyActionWhitelist.Action a) {
+        for (var held : active.values()) {
+            var other = held.action();
+            if (modifier(other.scancode()) || modifier(a.scancode()) || other.modifiers() != a.modifiers() || other.codes().contains(a.scancode())
+                    || a.codes().contains(other.scancode())) return true;
+        }
+        return false;
+    }
+
+    private void release(String id) {
+        var held = active.remove(id);
+        if (held == null) return;
+        if (held.action().mode()==KeyActionWhitelist.Mode.PRESS)
+            cooldown.put(held.action().scancode(),System.nanoTime()+pauseAfterReleaseMs*1000000L);
+        for (int code : held.action().codes().reversed()) {
+            if (active.values().stream().noneMatch(h -> h.action().codes().contains(code)))
+                sender.change(code,false);
+        }
+    }
+
+    public synchronized void clearPanels() {
+        panels.clear();
+        List.copyOf(active.keySet()).forEach(this::release);
+    }
+
+    public synchronized void tick() {
+        long now = System.nanoTime();
+        panels.values().removeIf(t -> now - t > 2_500_000_000L);
+        if (active.isEmpty()) return;
+        boolean reset = panels.isEmpty() || !java.util.Objects.equals(targetProcess,
+                sender.foregroundProcessNameLowercaseWithoutExe());
+        for (String id : List.copyOf(active.keySet())) {
+            var h = active.get(id);
+            if (reset || now >= h.until() || (!panels.containsKey(h.owner())
+                    && h.action().mode() != KeyActionWhitelist.Mode.TOGGLE)) release(id);
+        }
+    }
+
+    public synchronized Map<String,Object> panel(String client, String op, String id, long version, String ip) {
+        var reply = new java.util.HashMap<String,Object>();
+        if (!isFromAllowedNetwork(ip)) return Map.of("error","network");
+        if (op.equals("leave")) panels.remove(client);
+        else if (op.equals("sync")) panels.put(client,System.nanoTime());
+        tick();
+        var a = whitelist.find(id).orElse(null);
+        var held = active.get(id);
+        if (op.equals("up") && held != null && held.owner().equals(client)
+                && held.action().mode() == KeyActionWhitelist.Mode.HOLD) release(id);
+        if (op.equals("down")) {
+            String foreground = sender.foregroundProcessNameLowercaseWithoutExe();
+            if (version != revision || a == null || !a.visible() || !panels.containsKey(client))
+                reply.put("error","refresh");
+            else if (held != null && (a.mode() == KeyActionWhitelist.Mode.TOGGLE || a.mode() == KeyActionWhitelist.Mode.TIMER))
+                release(id);
+            else if ((!sendToAnyWindow && (foreground==null || !GAME_PROCESS_NAMES.contains(foreground)))
+                    || (!active.isEmpty() && !java.util.Objects.equals(targetProcess,foreground))) reply.put("error","focus");
+            else if (conflicts(a) || System.nanoTime() < cooldown.getOrDefault(a.scancode(),Long.MIN_VALUE))
+                reply.put("error","busy");
+            else {
+                targetProcess = foreground;
+                long duration = switch (a.mode()) {
+                    case PRESS -> Math.max(1,holdMs);
+                    case TIMER -> a.duration();
+                    default -> 0;
+                };
+                for (int code : a.codes()) {
+                    if (active.values().stream().noneMatch(h -> h.action().codes().contains(code)))
+                        sender.change(code,true);
+                }
+                active.put(id,new Active(a,client,duration == 0 ? Long.MAX_VALUE : System.nanoTime()+duration*1000000L));
+                logKeyPress(ip,id,a.binding(),Result.OK);
+            }
+        }
+        reply.put("revision",revision);
+        if (version != revision) reply.put("actions",whitelist.all().values().stream()
+                .filter(KeyActionWhitelist.Action::visible).toList());
+        var states = new java.util.HashMap<String,Long>();
+        active.forEach((key,h) -> states.put(key,h.until()==Long.MAX_VALUE ? -1L :
+                Math.max(0,(h.until()-System.nanoTime())/1000000L)));
+        reply.put("active",states);
+        return reply;
+    }
+
+    private final Object saveLock = new Object();
+
+    public void saveBindings(Path file, KeyActionWhitelist updated) throws IOException {
+        // Disk I/O must not delay timer expiry or focus checks.
+        synchronized (saveLock) {
+            updated.write(file);
+            publish(updated);
+        }
+    }
+
+    private synchronized void publish(KeyActionWhitelist updated) {
+        for (String id : List.copyOf(active.keySet()))
+            if (!active.get(id).action().equals(updated.all().get(id))) release(id);
         whitelist = updated;
+        revision++;
     }
 
     public Result pressIfAllowed(String actionName, String remoteIp) {
@@ -131,7 +242,16 @@ public final class GameKeyPressService {
             logKeyPress(remoteIp, action.get().name(), Result.GAME_NOT_FOCUSED);
             return Result.GAME_NOT_FOCUSED;
         }
-        sender.pressAndRelease(action.get().scancode(), holdMs, pauseAfterReleaseMs);
+        var a = action.get();
+        if (conflicts(a)) return Result.CONFLICT;
+        if (a.modifiers() == 0) sender.pressAndRelease(a.scancode(), holdMs, pauseAfterReleaseMs);
+        else {
+            for (int code : a.codes())
+                if (active.values().stream().noneMatch(h -> h.action().codes().contains(code))) sender.change(code,true);
+            active.put(a.name(),new Active(a,"",0));
+            try { Thread.sleep(holdMs); } catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
+            finally { release(a.name()); }
+        }
         logKeyPress(remoteIp, action.get().name(), action.get().key(), Result.OK);
         return Result.OK;
     }

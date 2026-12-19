@@ -85,5 +85,10 @@ const assert = require('node:assert/strict');
         }
         await page.reload();
         await page.waitForFunction(() => document.querySelector('#local-rate').value === '30');
+        await page.goto(process.argv[2] + '/dashboard-host.html?skin=premium-digital');
+        await page.waitForFunction(() => sockets[0]?.messages > 2 &&
+            /^\d+$/.test(document.querySelector('#amber [data-id=speed] strong')?.textContent));
+        await page.evaluate(() => sockets[0].close());
+        await page.waitForFunction(() => sockets[1]?.messages > 2);
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

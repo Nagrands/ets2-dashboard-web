@@ -1,6 +1,7 @@
 // Run through BrowserServerTest. Timestamps use the same host clock in Java and Chromium.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const skin = process.env.PERFORMANCE_SKIN === 'premium-digital' ? 'premium-digital' : 'gauges';
 
 async function measure(browser, count) {
     const pages = await Promise.all(Array.from({length:count}, async () => {
@@ -18,7 +19,7 @@ async function measure(browser, count) {
                 }
             };
         });
-        await page.goto(process.argv[2] + '/dashboard-host.html?skin=gauges');
+        await page.goto(process.argv[2] + '/dashboard-host.html?skin=' + skin);
         await page.waitForFunction(() => metrics.received > 3);
         await page.evaluate(() => {
             const proto = Funbit.Ets.Telemetry.Dashboard.prototype;
@@ -34,7 +35,7 @@ async function measure(browser, count) {
                 const tick = Math.floor(Date.now() / 16);
                 const phase = tick % 90;
                 if (phase > 12 && phase < 78) {
-                    const speed = Number(document.querySelector('#velocity').textContent);
+                    const speed = Number(document.querySelector('#velocity, #amber [data-id=speed] strong').textContent);
                     const offset = tick % 180 < 90 ? 90 - speed : speed;
                     metrics.displayed.push(Date.now() - (tick - phase + offset) * 16);
                 }
@@ -56,7 +57,7 @@ async function measure(browser, count) {
         const values = results.flatMap(m => m[key]).sort((a,b) => a-b);
         return [.5,.95].map(k => +values[Math.floor(values.length*k)].toFixed(1));
     }
-    console.log('BENCH', JSON.stringify({count, samplesPerSec: Math.round((end.samples-start.samples)/seconds),
+    console.log('BENCH', JSON.stringify({skin, count, samplesPerSec: Math.round((end.samples-start.samples)/seconds),
         repliesPerSec: results.map(m => Math.round(m.received/seconds)),
         cpuMsPerSec: Math.round((end.cpu-start.cpu)/seconds),
         displayedSpeedAgeMs:percentiles('displayed'), frameMs:percentiles('frames'), latestAgeAtRenderMs:percentiles('age')}));

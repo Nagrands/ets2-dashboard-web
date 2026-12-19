@@ -8,6 +8,7 @@ const skins = fs.readdirSync('html/skins')
     .filter(file => fs.existsSync(file))
     .map(file => JSON.parse(fs.readFileSync(file)).config);
 const modern = ['digital', 'gauges', 'controls'];
+const amber = 'premium-digital';
 const origin = 'http://127.0.0.1:25555';
 const errors = [];
 const actions = [];
@@ -33,15 +34,15 @@ async function client(browser, width, height) {
         }
         const file = path.resolve('html', '.' + (resource === '/' ? '/index.html' : resource));
         if (!file.startsWith(path.resolve('html') + path.sep) || !fs.existsSync(file)) {
-            if (!process.env.PREVIEWS || !resource.endsWith('.en.jpg')) errors.push(resource);
+            if (!(process.env.PREVIEWS && (resource.endsWith('.en.jpg') || resource === '/skins/premium-digital/dashboard.jpg'))) errors.push(resource);
             return route.fulfill({ status:404 });
         }
         return route.fulfill({ path: file });
     });
     await page.goto(origin);
     await page.waitForSelector('#modern .card');
-    assert.equal(await page.locator('#modern .card').count(), 3);
-    assert.equal(await page.locator('#classic .card').count(), skins.length - 3);
+    assert.equal(await page.locator('#modern .card').count(), 4);
+    assert.equal(await page.locator('#classic .card').count(), skins.length - 4);
     assert.equal(await page.locator('#language').inputValue(), 'ru');
     return page;
 }
@@ -100,7 +101,7 @@ async function check(page, lang) {
     assert.equal(await page.locator('.card:visible').count(), skins.length);
     assert.equal(await page.textContent('#favorite-count'), '0');
     await search.fill(lang === 'ru' ? 'ЦИФРОВАЯ' : 'Digital');
-    await page.click('#modern .tile:visible .star');
+    await page.locator('#modern .tile:visible').filter({has:page.getByText(lang === 'ru' ? 'Цифровая' : 'Digital',{exact:true})}).locator('.star').click();
     await page.reload();
     await page.click('[data-group=favorites]');
     assert.equal(await page.textContent('#favorite-count'), '1');
@@ -116,9 +117,9 @@ async function check(page, lang) {
         console.log(lang, name);
         await page.goto(origin + '/dashboard-host.html?skin=' + name);
         const isModern = modern.includes(name);
-        await page.waitForSelector(isModern ? '#deck #velocity' : '.cl-ready #cl-root svg');
+        await page.waitForSelector(name === amber ? '#amber [data-id=speed]' : isModern ? '#deck #velocity' : '.cl-ready #cl-root svg');
         await page.waitForFunction(() => document.querySelector('#k-status.ok'));
-        await page.waitForFunction(() => document.querySelector('#velocity, #c-speed, #c-speedVal, #c-gearText, #c-gearNum')?.textContent.match(/[1-9]/));
+        await page.waitForFunction(() => document.querySelector('#amber [data-id=speed] strong, #velocity, #c-speed, #c-speedVal, #c-gearText, #c-gearNum')?.textContent.match(/[1-9]/));
         assert.equal(await page.locator('#panel').inputValue(), name);
         if (name === 'default-mph' || name === 'man-tgx-mph') {
             assert.equal(await page.textContent('#c-speedVal'), String(Math.round(telemetry.truck.speed * .621371)));
@@ -156,7 +157,11 @@ async function check(page, lang) {
             await page.click('#fullscreen');
             await page.waitForFunction(() => document.fullscreenElement === null);
         }
-        if (process.env.PREVIEWS) {
+        if (name === amber) {
+            assert.equal(await page.textContent('#amber [data-id=speed] strong'),'54');
+            assert.equal(await page.textContent('#amber [data-id=limit] strong'),'90');
+        }
+        if (process.env.PREVIEWS && (process.env.PREVIEWS !== amber || name === amber)) {
             await page.setViewportSize({width:960,height:540});
             await page.evaluate(() => document.fonts.ready);
             await page.waitForTimeout(650);
@@ -205,6 +210,9 @@ async function check(page, lang) {
         await checkTrip(phone, 'ru');
         await checkTrip(tablet, 'en');
         assert.deepEqual(actions, Array(6).fill('hazard'));
+        for (const [page,lang] of [[phone,'ru'],[tablet,'en']]) {
+            await require('./amber.cjs')(page,origin,telemetry,actions,lang);
+        }
         for (const [page, name, lang] of [[phone,'controls','ru'], [tablet,'gauges','en']]) {
             await page.goto(origin + '/dashboard-host.html?skin=digital');
             await page.selectOption('#panel', name);

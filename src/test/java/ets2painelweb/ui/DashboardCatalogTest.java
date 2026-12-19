@@ -21,7 +21,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DashboardCatalogTest {
     @Test void linksAndButtonsFollowTheSelectedAdapter(@TempDir Path home) throws Exception {
-        var loaded = new CountDownLatch(32);
+        var panels = PanelCatalog.read(Path.of("html"));
+        assertTrue(panels.stream().anyMatch(panel -> panel.id().equals("premium-digital")));
+        var loaded = new CountDownLatch(2 * panels.size());
         SwingUtilities.invokeAndWait(() -> {
             String original = Language.tr("ru", "en");
             try {
@@ -37,7 +39,7 @@ class DashboardCatalogTest {
                         }));
                     List<JButton> buttons = components(catalog.page, JButton.class)
                             .filter(b -> b.getText() != null && !b.getText().isBlank() && !"☆★".contains(b.getText())).toList();
-                    assertEquals(48, buttons.size());
+                    assertEquals(3 * panels.size(), buttons.size());
                     for (String ip : List.of("192.168.1.10", "127.0.0.1", "10.0.0.2")) {
                         String base = "http://" + ip + ":25560/";
                         catalog.updateAddress(new Ipv4NetworkInterface(ip, "LAN", ip), base);

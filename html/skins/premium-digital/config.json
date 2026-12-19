@@ -1,0 +1,14 @@
+{
+  "config": {
+    "name": "premium-digital",
+    "title": "Premium Digital",
+    "author": "ETS2 Dashboard Web",
+    "width": -1,
+    "height": -1,
+    "category": "modern",
+    "order": 4,
+    "titles": {"ru":"Premium Digital · Янтарь", "en":"Premium Digital · Amber"},
+    "descriptions": {"ru":"Свои страницы, приборы и кнопки", "en":"Custom pages, instruments and controls"},
+    "autoBind": false
+  }
+}

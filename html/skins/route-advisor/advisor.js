@@ -1,0 +1,282 @@
+import {fastest} from './path.js';
+import {mapView} from './map.js';
+
+const title = name => name.replaceAll('_',' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
+const depotName = d => title(d.city)+' · '+title(d.company);
+function parse(data) {
+    if (data.format!==3 || !data.edges?.length) throw Error('format');
+    const nodes=new Map(data.nodes), adj=new Map(),vertices=new Set(),labels=new Map(),names=new Map();
+    for (const edge of data.edges) {
+        if (!(edge.seconds>0 && Number.isFinite(edge.seconds))) throw Error('weight');
+        if (!adj.has(edge.a)) adj.set(edge.a,[]);
+        adj.get(edge.a).push(edge);
+        vertices.add(edge.a);vertices.add(edge.b);
+    }
+    for (const id of vertices) {
+        if (!/^[a-f0-9]{1,16}$/.test(id) || nodes.get(id)?.length!==3 ||
+            !nodes.get(id).every(Number.isFinite)) throw Error('vertex');
+    }
+    const depots=data.depots.filter(d=>d.ids.length && d.ids.every(k=>vertices.has(k)));
+    for (const d of depots) {
+        labels.set(title(d.city),nodes.get(d.ids[0]));
+        for (const k of d.ids) names.set(k,depotName(d));
+    }
+    return {nodes,adj,vertices,labels,names,depots,edges:data.edges,sample:data.sample};
+}
+
+export function mount(tr,prefs,host) {
+    const root=document.querySelector('#advisor'), $=s=>root.querySelector(s);
+    const dialog=$('dialog'), search=$('dialog input'), footer=$('footer');
+    const headers={'X-Dashboard':'1'};
+    let net, online=false, revision=-1, stops=[], start, point, current, job='', light=false;
+    let manual=false, request=0, toast, pending=false, lastCheck=0, offSince=0;
+    const map=mapView($('canvas'),id=>id ? choose(id) : note(tr('Выберите точку ближе к дороге','Choose a point closer to a road')));
+    const name=id=>net.names.get(id) || tr('Точка на карте','Map point');
+    function note(value) {
+        clearTimeout(toast);
+        $('output').hidden=false;
+        $('output').textContent=value;
+        toast=setTimeout(()=>$('output').hidden=true,4200);
+    }
+    function button(id,label,action) {
+        $(id).title=label;
+        $(id).setAttribute('aria-label',label);
+        $(id).onclick=action;
+    }
+    function theme(value) {
+        light=value;
+        map.theme(light);
+        root.classList.toggle('day',light);
+    }
+    let mode=prefs.read('gps.theme') || 'auto';
+    let tilt=prefs.read('gps.tilt')==='true';
+    function perspective() {
+        map.tilt(tilt);
+        $('#tilt').textContent=tilt?'2D':'3D';
+    }
+    perspective(); theme(mode==='light');
+    button('#theme',tr('Тема','Theme'),()=>{
+        mode=mode==='auto'?'light':mode==='light'?'dark':'auto';
+        prefs.save('gps.theme',mode);
+        if (mode!=='auto') theme(mode==='light');
+        else note(tr('Тема по времени игры','Theme follows game time'));
+    });
+    button('#plus',tr('Приблизить','Zoom in'),()=>map.scale(1.6));
+    button('#minus',tr('Отдалить','Zoom out'),()=>map.scale(.625));
+    button('#tilt',tr('Перспектива','Perspective'),()=>{
+        tilt=!tilt; prefs.save('gps.tilt',String(tilt)); perspective();
+    });
+    button('#fit',tr('Весь маршрут','Fit route'),map.fit);
+    button('#locate',tr('К грузовику','Follow truck'),()=>point?map.follow():note(tr('Нет связи с грузовиком','Truck offline')));
+    button('#clear',tr('Снять маршрут','Clear route'),()=>save([]));
+    const input=$('#open-map input');
+    $('#open-map').title=tr('Открыть файл сети','Open network file');
+    $('#welcome h2').textContent=tr('Откройте карту ETS2','Open your ETS2 map');
+    $('#welcome p').textContent=tr('Выберите network.local.json из папки проверки RouteProbe 3.','Choose network.local.json from the RouteProbe 3 results folder.');
+    $('#welcome button').textContent=tr('Выбрать файл','Choose file');
+    $('#welcome button').onclick=()=>input.click();
+    function welcome() { $('#welcome').hidden=false; }
+    function menu(rows) {
+        $('dialog section').replaceChildren(...rows.map(([text,action])=>{
+            const b=document.createElement('button');
+            b.textContent=text;
+            b.onclick=()=>{dialog.close();action();};
+            return b;
+        }));
+        if (!dialog.open) dialog.showModal();
+    }
+    $('dialog button').onclick=()=>dialog.close();
+    function choose(id) {
+        search.hidden=true;
+        const rows=[[tr('Ехать сюда','Go here')+' · '+name(id),()=>save([id])]];
+        if (stops.length) rows.push([tr('Добавить остановку','Add stop'),()=>save([...stops.slice(0,-1),id,stops.at(-1)])]);
+        if (!point) rows.push([tr('Начать отсюда','Start here'),()=>{start=id;calculate(true); }]);
+        menu(rows);
+    }
+    const find=tr('Город или компания','City or company');
+    $('#find span').textContent=find;
+    button('#find',find,()=>{
+        if (!net) return input.click();
+        search.hidden=false; search.value=''; search.placeholder=find;
+        search.oninput(); search.focus();
+    });
+    search.oninput=()=>{
+        const term=search.value.toLowerCase().trim();
+        const rows=net.depots.filter(d=>depotName(d).toLowerCase().includes(term))
+            .sort((a,b)=>a.city.localeCompare(b.city)).map(d=>[depotName(d),()=>choose(d.ids[0])]);
+        menu(rows.length?rows:[[tr('Нет совпадений','No matches'),()=>{}]]);
+    };
+    $('footer div').onclick=()=>{
+        if (!stops.length) return;
+        search.hidden=true;
+        menu(stops.map((id,i)=>[(i+1)+'. '+name(id)+tr(' · Убрать',' · Remove'),()=>save(stops.filter((_,k)=>k!==i))]));
+    };
+    function nearest() {
+        if (!point) return start;
+        let best=250, found;
+        for (const id of net.adj.keys()) {
+            const [x,y,z]=net.nodes.get(id);
+            if (Math.abs(x-point[0])>best) continue;
+            let distance=Math.hypot(x-point[0],y-point[1],(z-point[2])*2);
+            if (point[4]>8 && distance<best) {
+                // SCS heading is measured in turns counterclockwise from north.
+                const direction=point[3]*Math.PI*2;
+                const alignment=Math.max(...net.adj.get(id).map(e=>{
+                    const [tx,ty]=net.nodes.get(e.b);
+                    return -((tx-x)*Math.sin(direction)+(ty-y)*Math.cos(direction))/(Math.hypot(tx-x,ty-y)||1);
+                }));
+                if (alignment<0) distance-=alignment*55;
+            }
+            if (distance<best) { best=distance; found=id; }
+        }
+        return found;
+    }
+    function calculate(fit=false) {
+        const from=nearest();
+        offSince=0;
+        current=from && stops.length ? fastest(net.adj,[from],stops.map(k=>[k])) : null;
+        const lines=current?.path.map(e=>[net.nodes.get(e.a),net.nodes.get(e.b)]) || [];
+        map.route(lines,stops.map(k=>net.nodes.get(k)));
+        if (fit) map.fit();
+        footer.hidden=!stops.length;
+        $('footer small').textContent=point?tr('ETS2 · В ПУТИ','ETS2 · LIVE'):tr('ОБЗОР МАРШРУТА','ROUTE PREVIEW');
+        $('footer strong').textContent=stops.length?name(stops.at(-1)):'';
+        $('footer span').textContent=current?
+            (stops.length>1?tr('Остановки ','Stops ')+(stops.length-1)+' · ':'')+
+            tr('Участков ','Segments ')+lines.length+tr(' · Пробный путь',' · Test route'):
+            !from?tr('Нет начальной точки','No starting point'):tr('Путь не найден · Изменить','No path · Edit stops');
+    }
+    function apply(next,fit) {
+        if (next.length>32 || next.some(id=>!net.vertices.has(id))) {
+            note(tr('Проверьте версию карты','Check map version')); return;
+        }
+        stops=next;
+        calculate(fit);
+    }
+    async function sync(next) {
+        if (!online || pending) return;
+        pending=true;
+        const token=request;
+        try {
+            const response=await fetch('/api/route/plan',{headers,...(next?{method:'POST',
+                body:JSON.stringify({revision,stops:next})}:{})});
+            if (token!==request) return;
+            if (!response.ok && response.status!==409) throw Error();
+            const plan=await response.json();
+            if (token!==request) return;
+            if (revision!==plan.revision) {
+                revision=plan.revision;
+                apply(plan.stops,!point);
+            }
+            if (response.status===409) note(tr('Маршрут изменён на другом устройстве','Route changed on another device'));
+        } catch { note(tr('Нет связи с сервером маршрута','Route server unavailable')); }
+        finally { pending=false; }
+    }
+    function save(next) {
+        if (next.length>32) return note(tr('До 32 точек','Up to 32 points'));
+        manual=next.length>0;
+        if (online) return pending?note(tr('Обновление, повторите выбор','Updating, retry selection')):sync(next);
+        apply(next,!point);
+    }
+    async function load(source,shared) {
+        const token=++request;
+        try {
+            const data=await source();
+            if (token!==request) return;
+            const parsed=parse(data);
+            net=parsed;
+            online=shared; revision=-1; job=''; manual=false;
+            start=net.sample?.[0]?.[0] || net.depots[0]?.ids[0];
+            map.load(net);
+            $('#welcome').hidden=true;
+            const end=net.sample?.at(-1)?.[1];
+            apply(!shared && !point && end?[end]:[],true);
+            if (online) await sync();
+            if (point) { map.position(point); map.follow(); }
+        } catch {
+            if (token!==request) return;
+            if (!net) welcome();
+            if (!shared) note(tr('Нужен файл сети RouteProbe 3','Choose a RouteProbe 3 network file'));
+        }
+    }
+    input.onchange=()=>{
+        const file=input.files[0]; input.value='';
+        if (file) load(async()=>JSON.parse(await file.text()),false);
+    };
+    if (host) {
+        load(async()=>{
+            const response=await fetch('/api/route/map',{headers});
+            if (!response.ok) throw Error();
+            return response.json();
+        },true);
+        setInterval(()=>sync(),2000);
+    }
+    return data=>{
+        const {game,truck,job:order}=data;
+        const p=truck.placement;
+        if (!game.connected || !p || game.gameName==='ATS') {
+            if (point) { point=null;map.position(null);$('#pace').hidden=true;
+                $('footer small').textContent=tr('НЕТ СВЯЗИ','OFFLINE'); }
+            return;
+        }
+        if (mode==='auto' && Number.isFinite(data.hour)) {
+            const daytime=data.hour>=6 && data.hour<20;
+            if (light!==daytime) theme(daytime);
+        }
+        const first=!point;
+        const moved=first || point[0]!==p.x || point[1]!==p.z || point[3]!==p.heading;
+        point=[p.x,p.z,p.y,p.heading,Math.abs(truck.speed)];
+        if (!net) return;
+        if (moved) map.position(point);
+        $('#pace').hidden=false;
+        for (const [selector,value] of [['strong',String(Math.round(point[4]))],
+            ['small',tr('км/ч','km/h')],['b',String(data.navigation?.speedLimit || '')]]) {
+            const el=$('#pace '+selector);
+            if (el.textContent!==value) el.textContent=value;
+        }
+        if (first) { map.follow(); calculate(); }
+        if ((online && revision<0) || pending) return;
+        const key=order.destinationCityId && order.destinationCompanyId ?
+            order.destinationCityId+'/'+order.destinationCompanyId:'';
+        if (job!==key) {
+            job=key;
+            const matches=net.depots.filter(d=>d.city+'/'+d.company===job);
+            if (job && matches.length===1 && !stops.includes(matches[0].ids[0])) {
+                const end=matches[0].ids[0];
+                if (!manual && !stops.length) save([end]);
+                else {
+                    search.hidden=true;
+                    menu([[tr('Новый заказ','New job')+' · '+depotName(matches[0]),()=>save([end])],
+                        [tr('Сохранить остановки','Keep stops'),()=>save([...stops.slice(0,-1),end])],
+                        [tr('Оставить маршрут','Keep route'),()=>{}]]);
+                }
+            } else if (job && matches.length!==1) note(tr('Уточните склад на карте','Select the depot on the map'));
+        }
+        const now=performance.now();
+        if (!stops.length || now-lastCheck<1500 || game.paused) return;
+        lastCheck=now;
+        const here=nearest();
+        if (!here) return;
+        if (here===stops[0] && stops.length>1) return save(stops.slice(1));
+        if (current) {
+            const index=current.path.findIndex(e=>e.a===here);
+            if (index>=0) {
+                offSince=0;
+                if (index>0) {
+                    current.path.splice(0,index);
+                    map.route(current.path.map(e=>[net.nodes.get(e.a),net.nodes.get(e.b)]),
+                        stops.map(id=>net.nodes.get(id)));
+                    $('footer span').textContent=tr('Осталось участков ','Remaining segments ')+current.path.length;
+                }
+                return;
+            }
+            if (here===stops.at(-1) && stops.length===1) {
+                map.route([], [net.nodes.get(here)]);
+                $('footer span').textContent=tr('Рядом с целью','Near destination');
+                return;
+            }
+        }
+        if (!offSince) offSince=now;
+        if (now-offSince>6500) { calculate(); offSince=0; }
+    };
+}

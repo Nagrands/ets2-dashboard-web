@@ -112,6 +112,7 @@ public final class WebServer implements AutoCloseable {
 
         registerTelemetry();
         registerCommands();
+        new RouteAdvisor(htmlDir.resolveSibling("network.local.json")).register(app);
         app.get("/api/<path>", ctx -> {
             ctx.status(HttpStatus.NOT_FOUND).contentType("application/json")
                     .json(java.util.Map.of("ok", false, "erro", tr("Неизвестный маршрут", "Invalid route")));

@@ -426,3 +426,15 @@ Based on [ETS2 Painel Web by igor-r-lobo](https://github.com/igor-r-lobo/ets2-pa
 Distributed under the **GPL-3.0** license (see `LICENSE`).
 
 The telemetry plugin (`plugins/ets2-telemetry-server.dll`) and the memory structure definition in `tools/layout-gen/` come from the [ETS2 Telemetry Server](https://github.com/Funbit/ets2-telemetry-server) project (GPL-3.0). Euro Truck Simulator 2 and American Truck Simulator are trademarks of SCS Software; this project is not affiliated with SCS.
+
+### Route Advisor map diagnostics
+
+The [standalone Windows x64 probe](tools/route-probe/README.md) checks the ETS2 base map without DLC. Version 3 reads lane directions and tests an intercity route separately from the dashboard. Navigation is still in development.
+
+### Route Advisor • experimental ETS2 panel
+
+Copy the RouteProbe 3 output `network.local.json` next to `ets2-dashboard-web.exe`, restart the server and open Route Advisor under modern dashboards. A matching job uses the city and company IDs. If no exact match is available, search by city token such as `berlin` or tap the road. Choose a destination or add a stop. Tap the summary to remove a stop. The crosshair follows the truck.
+
+Server-loaded maps share stops until the server restarts. Use a trusted LAN since connected clients can read the map and change the route. Opening a local file instead enables independent viewing. Without the game, choose a starting point manually. RouteAdvisor.html works without the server or telemetry.
+
+Check positioning, rotation, interchanges and rerouting in ETS2. Speeds are estimates, ferries are excluded and some depots are disconnected. Perspective is schematic. Voice guidance, reliable arrival estimates and automatic map preparation are not yet available.

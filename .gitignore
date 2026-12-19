@@ -23,3 +23,7 @@ node_modules/
 # Local Codex instructions
 /.codex/
 /AGENTS.md
+
+# Local Route Advisor data
+/network.local.json
+/overview.local.svg

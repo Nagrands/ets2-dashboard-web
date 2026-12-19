@@ -27,6 +27,9 @@ async function client(browser, width, height) {
         if (url.origin !== origin) return route.abort();
         const resource = url.pathname;
         if (resource === '/config.json') return route.fulfill({ json: { skins } });
+        if (resource === '/api/route/map') return route.fulfill({status:404});
+        if (resource === '/api/ets2/telemetry' && route.request().headers().referer?.includes('route-advisor'))
+            return route.fulfill({json:{...telemetry,game:{...telemetry.game,connected:false}}});
         if (resource === '/api/ets2/telemetry') return route.fulfill({ json: telemetry });
         if (resource === '/api/controls') return route.fulfill({status:404});
         if (resource.startsWith('/api/keys/')) {
@@ -35,15 +38,15 @@ async function client(browser, width, height) {
         }
         const file = path.resolve('html', '.' + (resource === '/' ? '/index.html' : resource));
         if (!file.startsWith(path.resolve('html') + path.sep) || !fs.existsSync(file)) {
-            if (!(process.env.PREVIEWS && (resource.endsWith('.en.jpg') || resource === '/skins/premium-digital/dashboard.jpg'))) errors.push(resource);
+            if (!(process.env.PREVIEWS && (resource.endsWith('.en.jpg') || resource === '/skins/premium-digital/dashboard.jpg' || resource === '/skins/route-advisor/dashboard.jpg'))) errors.push(resource);
             return route.fulfill({ status:404 });
         }
         return route.fulfill({ path: file });
     });
     await page.goto(origin);
     await page.waitForSelector('#modern .card');
-    assert.equal(await page.locator('#modern .card').count(), 4);
-    assert.equal(await page.locator('#classic .card').count(), skins.length - 4);
+    assert.equal(await page.locator('#modern .card').count(), 5);
+    assert.equal(await page.locator('#classic .card').count(), skins.length - 5);
     assert.equal(await page.locator('#language').inputValue(), 'ru');
     return page;
 }
@@ -128,6 +131,11 @@ async function check(page, lang) {
     for (const { name } of skins) {
         console.log(lang, name);
         await page.goto(origin + '/dashboard-host.html?skin=' + name);
+        if (name==='route-advisor') {
+            await require('./route.cjs').test(page,lang);
+            assert.deepEqual(errors,[]);
+            continue;
+        }
         const isModern = modern.includes(name);
         await page.waitForSelector(name === amber ? '#amber [data-id=speed]' : isModern ? '#deck #velocity' : '.cl-ready #cl-root svg');
         await page.waitForFunction(() => document.querySelector('#k-status.ok'));
@@ -193,7 +201,7 @@ async function check(page, lang) {
         if (name === amber) assert.equal(await page.locator('#pages button').count(), 3);
         else assert.ok(await page.locator(isModern ? '#switches' : '#cl-controls').isVisible());
         assert.equal(actions.length, count);
-        if (process.env.PREVIEWS && (process.env.PREVIEWS !== amber || name === amber)) {
+        if (process.env.PREVIEWS && process.env.PREVIEWS !== 'route-advisor' && (process.env.PREVIEWS !== amber || name === amber)) {
             await page.setViewportSize({width:960,height:540});
             await page.evaluate(() => document.fonts.ready);
             await page.waitForTimeout(650);

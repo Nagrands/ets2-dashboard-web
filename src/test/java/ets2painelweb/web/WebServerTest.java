@@ -113,4 +113,28 @@ class WebServerTest {
             assertEquals(404, c.get("/api/outra-coisa").code());
         });
     }
+
+    @Test
+    void routePlanIsSharedAndRejectsStaleWrites() throws Exception {
+        Files.writeString(home.resolve("network.local.json"),"{\"format\":3}");
+        JavalinTest.test(server.javalinForTests(), (app, c) -> {
+            var client = java.net.http.HttpClient.newHttpClient();
+            String base = "http://127.0.0.1:" + app.port() + "/api/route/";
+            var response = java.net.http.HttpResponse.BodyHandlers.ofString();
+            var map = java.net.http.HttpRequest.newBuilder(java.net.URI.create(base+"map"));
+            assertEquals(403,client.send(map.build(),response).statusCode());
+            assertEquals(200,client.send(map.header("X-Dashboard","1").build(),response).statusCode());
+            var plan = java.net.http.HttpRequest.newBuilder(java.net.URI.create(base+"plan"))
+                    .header("X-Dashboard","1");
+            var set = plan.POST(java.net.http.HttpRequest.BodyPublishers.ofString(
+                    "{\"revision\":0,\"stops\":[\"a1\",\"b2\"]}")).build();
+            assertEquals(200,client.send(set,response).statusCode());
+            var conflict = client.send(set,response);
+            assertEquals(409,conflict.statusCode());
+            assertEquals("b2",JSON.readTree(conflict.body()).at("/stops/1").asText());
+            assertEquals(400,client.send(plan.POST(java.net.http.HttpRequest.BodyPublishers.ofString(
+                    "{\"revision\":1,\"stops\":[\"../\"]}")).build(),response).statusCode());
+            assertEquals(403,client.send(plan.GET().header("Origin","https://example.org").build(),response).statusCode());
+        });
+    }
 }

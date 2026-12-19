@@ -1,0 +1,84 @@
+package ets2painelweb.web;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import ets2painelweb.keys.LocalNetworkAddresses;
+import io.javalin.Javalin;
+import io.javalin.http.Context;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** One in-memory itinerary per game server. No user-supplied filesystem paths. */
+final class RouteAdvisor {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private final Path network;
+    private long revision;
+    private List<String> stops = List.of();
+
+    RouteAdvisor(Path network) {
+        this.network = network;
+    }
+
+    void register(Javalin app) {
+        app.get("/api/route/map", ctx -> {
+            if (!allowed(ctx)) return;
+            if (!Files.isRegularFile(network, LinkOption.NOFOLLOW_LINKS)) {
+                ctx.status(404);
+                return;
+            }
+            ctx.contentType("application/json").result(Files.newInputStream(network));
+        });
+        app.get("/api/route/plan", ctx -> {
+            if (allowed(ctx)) read(ctx);
+        });
+        app.post("/api/route/plan", ctx -> {
+            if (allowed(ctx)) update(ctx);
+        });
+    }
+
+    private boolean allowed(Context ctx) {
+        ctx.header("Cache-Control", "no-store");
+        String origin = ctx.header("Origin");
+        if (!LocalNetworkAddresses.isLocalNetwork(ctx.ip()) || !"1".equals(ctx.header("X-Dashboard"))
+                || (origin != null && !origin.equalsIgnoreCase(ctx.scheme() + "://" + ctx.header("Host")))) {
+            ctx.status(403);
+            return false;
+        }
+        return true;
+    }
+
+    private synchronized void read(Context ctx) {
+        ctx.json(Map.of("revision",revision,"stops",stops));
+    }
+
+    private synchronized void update(Context ctx) throws IOException {
+        if (ctx.bodyAsBytes().length > 4096) { ctx.status(413); return; }
+        com.fasterxml.jackson.databind.JsonNode body;
+        try { body = JSON.readTree(ctx.body()); }
+        catch (com.fasterxml.jackson.core.JsonProcessingException e) { ctx.status(400); return; }
+        var values = body.path("stops");
+        if (!values.isArray() || values.size() > 32 || !body.path("revision").isIntegralNumber()) {
+            ctx.status(400);
+            return;
+        }
+        var next = new ArrayList<String>();
+        for (var item : values) {
+            if (!item.isTextual() || !item.asText().matches("[0-9a-f]{1,16}")) {
+                ctx.status(400);
+                return;
+            }
+            next.add(item.asText());
+        }
+        if (body.path("revision").asLong() != revision) {
+            ctx.status(409);
+        } else {
+            stops = List.copyOf(next);
+            revision++;
+        }
+        read(ctx);
+    }
+}

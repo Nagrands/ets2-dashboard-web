@@ -93,5 +93,6 @@ const assert = require('node:assert/strict');
         await page.waitForFunction(() => sockets[1]?.messages > 2);
         await page.locator('#pages button').last().click();
         await page.waitForSelector('[data-command="parkbrake"]',{timeout:5000});
+        await require('./route.cjs').syncTest(browser,process.argv[2]);
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

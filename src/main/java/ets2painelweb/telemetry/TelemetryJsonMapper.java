@@ -192,6 +192,8 @@ public final class TelemetryJsonMapper {
         n.put("remainingTime", deadline > 0 ? minutesSinceYearOneToIsoDate(deadline - r.i32("timeAbsolute")) : minutesSinceYearOneToIsoDate(0));
         n.put("sourceCity", r.utf8String("jobCitySource"));
         n.put("sourceCompany", r.utf8String("jobCompanySource"));
+        n.put("destinationCityId", r.utf8String("jobCityDestinationId"));
+        n.put("destinationCompanyId", r.utf8String("jobCompanyDestinationId"));
         n.put("destinationCity", r.utf8String("jobCityDestination"));
         n.put("destinationCompany", r.utf8String("jobCompanyDestination"));
         n.put("specialTransport", r.bool("specialJob"));

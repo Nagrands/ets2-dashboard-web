@@ -1,0 +1,13 @@
+{
+  "config": {
+    "name": "route-advisor",
+    "title": "Route Advisor",
+    "titles": {"ru":"Route Advisor", "en":"Route Advisor"},
+    "descriptions": {
+      "ru":"Карта ETS2, пробный маршрут и положение грузовика. Для работы нужен файл сети RouteProbe 3.",
+      "en":"ETS2 map, experimental routing and live truck position. Requires a RouteProbe 3 network file."
+    },
+    "author":"ETS2 Dashboard Web",
+    "width":-1, "height":-1, "category":"modern", "order":5, "autoBind":false
+  }
+}

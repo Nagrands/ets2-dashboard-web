@@ -22,6 +22,7 @@ public final class PersistedSettings {
     public boolean checkUpdatesOnStartup;
 
     public Set<String> favorites = new LinkedHashSet<>();
+    public Set<String> collapsedGroups = new LinkedHashSet<>();
     public volatile int telemetryHz = 30;
     private transient SettingsStore store;
 

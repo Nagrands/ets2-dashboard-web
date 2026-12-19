@@ -28,3 +28,18 @@ html.cl-kit body .dashboard {top:44px!important;height:calc(100% - 44px)!importa
 @media(max-width:480px){#toolbar{gap:4px;padding:0 4px}#toolbar #panel{flex:1;max-width:none}}
 #toolbar #local-rate{flex:none}
 @media(max-width:420px){#toolbar select,#toolbar a{font-size:12px;padding:5px 2px}#toolbar #fullscreen{width:34px}}
+
+#control-tab {
+  position:fixed;z-index:9;bottom:0;left:8%;width:48px;height:26px;
+  padding:0;border:1px solid #53677d;border-bottom:none;border-radius:12px 12px 0 0;
+  background:#101a27ef;color:#a6f5e6;cursor:pointer;touch-action:manipulation
+}
+#control-tab::after {
+  content:'';display:inline-block;width:9px;height:9px;border:solid currentColor;
+  border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)
+}
+#control-tab[aria-expanded=false]::after{transform:translateY(3px) rotate(225deg)}
+#control-tab.side{left:auto;bottom:auto;top:48%;right:0;width:26px;height:48px;border:1px solid #53677d;border-right:none;border-radius:12px 0 0 12px}
+#control-tab.side::after{transform:translateX(-2px) rotate(-45deg)}
+#control-tab.side[aria-expanded=false]::after{transform:translateX(3px) rotate(135deg)}
+.controls-hidden #cl-controls,.controls-hidden #deck #switches{display:none!important}

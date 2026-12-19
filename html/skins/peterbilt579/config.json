@@ -5,15 +5,20 @@
         "author": "NightstalkerPL, Lisek Chytrusek (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
         "height": -1,
+        "brand": "Peterbilt",
         "category": "classic",
         "type": "classic",
         "titles": {
             "ru": "Peterbilt 579 / ми/ч",
             "en": "Peterbilt 579 / mph"
         },
-        "descriptions": {
+        "credits": {
             "ru": "NightstalkerPL, Lisek Chytrusek (обновление SVG: ETS2 Painel Web)",
             "en": "NightstalkerPL, Lisek Chytrusek (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "Американский спидометр в милях в час. Следите за оборотами, пробегом за поездку и средним расходом.",
+            "en": "American cluster with speed in mph. Monitor engine RPM, trip mileage and average fuel consumption."
         },
         "autoBind": false
     }

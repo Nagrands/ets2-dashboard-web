@@ -13,8 +13,8 @@
       "en": "Twin gauges"
     },
     "descriptions": {
-      "ru": "Спидометр и тахометр",
-      "en": "Speedometer and tachometer"
+        "ru": "Две круглые шкалы показывают скорость и обороты. Между ними — передача, топливо и маршрут.",
+        "en": "Twin gauges show speed and RPM. Check gear, fuel and route details between the dials."
     },
     "autoBind": false
   }

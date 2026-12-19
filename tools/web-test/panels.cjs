@@ -92,9 +92,20 @@ async function check(page, lang) {
         await page.waitForSelector('html[lang=en] .card');
     }
     const search = page.locator('#search');
+    const man = page.locator('#classic .collection').filter({hasText:'MAN'});
+    assert.equal(await man.getAttribute('data-count'), '2');
+    assert.equal(await page.locator('.credit').count(), skins.length);
+    await man.click();
+    await page.reload();
+    await man.waitFor();
+    assert.equal(await man.getAttribute('aria-expanded'), 'false');
     await page.click('[data-group=classic]');
     await search.fill('  MaN-TGX ');
     assert.equal(await page.locator('.card:visible').count(), 2);
+    await search.clear();
+    assert.equal(await man.getAttribute('aria-expanded'), 'false');
+    await man.click();
+    await search.fill('MAN');
     await page.click('[data-group=modern]');
     await page.waitForSelector('#empty');
     await page.click('#reset');
@@ -161,6 +172,26 @@ async function check(page, lang) {
             assert.equal(await page.textContent('#amber [data-id=speed] strong'),'54');
             assert.equal(await page.textContent('#amber [data-id=limit] strong'),'90');
         }
+        const tab = page.locator('#control-tab');
+        const count = actions.length;
+        if (name === amber) await page.locator('#pages button').last().click();
+        await tab.click();
+        assert.equal(await tab.getAttribute('aria-expanded'), 'false');
+        if (name === amber) {
+            assert.equal(await page.locator('#pages button').count(), 2);
+            assert.equal(await page.locator('#grid button').count(), 0);
+            await page.click('#edit');
+            assert.equal(await page.locator('#pages button').count(), 4);
+            await page.click('#cancel');
+        } else {
+            assert.equal(await page.locator(isModern ? '#switches' : '#cl-controls').isVisible(), false);
+            if (!isModern) assert.equal(await page.evaluate(() => Cluster.layoutInfo.mode), 'solo');
+        }
+        await tab.click();
+        assert.equal(await tab.getAttribute('aria-expanded'), 'true');
+        if (name === amber) assert.equal(await page.locator('#pages button').count(), 3);
+        else assert.ok(await page.locator(isModern ? '#switches' : '#cl-controls').isVisible());
+        assert.equal(actions.length, count);
         if (process.env.PREVIEWS && (process.env.PREVIEWS !== amber || name === amber)) {
             await page.setViewportSize({width:960,height:540});
             await page.evaluate(() => document.fonts.ready);
@@ -203,6 +234,7 @@ async function check(page, lang) {
         await phone.goto(origin);
         await phone.click('[data-group=custom]');
         assert.equal(await phone.locator('.card:visible strong').innerText(), 'My truck');
+        assert.equal(await phone.textContent('#custom .collection'), 'Без марки');
         await phone.click('#custom .card');
         await phone.waitForSelector('.cl-ready #cl-root svg');
         await phone.waitForFunction(() => document.querySelector('.truck-speed')?.textContent === '54');

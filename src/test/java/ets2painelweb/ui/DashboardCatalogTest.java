@@ -54,8 +54,8 @@ class DashboardCatalogTest {
                         }
                         List<String> expected = PanelCatalog.read(Path.of("html")).stream().map(p -> p.id())
                                 .map(id -> base + "dashboard-host.html?skin=" + id).toList();
-                        assertEquals(expected, opened);
-                        assertEquals(expected, copied);
+                        assertEquals(expected.stream().sorted().toList(), opened.stream().sorted().toList());
+                        assertEquals(opened, copied);
                     }
                 }
             } finally {
@@ -63,6 +63,30 @@ class DashboardCatalogTest {
             }
         });
         assertTrue(loaded.await(8, TimeUnit.SECONDS));
+    }
+
+    @Test void groupsSurviveRestartAndUseLocalizedDescriptions(@TempDir Path home) throws Exception {
+        var file = home.resolve("settings.json");
+        var panels = PanelCatalog.read(Path.of("html"));
+        for (var panel : panels) {
+            for (String lang : List.of("ru", "en")) {
+                assertFalse(panel.description(lang).isBlank());
+                assertNotEquals(panel.credit(lang), panel.description(lang));
+            }
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            for (boolean first : List.of(true, false)) {
+                var catalog = new DashboardCatalog(Path.of("html"), PersistedSettings.load(file), url -> {}, url -> {});
+                var volvo = components(catalog.page, JToggleButton.class)
+                        .filter(b -> b.getText().contains("Volvo")).findFirst().orElseThrow();
+                assertEquals(first, volvo.isSelected());
+                assertTrue(volvo.getText().endsWith("2"));
+                volvo.doClick(0);
+                assertEquals(!first, volvo.isSelected());
+                catalog.dispose();
+            }
+        });
+        assertTrue(PersistedSettings.load(file).collapsedGroups.isEmpty());
     }
 
     @Test void reusesThumbnailsUntilImageChanges(@TempDir Path home) throws Exception {

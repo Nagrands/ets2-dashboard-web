@@ -157,3 +157,5 @@
 @media (prefers-reduced-motion:reduce) {
     #amber * {transition:none!important}
 }
+#control-tab {left:8px;color:#ffbe68}
+#amber:not(.editing) footer {padding-left:56px;min-height:28px}

@@ -105,3 +105,6 @@
     #deck.controls #switches button {font-size:clamp(14px,2vw,17px);padding:2px}
     #deck.controls #switches b {font-size:17px}
 }
+.controls-hidden #deck,.controls-hidden #deck.controls{grid-template-rows:minmax(100px,1fr) auto auto}
+#control-tab{left:8px}
+#deck #k-status{padding-inline:52px}

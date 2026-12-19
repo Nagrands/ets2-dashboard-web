@@ -5,15 +5,20 @@
         "author": "Klauzzy (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
         "height": -1,
+        "brand": "Mercedes-Benz",
         "category": "classic",
         "type": "classic",
         "titles": {
             "ru": "Mercedes-Benz Atego MP4",
             "en": "Mercedes-Benz Atego MP4"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Klauzzy (обновление SVG: ETS2 Painel Web)",
             "en": "Klauzzy (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "Приборы Atego с индикацией передачи и круиз-контроля. Для рейса показаны расстояние и время прибытия.",
+            "en": "Atego instruments show gear and cruise settings alongside remaining distance and arrival time."
         },
         "autoBind": false
     }

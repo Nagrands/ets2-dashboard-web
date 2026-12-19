@@ -5,15 +5,20 @@
         "author": "Klauzzy (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
         "height": -1,
+        "brand": "Scania",
         "category": "classic",
         "type": "classic",
         "titles": {
             "ru": "Scania",
             "en": "Scania"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Klauzzy (обновление SVG: ETS2 Painel Web)",
             "en": "Klauzzy (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "Приборы Scania с индикацией давления воздуха и уровня топлива. Видны лимит скорости и круиз-контроль.",
+            "en": "Scania instruments show air pressure and fuel level together with the speed limit and cruise setting."
         },
         "autoBind": false
     }

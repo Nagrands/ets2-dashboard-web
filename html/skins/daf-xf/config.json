@@ -5,15 +5,20 @@
         "author": "Klauzzy (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
         "height": -1,
+        "brand": "DAF",
         "category": "classic",
         "type": "classic",
         "titles": {
             "ru": "DAF XF",
             "en": "DAF XF"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Klauzzy (обновление SVG: ETS2 Painel Web)",
             "en": "Klauzzy (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "В центре внимания — скорость круиз-контроля. Для дальних рейсов видны запас хода и время прибытия.",
+            "en": "The DAF XF highlights the cruise speed setting. Check driving range and arrival time on long trips."
         },
         "autoBind": false
     }

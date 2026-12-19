@@ -5,15 +5,20 @@
         "author": "Argiano (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
         "height": -1,
+        "brand": "Renault",
         "category": "classic",
         "type": "classic",
         "titles": {
             "ru": "RenaultDash-Info",
             "en": "RenaultDash-Info"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Argiano (обновление SVG: ETS2 Painel Web)",
             "en": "Argiano (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "Подробная сводка рейса с грузом, маршрутом и сроком доставки. Рядом — топливо и уровень AdBlue.",
+            "en": "A detailed job report with cargo, route and delivery deadline alongside fuel and AdBlue levels."
         },
         "autoBind": false
     }

@@ -17,6 +17,21 @@ public record PanelDefinition(ObjectNode config) {
         return config.path("titles").path(language).asText(config.path("title").asText(id()));
     }
 
+    public String brand() {
+        var value = config.path("brand");
+        return value.isTextual() ? value.asText().strip() : "";
+    }
+
+    public String collection() {
+        if (!brand().isEmpty()) return "brand/" + brand();
+        if (category().equals("custom")) return "unknown";
+        return id().equals("template") ? "template" : "universal";
+    }
+
+    public String credit(String language) {
+        return config.path("credits").path(language).asText(config.path("author").asText(""));
+    }
+
     public String description(String language) {
         return config.path("descriptions").path(language).asText(config.path("author").asText(""));
     }

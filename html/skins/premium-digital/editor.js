@@ -34,7 +34,14 @@ Amber.editor = function (root, rebuild) {
         pages.replaceChildren();
         pager.replaceChildren();
         const all = current().pages;
-        all.forEach((p,i) => {
+        const hidden = !draft && document.documentElement.classList.contains('controls-hidden');
+        const visible = all.map((p,i) => i).filter(i => !hidden || !all[i].wide.length ||
+            all[i].wide.some(([id]) => !commands[id]));
+        if (visible.length && !visible.includes(index)) {
+            index = visible.reduce((a,b) => Math.abs(a-index) <= Math.abs(b-index) ? a : b);
+        }
+        visible.forEach(i => {
+            const p = all[i];
             const go = () => { index = i; selected = null; refresh(true); };
             const tab = button(pages,pageTitle(p),go,index === i);
             tab.title = pageTitle(p);
@@ -42,11 +49,13 @@ Amber.editor = function (root, rebuild) {
             dot.ariaLabel = pageTitle(p);
         });
         if (draft) button(pages,'＋',() => namePage(true)).ariaLabel = tr('Создать страницу','New page');
-        pages.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'});
+        pages.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
         root.classList.toggle('editing',!!draft);
         find('#edit').hidden = !!draft;
         find('#save').hidden = find('#cancel').hidden = inspector.hidden = !draft;
-        rebuild(items(),!!draft,selected);
+        controlTab.hidden = !!draft;
+        rebuild(hidden ? items().filter(([id]) => !commands[id]) : items(),!!draft,selected);
+        if (!visible.length) find('#grid').textContent = tr('Управление свёрнуто', 'Controls hidden');
         if (draft) inspect();
     }
     function namePage(create) {
@@ -248,6 +257,9 @@ Amber.editor = function (root, rebuild) {
         selected = draft = null;
         refresh(true);
     };
+    document.addEventListener('controlsvisibilitychange', () => {
+        if (!draft) refresh(true);
+    });
     orientation.addEventListener('change',() => refresh(true));
     return {refresh,bind,muted:() => current().muted,open,section,editing:() => !!draft};
 };

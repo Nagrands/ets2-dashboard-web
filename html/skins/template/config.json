@@ -12,6 +12,10 @@
             "en": "Dashboard template"
         },
         "descriptions": {
+            "ru": "Пример для создания своего скина на cluster-kit. Включает спидометр, передачу и шкалу топлива.",
+            "en": "A starter layout for building a cluster-kit skin with a speedometer, gear indicator and fuel bar."
+        },
+        "credits": {
             "ru": "Funbit (шаблон cluster-kit)",
             "en": "Funbit (cluster-kit template)"
         }

@@ -9,6 +9,9 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -17,7 +20,10 @@ import static ets2painelweb.ui.WindowComponents.*;
 
 /** Direct links to all panels using the same skin IDs as the web menu. */
 final class DashboardCatalog {
-    private record Entry(String id, JTextArea address, JButton qr, String group, JPanel card) {}
+    private record Entry(String id, JTextArea address, JButton qr, String key, JPanel card) {}
+    private record Section(String category, String label, JToggleButton button) {}
+    private final Map<String, Section> sections = new LinkedHashMap<>();
+    private final Map<String, JLabel> headings = new LinkedHashMap<>();
 
     final JPanel page = WindowComponents.page(tr("Панели", "Panels"),
             tr("Откройте панель на ПК или отсканируйте её QR-код телефоном.",
@@ -32,8 +38,9 @@ final class DashboardCatalog {
     private final Consumer<String> copy;
 
     private final PersistedSettings settings;
-    private final JComboBox<String> filters = new JComboBox<>();
-    private final List<String> groups = new ArrayList<>();
+    private final JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
+    private final ButtonGroup choices = new ButtonGroup();
+    private String selected = "all";
 
     DashboardCatalog(Path html, PersistedSettings settings, Consumer<String> open, Consumer<String> copy) {
         this(html, settings, open, copy, new PreviewCache());
@@ -51,9 +58,17 @@ final class DashboardCatalog {
             if (panels.stream().anyMatch(p -> p.category().equals(group))) addFilter(group, caption(group));
         }
         addFilter("favorites", tr("Избранное", "Favorites"));
-        filters.addActionListener(event -> filter());
+        filters.setOpaque(false);
         addSection(page, filters);
-        for (var panel : panels) addPanel(panel);
+        for (String category : List.of("modern", "classic", "custom")) {
+            panels.stream().filter(panel -> panel.category().equals(category))
+                    .sorted(Comparator.comparingInt((PanelDefinition p) -> switch (p.collection()) {
+                        case "template" -> 2;
+                        case "universal", "unknown" -> 1;
+                        default -> 0;
+                    }).thenComparing(PanelDefinition::brand, String.CASE_INSENSITIVE_ORDER))
+                    .forEach(this::addPanel);
+        }
         page.add(empty);
         filter();
         loader = new SwingWorker<>() {
@@ -92,20 +107,68 @@ final class DashboardCatalog {
     }
 
     private void addFilter(String id, String label) {
-        groups.add(id);
-        filters.addItem(label);
+        var button = new JToggleButton(label, selected.equals(id));
+        choices.add(button);
+        filters.add(button);
+        button.addActionListener(event -> {
+            selected = id;
+            filter();
+        });
+    }
+
+    private Section addSectionHeader(PanelDefinition panel, String key) {
+        headings.computeIfAbsent(panel.category(), category -> {
+            var heading = label(caption(category), 16, true);
+            heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+            heading.setBorder(BorderFactory.createEmptyBorder(10, 0, 6, 0));
+            page.add(heading);
+            return heading;
+        });
+        String title = switch (panel.collection()) {
+            case "template" -> tr("Шаблоны", "Templates");
+            case "universal" -> tr("Универсальные", "Universal");
+            case "unknown" -> tr("Без марки", "No brand");
+            default -> panel.brand();
+        };
+        var button = new JToggleButton("›   " + title);
+        button.setAlignmentX(Component.LEFT_ALIGNMENT);
+        button.setHorizontalAlignment(SwingConstants.LEADING);
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height + 8));
+        button.addActionListener(event -> {
+            if (!settings.update(draft -> {
+                if (!draft.collapsedGroups.remove(key)) draft.collapsedGroups.add(key);
+            })) JOptionPane.showMessageDialog(page, tr("Не удалось сохранить состояние группы.",
+                    "Could not save group state."));
+            filter();
+        });
+        page.add(button);
+        return new Section(panel.category(), title, button);
     }
 
     private void filter() {
-        String group = groups.get(filters.getSelectedIndex());
-        boolean found = false;
+        Map<String, Integer> counts = new LinkedHashMap<>();
         for (var entry : entries) {
-            boolean visible = group.equals("all") || group.equals(entry.group())
-                    || (group.equals("favorites") && settings.favorites.contains(entry.id()));
-            entry.card().setVisible(visible);
-            found |= visible;
+            String category = sections.get(entry.key()).category();
+            boolean matches = selected.equals("all") || selected.equals(category)
+                    || (selected.equals("favorites") && settings.favorites.contains(entry.id()));
+            if (matches) {
+                counts.merge(category, 1, Integer::sum);
+                counts.merge(entry.key(), 1, Integer::sum);
+            }
+            entry.card().setVisible(matches && !settings.collapsedGroups.contains(entry.key()));
         }
-        empty.setVisible(!found);
+        headings.forEach((category, heading) -> {
+            heading.setVisible(counts.containsKey(category));
+            heading.setText(caption(category) + "   " + counts.getOrDefault(category, 0));
+        });
+        sections.forEach((key, section) -> {
+            boolean expanded = !settings.collapsedGroups.contains(key);
+            var button = section.button();
+            button.setVisible(counts.containsKey(key));
+            button.setSelected(expanded);
+            button.setText((expanded ? "⌄   " : "›   ") + section.label() + "   " + counts.getOrDefault(key, 0));
+        });
+        empty.setVisible(counts.isEmpty());
         page.revalidate();
         page.repaint();
     }
@@ -118,22 +181,51 @@ final class DashboardCatalog {
                     tr("Избранное", "Favorites"), JOptionPane.WARNING_MESSAGE);
             return;
         }
-        star.setText(settings.favorites.contains(id) ? "★" : "☆");
+        styleFavorite(id, star);
         filter();
+    }
+
+    private void styleFavorite(String id, JButton star) {
+        boolean saved = settings.favorites.contains(id);
+        star.setText(saved ? "★" : "☆");
+        star.setForeground(saved ? new Color(0xe4a11b) : mutedColor());
     }
 
     private void addPanel(PanelDefinition panel) {
         String id = panel.id();
         String language = tr("ru", "en");
         String title = panel.title(language);
-        String description = caption(panel.category()) + " · " + panel.description(language);
+        String key = panel.category() + "/" + panel.collection();
+        sections.computeIfAbsent(key, k -> addSectionHeader(panel, k));
+        String description = panel.description(language);
+        String credit = panel.credit(language);
         if (title.startsWith("<")) title = " " + title;
         JPanel row = new JPanel(new BorderLayout(14, 0));
         row.setOpaque(false);
         row.add(preview(id, title), BorderLayout.WEST);
         JPanel details = new JPanel(new BorderLayout(0, 6));
         details.setOpaque(false);
-        details.add(new JLabel(description), BorderLayout.NORTH);
+        JPanel info = new JPanel(new BorderLayout(0, 4));
+        info.setOpaque(false);
+        JPanel heading = new JPanel(new BorderLayout());
+        heading.setOpaque(false);
+        heading.add(label(title, 16, true), BorderLayout.CENTER);
+        info.add(heading, BorderLayout.NORTH);
+        if (!description.isBlank() && !description.equals(credit)) {
+            JTextArea summary = new JTextArea(description, 3, 28);
+            summary.setFont(UIManager.getFont("Label.font"));
+            summary.setLineWrap(true);
+            summary.setWrapStyleWord(true);
+            summary.setEditable(false);
+            summary.setOpaque(false);
+            info.add(summary, BorderLayout.CENTER);
+        }
+        if (!credit.isBlank()) {
+            JLabel author = new JLabel(tr("Автор · ", "Author · ") + credit);
+            author.setForeground(mutedColor());
+            info.add(author, BorderLayout.SOUTH);
+        }
+        details.add(info, BorderLayout.NORTH);
         JTextArea address = new JTextArea(2, 18);
         address.setFont(UIManager.getFont("Label.font"));
         address.setEditable(false);
@@ -142,19 +234,21 @@ final class DashboardCatalog {
         address.setWrapStyleWord(true);
         details.add(address, BorderLayout.CENTER);
         JButton qr = button(tr("QR-код", "QR code"), () -> DashboardQrPanel.showLargeCode(page, address.getText()));
-        JButton star = new JButton(settings.favorites.contains(id) ? "★" : "☆");
+        JButton star = new JButton();
+        styleFavorite(id, star);
+        heading.add(star, BorderLayout.EAST);
         star.setToolTipText(tr("Избранное", "Favorites"));
         star.addActionListener(event -> toggle(id, star));
         details.add(actions(primaryButton(tr("Открыть", "Open"), () -> open.accept(address.getText())),
-                button(tr("Копировать", "Copy"), () -> copy.accept(address.getText())), qr, star), BorderLayout.SOUTH);
+                button(tr("Копировать", "Copy"), () -> copy.accept(address.getText())), qr), BorderLayout.SOUTH);
         row.add(details, BorderLayout.CENTER);
         JPanel tile = new JPanel(new BorderLayout());
         tile.setOpaque(false);
-        tile.add(card(title, row));
-        tile.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+        tile.add(framed(row));
+        tile.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
         tile.setAlignmentX(Component.LEFT_ALIGNMENT);
         page.add(tile);
-        entries.add(new Entry(id, address, qr, panel.category(), tile));
+        entries.add(new Entry(id, address, qr, key, tile));
     }
 
     void updateAddress(Ipv4NetworkInterface network, String baseUrl) {

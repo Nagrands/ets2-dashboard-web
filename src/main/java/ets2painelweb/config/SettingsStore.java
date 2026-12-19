@@ -33,7 +33,7 @@ final class SettingsStore {
                 JsonNode value = field.getValue();
                 if (!defaults.has(key)) {
                     extra.set(key, value);
-                } else if (key.equals("favorites") && value.isArray()) {
+                } else if ((key.equals("favorites") || key.equals("collapsedGroups")) && value.isArray()) {
                     var items = valid.putArray(key);
                     for (var item : value) {
                         if (item.isTextual() && !item.asText().isBlank()) items.add(item);

@@ -11,9 +11,13 @@
             "ru": "Универсальная / км/ч",
             "en": "Generic / km/h"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Funbit (обновление SVG: ETS2 Painel Web)",
             "en": "Funbit (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "Классические шкалы со скоростью в км/ч. Следите за топливом, AdBlue и временем до отдыха.",
+            "en": "Classic gauges with speed in km/h. Track fuel, AdBlue and time until the next rest stop."
         },
         "autoBind": false
     }

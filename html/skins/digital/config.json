@@ -13,8 +13,8 @@
       "en": "Digital"
     },
     "descriptions": {
-      "ru": "Скорость и запас топлива",
-      "en": "Speed and fuel level"
+        "ru": "Крупные цифры скорости в центре. По бокам видны передача, топливо и расстояние до цели.",
+        "en": "Large central speed readout with gear, fuel level and remaining distance on either side."
     },
     "autoBind": false
   }

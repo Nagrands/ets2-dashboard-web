@@ -212,6 +212,7 @@ var Cluster = (function () {
         K.rebuild(ctx);
         if (ctx.def.keys !== false) K.keys.build(ctx);
         K.layout(ctx);
+        document.addEventListener('controlsvisibilitychange', function () { K.layout(ctx); });
         if (ctx.def.init) ctx.def.init(ctx, skinConfig);
 
         var relayoutAfterRotateOrResize = function () {
@@ -345,7 +346,8 @@ var Cluster = (function () {
         var r = function (n) { return Math.round(n) + 'px'; };
         var cs = cluster.style;
 
-        if (!ctrl || !keys) {
+        if (!ctrl || !keys || document.documentElement.classList.contains('controls-hidden')) {
+            controlTab.classList.toggle('side', aw / ah > CW / CH);
             var s0 = Math.min(aw / CW, ah / CH);
             cs.left = r((W - CW * s0) / 2); cs.top = r((H - CH * s0) / 2); cs.width = r(CW * s0); cs.height = r(CH * s0);
             document.getElementById('cl-status').style.fontSize = r(Math.max(14, 40 * s0 * CW / 1920));
@@ -408,6 +410,7 @@ var Cluster = (function () {
             cx = (W - cw) / 2; kx = (W - kw) / 2;
         }
 
+        controlTab.classList.toggle('side', best.mode === 'side');
         keys.className = 'k-' + best.form;
         var ks = ctrl.style;
         cs.left = r(cx); cs.top = r(cy); cs.width = r(cw); cs.height = r(ch);

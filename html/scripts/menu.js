@@ -30,13 +30,46 @@ const filters = find('#filters');
 const search = find('#search');
 const cards = [];
 let category = 'all';
-function readFavorites() {
+function readSet(key) {
     try {
-        const saved = JSON.parse(DashboardPrefs.read('favorites'));
+        const saved = JSON.parse(DashboardPrefs.read(key));
         return new Set(Array.isArray(saved) ? saved : []);
     } catch { return new Set(); }
 }
-const favorites = readFavorites();
+const favorites = readSet('favorites');
+const collapsed = readSet('collapsedGroups');
+const collections = new Map();
+
+function collection(group, skin) {
+    const brand = typeof skin.brand === 'string' ? skin.brand.trim() : '';
+    const kind = brand ? 'brand' : group === 'custom' ? 'unknown' :
+        skin.name === 'template' ? 'template' : 'universal';
+    const key = group + '/' + kind + '/' + brand;
+    if (!collections.has(key)) {
+        const label = brand || {
+            unknown: tr('Без марки', 'No brand'), template: tr('Шаблоны', 'Templates'),
+            universal: tr('Универсальные', 'Universal')
+        }[kind];
+        const header = document.createElement('button');
+        header.className = 'collection';
+        const grid = document.createElement('div');
+        grid.className = 'cards';
+        grid.id = 'cards-' + collections.size;
+        header.setAttribute('aria-controls', grid.id);
+        header.onclick = () => {
+            if (normalize(search.value)) {
+                grid.hidden = !grid.hidden;
+                header.setAttribute('aria-expanded', !grid.hidden);
+                return;
+            }
+            if (!collapsed.delete(key)) collapsed.add(key);
+            DashboardPrefs.save('collapsedGroups', JSON.stringify([...collapsed]));
+            filterPanels();
+        };
+        collections.set(key, {key, label, header, grid, group, kind});
+    }
+    return collections.get(key).grid;
+}
 const normalize = text => text.toLowerCase().replace(/[-/•]/g, ' ').replace(/\s+/g, ' ').trim();
 
 function filterPanels() {
@@ -51,8 +84,18 @@ function filterPanels() {
         button.setAttribute('aria-pressed', button.dataset.group === category);
     }
     find('#favorite-count').textContent = cards.filter(card => favorites.has(card.name)).length;
-    for (const group of document.querySelectorAll('.cards')) {
-        group.parentElement.hidden = !group.querySelector('.tile:not([hidden])');
+    for (const {key, label, header, grid} of collections.values()) {
+        const count = grid.querySelectorAll('.tile:not([hidden])').length;
+        header.hidden = !count;
+        header.textContent = label;
+        header.dataset.count = count;
+        grid.hidden = !count || (!query && collapsed.has(key));
+        header.setAttribute('aria-expanded', !grid.hidden);
+    }
+    for (const group of document.querySelectorAll('.collections')) {
+        const count = group.querySelectorAll('.tile:not([hidden])').length;
+        group.parentElement.hidden = !count;
+        group.previousElementSibling.dataset.count = count;
     }
     find('#empty').hidden = cards.some(card => !card.tile.hidden);
     find('#empty p').textContent = category === 'favorites' && !query
@@ -110,8 +153,19 @@ function showPanels(skins) {
         const title = document.createElement('strong');
         title.textContent = panelTitle(skin);
         const credit = document.createElement('small');
-        credit.textContent = skin.descriptions?.[language] || skin.author || '';
-        card.append(img, title, credit);
+        credit.className = 'credit';
+        const author = skin.credits?.[language] || skin.author;
+        const description = skin.descriptions?.[language];
+        card.append(img, title);
+        if (description && description !== author) {
+            const summary = document.createElement('small');
+            summary.textContent = description;
+            card.append(summary);
+        }
+        if (author) {
+            credit.textContent = tr('Автор · ', 'Author · ') + author;
+            card.append(credit);
+        }
         card.onclick = () => DashboardPrefs.open(skin.name);
         const group = ['modern','classic'].includes(skin.category) ? skin.category : 'custom';
         const tile = document.createElement('div');
@@ -128,8 +182,8 @@ function showPanels(skins) {
             if (tile.hidden) filters.querySelector('[aria-pressed=true]').focus();
         };
         tile.append(card, star);
-        find('#' + group).append(tile);
-        cards.push({ tile, group, star, name: skin.name, keywords: normalize(title.textContent + ' ' + skin.name) });
+        collection(group, skin).append(tile);
+        cards.push({ tile, group, star, name: skin.name, keywords: normalize(title.textContent + ' ' + skin.name + ' ' + (skin.brand || '')) });
         if (skin.name === DashboardPrefs.read('panel')) {
             const resume = find('#resume');
             resume.hidden = false;
@@ -137,6 +191,10 @@ function showPanels(skins) {
             resume.onclick = card.onclick;
         }
     }
+    const rank = {brand:0, universal:1, unknown:1, template:2};
+    const sorted = [...collections.values()].sort((a,b) =>
+        rank[a.kind] - rank[b.kind] || a.label.localeCompare(b.label, language));
+    for (const {group, header, grid} of sorted) find('#' + group).append(header, grid);
 }
 
 async function checkGame() {

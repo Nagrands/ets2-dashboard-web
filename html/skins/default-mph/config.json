@@ -11,9 +11,13 @@
             "ru": "Универсальная / ми/ч",
             "en": "Generic / mph"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Funbit (обновление SVG: ETS2 Painel Web)",
             "en": "Funbit (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "Универсальная панель со скоростью в милях в час. Показывает передачу, круиз-контроль и остаток топлива.",
+            "en": "Universal gauges with speed in mph. Check the current gear, cruise setting and fuel level."
         },
         "autoBind": false
     }

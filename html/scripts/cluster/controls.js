@@ -158,6 +158,7 @@
             $el.removeClass('pressing held');
         };
 
+        document.addEventListener('controlsvisibilitychange', cancel);
         var browserSupportsPointerEvents = !!window.PointerEvent;
         if (browserSupportsPointerEvents) {
             el.addEventListener('pointerdown', function (e) {

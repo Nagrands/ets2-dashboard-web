@@ -13,8 +13,8 @@
       "en": "Touch controls"
     },
     "descriptions": {
-      "ru": "Крупные сенсорные кнопки",
-      "en": "Large touch controls"
+        "ru": "Крупные сенсорные кнопки для управления грузовиком. Над ними видны скорость, передача и топливо.",
+        "en": "Large touch controls for the truck with speed, gear and fuel readings above the buttons."
     },
     "autoBind": false
   }

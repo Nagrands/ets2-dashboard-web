@@ -18,6 +18,10 @@ Russian is the default. Choose **English** in the top bar and independently unde
 
 Choose a category or search by dashboard name, for example **MAN TGX**. Tap ☆ on a card to save it to your favorites. The ★ filter shows only saved dashboards. Favorites are local to this browser, address and port. On supported browsers, use the button next to the language selector on an open dashboard to enter or exit fullscreen.
 
+The browser and Windows app group dashboards by category and truck brand. Select a brand row to collapse or expand it. All groups start expanded. Each browser and the Windows app remember their own choices. Search temporarily expands matching groups until you clear the query.
+
+Use the arrow tab at the screen edge to hide or restore truck controls across all dashboards in this browser at the current address and port. In Amber, pages containing only controls temporarily disappear. Mixed pages keep their instruments. The editor always shows the full layout.
+
 Digital, Twin gauges and Touch controls show the job route, cargo, time until delivery is due (hours and minutes), coolant temperature and air pressure. The speed limit appears on the left when available. Your speed turns red above the limit. The row below shows warnings for low air or oil pressure, overheating, low voltage, low fuel and low AdBlue. ATS uses mph, °F and psi.
 
 Choose a dashboard under **Modern** or open an original skin under **Classic**. Switch panels from the top bar. On dashboards with a combined Ignition button, tap for Q or hold for 700 ms for E.
@@ -357,7 +361,7 @@ The plugin publishes a 21,520-byte structure at `Local\SimTelemetrySCS`. The `te
 ## Creating a skin
 
 1. Copy the `html/skins/template` folder to `html/skins/<skin-name>` (lowercase letters, digits and `-` only).
-2. In `config.json`, change `name` (same as the folder name), `title` and `author`. Set `category` to `custom` and replace or remove the template's `titles` and `descriptions` (keys `ru` and `en`). Missing categories default to Custom. Keep `type` set to `classic` for the template. The `modern` type loads shared modern assets. Optional `order` controls sorting. Set `autoBind` to false only if the skin updates all fields itself. Refresh the browser menu and restart the desktop app to refresh its list. Leave `width` and `height` at `-1`: the size is responsive and the kit fits the dashboard and the button bar to any screen.
+2. In `config.json`, change `name` (same as the folder name), `title` and `author`. Set `category` to `custom` and optionally set `brand`. Unbranded custom skins appear under **No brand**. Replace or remove the template's `titles`, `credits` and `descriptions` (keys `ru` and `en`). Missing categories default to Custom. Keep `type` set to `classic` for the template. The `modern` type loads shared modern assets. Optional `order` controls sorting. Set `autoBind` to false only if the skin updates all fields itself. Refresh the browser menu and restart the desktop app to refresh its list. Leave `width` and `height` at `-1`: the size is responsive and the kit fits the dashboard and the button bar to any screen.
 3. Don't touch `dashboard.html`: it only holds the four slots the kit uses (`#cl-cluster`, `#cl-root`, `#cl-status` and `#cl-controls`).
 4. In `dashboard.js`, `build(k)` returns the dashboard SVG and `render(k, data)` updates the values every frame.
 5. Background and button bar colors: CSS variables in `dashboard.css` (the full list, with default values, is in `html/scripts/cluster-kit.css`).

@@ -5,15 +5,20 @@
         "author": "Lobo",
         "width": -1,
         "height": -1,
+        "brand": "Volvo",
         "category": "classic",
         "type": "classic",
         "titles": {
             "ru": "Volvo FH6 • цифровая",
             "en": "Volvo FH6 Digital Cluster"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Lobo",
             "en": "Lobo"
+        },
+        "descriptions": {
+            "ru": "Скорость крупными цифрами внутри дуги тахометра. По бокам — расход топлива и запас хода.",
+            "en": "Large digital speed inside the tachometer arc, flanked by fuel consumption and remaining range."
         },
         "autoBind": false
     }

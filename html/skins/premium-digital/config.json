@@ -8,7 +8,10 @@
     "category": "modern",
     "order": 4,
     "titles": {"ru":"Premium Digital · Янтарь", "en":"Premium Digital · Amber"},
-    "descriptions": {"ru":"Свои страницы, приборы и кнопки", "en":"Custom pages, instruments and controls"},
+    "descriptions": {
+        "ru": "Соберите свои страницы из приборов и кнопок. Настройте предупреждения и расположение виджетов для каждого поворота экрана.",
+        "en": "Build pages with instruments and controls. Customize alerts and arrange widgets for each orientation."
+    },
     "autoBind": false
   }
 }

@@ -11,9 +11,13 @@
             "ru": "T 4 • все марки",
             "en": "T 4 • all brands"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Jianqun Z. (обновление SVG: ETS2 Painel Web)",
             "en": "Jianqun Z. (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "Цифровая скорость и полоса оборотов. Отдельные блоки показывают топливо и скорость круиз-контроля.",
+            "en": "Digital speed readout and RPM bar with separate panels for fuel and cruise speed."
         },
         "autoBind": false
     }

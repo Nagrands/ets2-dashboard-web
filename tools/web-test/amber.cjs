@@ -162,6 +162,41 @@ module.exports = async function checkAmber(page, origin, telemetry, actions, lan
     await wait('[data-id=limit] strong','56');
     await wait('[data-id=coolant] strong','128 °F');
     await wait('[data-id=fuel] strong','—');
+    const controls = page.locator('#control-tab');
+    const actionsBeforeToggle = actions.length;
+    const commands = {name:'Commands',wide:[['engine','L']],tall:[['engine','S']]};
+    const mixed = {name:'Mixed',wide:[['engine','L'],['speed','XL']],tall:[['speed','M'],['engine','S']]};
+    for (const pages of [[commands,mixed],[commands]]) {
+        const config = {muted:[], pages};
+        await page.evaluate(value => localStorage.setItem('ets2.amber.layout.v1', JSON.stringify(value)), config);
+        await page.reload();
+        await tile('engine').waitFor();
+        await controls.click();
+        await page.setViewportSize({width:320,height:568});
+        await page.reload();
+        await controls.waitFor();
+        assert.equal(await tile('engine').count(),0);
+        assert.equal(await tile('speed').count(),pages.length-1);
+        assert.equal(await page.locator('#pages button').count(),pages.length-1);
+        assert.ok(await page.evaluate(() => document.querySelector('#control-tab').getBoundingClientRect().right
+            <= document.querySelector('#amber time').getBoundingClientRect().left));
+        await page.click('#edit');
+        await tile('engine').waitFor();
+        await page.click('#cancel');
+        await page.goto(origin+'/dashboard-host.html?skin=man-tgx');
+        await page.waitForSelector('.cl-ready');
+        assert.equal(await page.isVisible('#cl-controls'),false);
+        await page.selectOption('#panel','digital');
+        await page.waitForSelector('#deck');
+        assert.equal(await page.isVisible('#switches'),false);
+        await controls.click();
+        await page.goto(url);
+        await tile('engine').waitFor();
+        assert.equal(await page.locator('#pages button').count(),pages.length);
+        assert.deepEqual(await layout(),config);
+    }
+    assert.equal(actions.length,actionsBeforeToggle);
+    await page.setViewportSize(start);
     await page.evaluate(() => localStorage.setItem('ets2.amber.layout.v1','{broken'));
     await page.reload();
     await page.waitForSelector('[data-id=rpm]');

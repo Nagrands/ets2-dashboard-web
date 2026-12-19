@@ -5,15 +5,20 @@
         "author": "Klauzzy (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
         "height": -1,
+        "brand": "Volvo",
         "category": "classic",
         "type": "classic",
         "titles": {
             "ru": "Volvo FH 2012",
             "en": "Volvo FH 2012"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Klauzzy (обновление SVG: ETS2 Painel Web)",
             "en": "Klauzzy (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "Стрелочные тахометр и спидометр. Между ними видны скорость, передача и температура.",
+            "en": "Analog tachometer and speedometer with a central display for speed, gear and temperature."
         },
         "autoBind": false
     }

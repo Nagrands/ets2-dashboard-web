@@ -49,3 +49,14 @@ input{display:block;width:100%;background:#0b1017;margin:12px 0 24px}
     h1{font-size:clamp(1.6rem,7.8vw,2rem);margin:4px 0}
     h2{margin:18px 0 10px}
 }
+.collection:not([hidden]){display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;text-align:left;font-weight:650;overflow-wrap:anywhere}
+.collection::before{content:'';flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.collection[aria-expanded=true]::before{transform:rotate(45deg)}
+.collection:hover{color:var(--accent)}
+.collection::after,h2[data-count]::after{content:attr(data-count);background:#192533;color:var(--muted);font:600 .8rem system-ui;padding:2px 9px;border-radius:12px}
+h2[data-count]::after{margin-left:10px}
+.cards[hidden]{display:none}
+.cards{margin:12px 0 18px}
+.card small{margin:8px 16px 14px;line-height:1.45}
+.card .credit{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;width:calc(100% - 32px);font-size:.77rem}
+@media(min-width:901px){.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}.cards:has(.tile:only-child){grid-template-columns:minmax(0,440px)}}

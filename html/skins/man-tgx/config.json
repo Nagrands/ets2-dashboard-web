@@ -5,15 +5,20 @@
         "author": "Klauzzy (redesenho SVG: ETS2 Painel Web)",
         "width": -1,
         "height": -1,
+        "brand": "MAN",
         "category": "classic",
         "type": "classic",
         "titles": {
             "ru": "MAN TGX / км/ч",
             "en": "MAN TGX / km/h"
         },
-        "descriptions": {
+        "credits": {
             "ru": "Klauzzy (обновление SVG: ETS2 Painel Web)",
             "en": "Klauzzy (SVG redesign: ETS2 Painel Web)"
+        },
+        "descriptions": {
+            "ru": "Шкала скорости в км/ч и бортовой компьютер TGX. Видны средний расход, запас хода и время прибытия.",
+            "en": "Metric TGX cluster with speed in km/h. Track average consumption, range and arrival time."
         },
         "autoBind": false
     }

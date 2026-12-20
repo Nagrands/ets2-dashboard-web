@@ -123,6 +123,55 @@ class DashboardCatalogTest {
         assertTrue(missing.await(5, TimeUnit.SECONDS));
     }
 
+    @Test void catalogFitsNarrowViewports(@TempDir Path home) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String original = Language.tr("ru", "en");
+            var previous = UIManager.getLookAndFeel();
+            try {
+                assertTrue(ThemeManager.apply("dark"));
+                for (String lang : List.of("ru", "en")) {
+                    Language.select(lang);
+                    var catalog = new DashboardCatalog(Path.of("html"), PersistedSettings.load(home.resolve("settings.json")),
+                            url -> {}, url -> {});
+                    catalog.updateAddress(new Ipv4NetworkInterface("lan", "LAN", "192.168.100.100"),
+                            "http://192.168.100.100:25555/");
+                    var scroll = catalog.scrollPane();
+                    for (int width : new int[]{940, 570, 420, 940}) {
+                        scroll.setSize(width, 420);
+                        scroll.doLayout();
+                        catalog.reflow(scroll.getViewport().getWidth());
+                        layoutTree(scroll);
+                        assertFalse(scroll.getHorizontalScrollBar().isVisible());
+                        assertTrue(scroll.getVerticalScrollBar().isVisible());
+                        checkBounds(catalog.page);
+                    }
+                    catalog.dispose();
+                }
+            } finally {
+                Language.select(original);
+                try { UIManager.setLookAndFeel(previous); }
+                catch (UnsupportedLookAndFeelException e) { throw new AssertionError(e); }
+            }
+        });
+    }
+
+    private static void layoutTree(Container root) {
+        root.doLayout();
+        for (var c : root.getComponents()) if (c instanceof Container child) layoutTree(child);
+    }
+
+    private static void checkBounds(Container root) {
+        for (var c : root.getComponents()) {
+            if (!c.isVisible()) continue;
+            if (c instanceof AbstractButton || c instanceof JTextArea) {
+                assertTrue(c.getWidth() > 0 && c.getHeight() >= c.getPreferredSize().height,
+                        () -> c + " preferred " + c.getPreferredSize());
+                assertTrue(new Rectangle(root.getSize()).contains(c.getBounds()), () -> c + " in " + root.getSize());
+            }
+            if (c instanceof Container child) checkBounds(child);
+        }
+    }
+
     private static <T> Stream<T> components(Container parent, Class<T> type) {
         return Arrays.stream(parent.getComponents()).flatMap(child -> {
             if (type.isInstance(child)) return Stream.of(type.cast(child));

@@ -28,6 +28,7 @@ final class DashboardCatalog {
     final JPanel page = WindowComponents.page(tr("Панели", "Panels"),
             tr("Откройте панель на ПК или отсканируйте её QR-код телефоном.",
                     "Open a dashboard on this PC or scan its QR code with your phone."));
+    private final List<java.util.function.IntConsumer> layouts = new ArrayList<>();
     private final List<Entry> entries = new ArrayList<>();
     private record Preview(Path file, JLabel label, String title) {}
     private record Loaded(Preview preview, BufferedImage image) {}
@@ -202,7 +203,8 @@ final class DashboardCatalog {
         if (title.startsWith("<")) title = " " + title;
         JPanel row = new JPanel(new BorderLayout(14, 0));
         row.setOpaque(false);
-        row.add(preview(id, title), BorderLayout.WEST);
+        JLabel picture = preview(id, title);
+        row.add(picture, BorderLayout.WEST);
         JPanel details = new JPanel(new BorderLayout(0, 6));
         details.setOpaque(false);
         JPanel info = new JPanel(new BorderLayout(0, 4));
@@ -211,8 +213,8 @@ final class DashboardCatalog {
         heading.setOpaque(false);
         heading.add(label(title, 16, true), BorderLayout.CENTER);
         info.add(heading, BorderLayout.NORTH);
+        JTextArea summary = new JTextArea(description);
         if (!description.isBlank() && !description.equals(credit)) {
-            JTextArea summary = new JTextArea(description, 3, 28);
             summary.setFont(UIManager.getFont("Label.font"));
             summary.setLineWrap(true);
             summary.setWrapStyleWord(true);
@@ -226,7 +228,7 @@ final class DashboardCatalog {
             info.add(author, BorderLayout.SOUTH);
         }
         details.add(info, BorderLayout.NORTH);
-        JTextArea address = new JTextArea(2, 18);
+        JTextArea address = new JTextArea();
         address.setFont(UIManager.getFont("Label.font"));
         address.setEditable(false);
         address.setOpaque(false);
@@ -239,8 +241,30 @@ final class DashboardCatalog {
         heading.add(star, BorderLayout.EAST);
         star.setToolTipText(tr("Избранное", "Favorites"));
         star.addActionListener(event -> toggle(id, star));
-        details.add(actions(primaryButton(tr("Открыть", "Open"), () -> open.accept(address.getText())),
-                button(tr("Копировать", "Copy"), () -> copy.accept(address.getText())), qr), BorderLayout.SOUTH);
+        JPanel controls = actions(primaryButton(tr("Открыть", "Open"), () -> open.accept(address.getText())),
+                button(tr("Копировать", "Copy"), () -> copy.accept(address.getText())), qr);
+        details.add(controls, BorderLayout.SOUTH);
+        int buttonWidth = controls.getPreferredSize().width;
+        layouts.add(width -> {
+            Insets padding = row.getInsets();
+            int inner = width - padding.left - padding.right;
+            int beside = inner - PreviewCache.WIDTH - 14;
+            boolean stacked = beside < Math.max(330, buttonWidth);
+            BorderLayout layout = (BorderLayout) row.getLayout();
+            String position = stacked ? BorderLayout.NORTH : BorderLayout.WEST;
+            if (!position.equals(layout.getConstraints(picture))) {
+                row.remove(picture);
+                row.add(picture, position);
+                layout.setVgap(stacked ? 10 : 0);
+            }
+            int textWidth = Math.max(1, stacked ? inner : beside);
+            wrapButtons(controls, textWidth);
+            for (JTextArea text : List.of(summary, address)) {
+                text.setSize(textWidth, Short.MAX_VALUE);
+                text.invalidate();
+            }
+            row.invalidate();
+        });
         row.add(details, BorderLayout.CENTER);
         JPanel tile = new JPanel(new BorderLayout());
         tile.setOpaque(false);
@@ -269,6 +293,57 @@ final class DashboardCatalog {
         Path file = skins.resolve(id).resolve(tr("dashboard.jpg", "dashboard.en.jpg"));
         previews.add(new Preview(file, label, title));
         return label;
+    }
+
+    JScrollPane scrollPane() {
+        // Only this page reflows. Other settings pages keep their normal scroll policy.
+        class CatalogView extends JPanel implements Scrollable {
+            CatalogView() {
+                super(new BorderLayout());
+                add(page, BorderLayout.NORTH);
+            }
+            public boolean getScrollableTracksViewportWidth() { return true; }
+            public boolean getScrollableTracksViewportHeight() { return false; }
+            public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+            public int getScrollableUnitIncrement(Rectangle r, int axis, int direction) { return 16; }
+            public int getScrollableBlockIncrement(Rectangle r, int axis, int direction) { return Math.max(16, r.height-16); }
+        }
+        var scroll = new JScrollPane(new CatalogView());
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        var viewport = scroll.getViewport();
+        viewport.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                reflow(viewport.getWidth());
+            }
+        });
+        return scroll;
+    }
+
+    void reflow(int width) {
+        Insets border = page.getInsets();
+        int available = width - border.left - border.right;
+        if (available <= 0) return;
+        wrapButtons(filters, available);
+        filters.setMaximumSize(new Dimension(Integer.MAX_VALUE, filters.getPreferredSize().height));
+        for (var layout : layouts) layout.accept(available);
+        page.revalidate();
+    }
+
+    // FlowLayout wraps controls but reports the height of just one row.
+    private static void wrapButtons(JPanel panel, int width) {
+        var flow = (FlowLayout) panel.getLayout();
+        flow.setVgap(4);
+        int used = 0, height = flow.getVgap(), line = 0;
+        for (Component button : panel.getComponents()) {
+            Dimension size = button.getPreferredSize();
+            if (used > 0 && used + size.width > width - 2*flow.getHgap()) {
+                height += line + flow.getVgap();
+                used = line = 0;
+            }
+            used += size.width + flow.getHgap();
+            line = Math.max(line, size.height);
+        }
+        panel.setPreferredSize(new Dimension(width, height + line + flow.getVgap()));
     }
 
     void dispose() {

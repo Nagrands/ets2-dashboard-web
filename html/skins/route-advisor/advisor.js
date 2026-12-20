@@ -50,7 +50,7 @@ export function mount(tr,prefs,host) {
         const summary=(stops.length>1?tr('Остановки ','Stops ')+(stops.length-1)+' · ':'')+
             '≈ '+km.toFixed(1).replace('.',tr(',','.'))+tr(' км',' km')+' · '+estimate(minutes,clock,tr);
         if ($('footer span').textContent!==summary) $('footer span').textContent=summary;
-        if (panel.hidden) { voice.cancel(); return; }
+        if (panel.hidden) { if (paused) voice.cancel(); return; }
         const [arrow,label]=cues[turn.kind];
         const distance=metres>=1000?(metres/1000).toFixed(1).replace('.',tr(',','.'))+tr(' км',' km'):
             Math.round(metres)+tr(' м',' m');

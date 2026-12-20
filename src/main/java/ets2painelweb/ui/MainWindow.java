@@ -116,7 +116,7 @@ public final class MainWindow extends JFrame {
         pages.add(scrollPage(overview.page), Page.OVERVIEW.name());
         if (catalog != null) catalog.dispose();
         catalog = new DashboardCatalog(config.htmlDir(), settings, this::open, this::copy, previewCache);
-        pages.add(scrollPage(catalog.page), Page.PANELS.name());
+        pages.add(catalog.scrollPane(), Page.PANELS.name());
         pages.add(scrollPage(network()), Page.NETWORK.name());
         pages.add(scrollPage(keyEditor.build()), Page.KEYS.name());
         pages.add(scrollPage(plugins()), Page.PLUGINS.name());

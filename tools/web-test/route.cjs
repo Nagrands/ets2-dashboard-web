@@ -24,13 +24,6 @@ async function test(page,lang) {
     await file.setInputFiles({name:'network.local.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
     await page.waitForSelector('#advisor footer');
     assert.match(await page.textContent('#advisor footer strong'),/Hamburg/);
-    if (process.env.PREVIEWS==='route-advisor') {
-        const size=page.viewportSize();
-        await page.setViewportSize({width:960,height:540});
-        await page.click('#fit');
-        await page.locator('#advisor').screenshot({path:'html/skins/route-advisor/dashboard'+(lang==='en'?'.en':'')+'.jpg',quality:90});
-        await page.setViewportSize(size);
-    }
     await page.click('#sound');
     await page.waitForSelector('#speech');
     assert.equal(await page.textContent('#testVoice'),lang==='en'?'Test voice':'Проверить голос');
@@ -44,8 +37,39 @@ async function test(page,lang) {
     assert.equal(await page.textContent('#tilt'),'2D');
     await page.click('#clear');
     assert.equal(await page.locator('#advisor footer').isVisible(),false);
+    if (process.env.PREVIEWS==='route-advisor' && process.env.ROUTE_NETWORK)
+        await preview(page,lang,process.env.ROUTE_NETWORK);
 }
-module.exports={fixture,test};
+// Use a local RouteProbe 3 network. Never overwrite the previews with the test grid.
+async function preview(page,lang,file) {
+    const network=JSON.parse(require('node:fs').readFileSync(file,'utf8'));
+    const nodes=new Map(network.nodes);
+    const [a,b]=network.sample[Math.round(network.sample.length*.39)].map(id=>nodes.get(id));
+    const [x,z,y]=a.map((v,k)=>(v+b[k])/2);
+    const heading=Math.atan2(a[0]-b[0],a[1]-b[1])/(Math.PI*2);
+    const sample=structuredClone(require('../../Ets2TestTelemetry.json'));
+    sample.truck.placement={x,y,z,heading};
+    sample.job.destinationCityId='';
+    const size=page.viewportSize();
+    const routes=[
+        ['**/api/route/map',r=>r.fulfill({path:file,contentType:'application/json'})],
+        ['**/api/route/plan',r=>r.fulfill({json:{revision:1,stops:[network.sample.at(-1)[1]]}})],
+        ['**/api/ets2/telemetry*',r=>r.fulfill({json:sample})]
+    ];
+    try {
+        for (const args of routes) await page.route(...args);
+        await page.setViewportSize({width:860,height:540});
+        await page.reload();
+        await page.waitForSelector('#turn',{timeout:15000});
+        if (await page.textContent('#tilt')==='3D') await page.click('#tilt');
+        await page.waitForSelector('#pace');
+        await page.locator('#advisor').screenshot({path:'html/skins/route-advisor/dashboard'+(lang==='en'?'.en':'')+'.jpg',quality:94});
+    } finally {
+        for (const args of routes) await page.unroute(...args);
+        await page.setViewportSize(size);
+    }
+}
+module.exports={fixture,test,preview};
 
 module.exports.syncTest = async (browser,origin) => {
     const pages = [await browser.newPage(), await browser.newPage({viewport:{width:390,height:844}})];

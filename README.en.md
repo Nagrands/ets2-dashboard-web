@@ -443,4 +443,6 @@ Near the route, the marker follows the route line using elevation and heading. W
 
 The panel shows the next two manoeuvres. Turn distances use physical game-world metres. Remaining kilometres and ETA on the ETS2 clock include all stops. RouteProbe 3 lacks scale boundaries, so distances and travel times use a factor of 3 within 800 m of depots and 19 elsewhere. Estimates may differ from the game GPS, especially in cities and the UK. (+1) means tomorrow. Without a game clock, the panel shows travel duration.
 
+The warning distance adjusts to your speed. Each prompt stage plays once per manoeuvre. In a narrow Windows dashboard catalog, previews move above the description and buttons wrap onto another line.
+
 Tap the speaker, select **This device** and tap **Test voice**. Your browser needs an offline voice in the dashboard language. Voice, volume and prompt frequency are saved per browser. For backup, open Route Advisor on the gaming PC, select **Backup on disconnect**, test the sound and leave the tab open. On the shared map, the backup tab takes over upcoming prompts a few seconds after disconnection. Manually loaded maps operate independently.

@@ -20,8 +20,9 @@ export function navigationVoice($,tr,prefs,note,host) {
     frequency.add(new Option(tr('Обычная','Normal'),'2'));
     frequency.add(new Option(tr('Заранее и перед манёвром','Extra early warning'),'3'));
     test.textContent=tr('Проверить голос','Test voice');
+    const stages=new Map();
     const key='gps.speaker.'+lang;
-    let voices=[],until=0,serial=0,stage=Infinity,last='',speech,testing=false,failed=false,shared=false;
+    let voices=[],until=0,serial=0,speech,testing=false,failed=false,shared=false;
     for (const [field,fallback] of [[output,'off'],[volume,85],[frequency,2]]) {
         field.value=prefs.read('gps.'+field.id)||fallback;
         field.onchange=()=>prefs.save('gps.'+field.id,field.value);
@@ -86,7 +87,7 @@ export function navigationVoice($,tr,prefs,note,host) {
         if (enabled()) renew(output.value==='active');
     };
     output.addEventListener('change',()=>{
-        cancel(); stage=Infinity; failed=false;
+        cancel(); stages.clear(); failed=false;
         renew(output.value==='active');
     });
     if (host) setInterval(()=>{ if (shared && enabled()) renew(); },1800);
@@ -95,16 +96,18 @@ export function navigationVoice($,tr,prefs,note,host) {
             shared=value; until=0; serial++; cancel();
             if (enabled()) renew();
         },
-        reset() { cancel(); last=''; stage=Infinity; },
+        reset() { cancel(); stages.clear(); },
         cancel() { if (!testing) cancel(); },
         prompt({turn,metres},label,speed) {
-            if ((speech && testing) || !enabled() || (shared && Date.now()>=until)) return;
-            if (turn.id!==last) { last=turn.id; stage=Infinity; }
-            const threshold=[Math.max(30,speed*4/3.6),150,500].slice(0,Number(frequency.value)).find(d=>metres<=d);
-            if (!threshold || threshold>=stage) return;
-            stage=threshold;
+            if (speech || !enabled() || (shared && Date.now()>=until)) return;
+            // Only the trigger distance changes with speed. Remember the stage
+            // by route occurrence, even if matching briefly jumps to another turn.
+            const finalDistance=Math.max(30,speed*4/3.6);
+            const stage=[finalDistance,150,500].findIndex(d=>metres<=d);
+            if (stage<0 || stage>=Number(frequency.value) || stage>=(stages.get(turn.index)??Infinity)) return;
+            stages.set(turn.index,stage);
             const distance=Math.round(metres/10)*10;
-            play((metres>Math.max(30,speed*4/3.6)?tr('Через '+distance+' метров. ','In '+distance+' metres. '):'')+label);
+            play((stage>0?tr('Через '+distance+' метров. ','In '+distance+' metres. '):'')+label);
         }
     };
 }

@@ -1,7 +1,7 @@
 export function mapView(canvas, select) {
     const ctx = canvas.getContext('2d');
     let width, height, zoom = .015, cx = 0, cy = 0, angle = 0, tilt = false;
-    let network, line = [], stops = [], truck, day = false, following = false;
+    let network, line = [], stops = [], matched, truck, day = false, following = false;
     let drag, frame, fitted = false;
     const tiles = new Map(), tile = 2000;
     function project([x,y,z=0]) {
@@ -39,17 +39,29 @@ export function mapView(canvas, select) {
         }
         const size=Math.max(1.2,Math.min(18,zoom*14));
         const border=day?'#b4cbd2':'#07131d', road=day?'#fff':'#435e74';
+        // A shared outline prevents transverse seams between adjacent links.
+        stroke(visible,border,size+2);
+        stroke(visible,road,size);
         if (tilt && zoom>.35) {
+            // Restore the sides of elevated crossings without outlining end caps.
             visible.sort((a,b)=>a[2]-b[2]);
-            for (const segment of visible) {
-                stroke([segment],border,size+3);
-                stroke([segment],road,size);
+            for (const [a,b] of visible) {
+                const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+                if (length<2*size) continue;
+                const f=size/length;
+                const p=[a[0]+f*(b[0]-a[0]),a[1]+f*(b[1]-a[1])];
+                const q=[b[0]-f*(b[0]-a[0]),b[1]-f*(b[1]-a[1])];
+                ctx.lineCap='butt';
+                stroke([[p,q]],border,size+2);
+                ctx.lineCap='round';
+                stroke([[a,b]],road,size);
             }
-        } else {
-            stroke(visible,border,size+2);
-            stroke(visible,road,size);
         }
-        const route = line.map(([a,b])=>[project(a),project(b)]);
+        const route = [];
+        for (let i=matched?.index ?? 0; i<line.length; i++) {
+            const [a,b]=line[i];
+            route.push([project(i===matched?.index ? matched.position : a),project(b)]);
+        }
         stroke(route,day?'#f8ffff':'#0a1c30',Math.max(9,size+4));
         stroke(route,day?'#196cef':'#38bcff',Math.max(5,size));
         const occupied=[];
@@ -156,8 +168,8 @@ export function mapView(canvas, select) {
             }
             fit();
         },
-        route(path,points) { line=path;stops=points;paint(); },
-        position(p) { truck=p; if (following && p) track(); else paint(); },
+        route(path,points) { matched=null; line=path;stops=points;paint(); },
+        position(p,match=null) { matched=match; truck=match?.position ?? p; if (following && p) track(); else paint(); },
         follow() { fitted=false;following=true;zoom=1;track(); },
         tilt(value) { tilt=value; if(following) track(); else if(fitted) fit(); else paint(); },
         theme(light) { day=light;paint(); },

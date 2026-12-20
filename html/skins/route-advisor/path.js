@@ -53,3 +53,30 @@ export function fastest(adj, starts, stops) {
     }
     return null;
 }
+
+// Match only the beginning of the remaining itinerary. Looking ahead to a
+// distant leg can skip an entire loop when two sections share a junction.
+export function routePosition(point,path,nodes) {
+    const [x,y,z,heading,speed]=point;
+    const angle=heading*2*Math.PI;
+    let best, score=Infinity, ahead=0;
+    for (let i=0; i<path.length && i<12 && ahead<180; i++) {
+        const {a,b}=path[i], from=nodes.get(a), to=nodes.get(b);
+        const dx=to[0]-from[0], dy=to[1]-from[1], length=Math.hypot(dx,dy);
+        ahead+=length;
+        if (length<.01) continue;
+        const alignment=-(dx*Math.sin(angle)+dy*Math.cos(angle))/length;
+        if (speed>8 && alignment<-.35) continue;
+        const along=((x-from[0])*dx+(y-from[1])*dy)/length;
+        if (along < -2 || along>length+2) continue;
+        const t=Math.max(0,Math.min(1,along/length));
+        const px=from[0]+t*dx, py=from[1]+t*dy, pz=from[2]+t*(to[2]-from[2]);
+        const gap=Math.hypot(x-px,y-py), height=Math.abs(z-pz);
+        if (gap>16 || height>4) continue;
+        const penalty=gap+2*height+(speed>8 ? 4*(1-alignment) : 0)+i*.25;
+        if (penalty>=score) continue;
+        score=penalty;
+        best={index:i, fraction:t, position:[px,py,pz,heading,speed]};
+    }
+    return best;
+}

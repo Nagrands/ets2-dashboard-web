@@ -62,3 +62,35 @@ assert.deepEqual(solve(3,4,3).path.map(e=>e.b),[4,1,2,3]); // detour instead of 
 assert.equal(sample(graph).metres,220);
 assert.equal(fastest(new Map([[1,[{a:1,b:2,source:1,seconds:1,metres:4}]]]),[2],[[1]]),null);
 console.log('Route graph OK');
+
+import {routePosition} from '../../html/skins/route-advisor/path.js';
+const coordinates=new Map([[1,[0,100,2]],[2,[0,0,2]],[3,[100,0,2]]]);
+const itinerary=[{a:1,b:2},{a:2,b:3}];
+const locate=(...point)=>routePosition(point,itinerary,coordinates);
+assert.deepEqual(locate(6,23,2,0,40).position,[0,23,2,0,40]);
+assert.equal(locate(0,23,10,0,40),undefined);
+assert.equal(locate(0,34,2,.5,50),undefined);
+assert.equal(locate(42,1,2,.75,45).index,1);
+assert.equal(locate(28,38,2,0,40),undefined);
+console.log('Route position OK');
+
+import {itinerary as guidance,estimate} from '../../html/skins/route-advisor/guidance.js';
+const segments=[[1,2],[2,3],[3,4],[4,5]].map(([a,b],source)=>({a,b,source,metres:100,seconds:10}));
+const network={nodes:new Map([...coordinates,[4,[100,-100,2]],[5,[150,-100,2]]]),
+    adj:new Map(segments.map(e=>[e.a,[e,{source:11}]])),roadCount:10,depots:[]};
+const progress=guidance(segments,network,[4,5]);
+assert.equal(progress().turn.kind,'right');
+assert.equal(progress().after.kind,'left');
+assert.equal(progress(1).after.kind,'stop');
+assert.equal(progress(3).turn.kind,'arrive');
+assert.equal(progress(0,locate(0,23,2,0,40).fraction).metres,23);
+assert.ok(Math.abs(progress(1,.5).km-4.75)<1e-6);
+assert.equal(estimate(15,1439,ru=>ru),'Прибытие 00:14 (+1)');
+assert.equal(estimate(74,null,ru=>ru),'1 ч 14 мин');
+assert.equal(guidance([],network,[1])().km,0);
+network.adj=new Map(segments.map(e=>[e.a,[e]]));
+assert.equal(guidance(segments,network,[5])().turn.kind,'arrive'); // bends without junctions
+segments[1].source=12;
+network.nodes.set(4,[200,0,2]);
+assert.equal(guidance(segments,network,[5])().turn.kind,'right'); // junction entry to exit
+console.log('Route guidance OK');

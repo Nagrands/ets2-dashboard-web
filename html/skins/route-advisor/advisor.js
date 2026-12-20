@@ -1,4 +1,6 @@
-import {fastest} from './path.js';
+import {fastest,routePosition} from './path.js';
+import {itinerary,estimate,instructions} from './guidance.js';
+import {navigationVoice} from './voice.js';
 import {mapView} from './map.js';
 
 const title = name => name.replaceAll('_',' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
@@ -7,7 +9,7 @@ function parse(data) {
     if (data.format!==3 || !data.edges?.length) throw Error('format');
     const nodes=new Map(data.nodes), adj=new Map(),vertices=new Set(),labels=new Map(),names=new Map();
     for (const edge of data.edges) {
-        if (!(edge.seconds>0 && Number.isFinite(edge.seconds))) throw Error('weight');
+        if (!(edge.metres>0 && Number.isFinite(edge.metres) && edge.seconds>0 && Number.isFinite(edge.seconds))) throw Error('weight');
         if (!adj.has(edge.a)) adj.set(edge.a,[]);
         adj.get(edge.a).push(edge);
         vertices.add(edge.a);vertices.add(edge.b);
@@ -21,7 +23,7 @@ function parse(data) {
         labels.set(title(d.city),nodes.get(d.ids[0]));
         for (const k of d.ids) names.set(k,depotName(d));
     }
-    return {nodes,adj,vertices,labels,names,depots,edges:data.edges,sample:data.sample};
+    return {roadCount:data.roads?.length??Infinity,nodes,adj,vertices,labels,names,depots,edges:data.edges,sample:data.sample};
 }
 
 export function mount(tr,prefs,host) {
@@ -37,6 +39,28 @@ export function mount(tr,prefs,host) {
         $('output').hidden=false;
         $('output').textContent=value;
         toast=setTimeout(()=>$('output').hidden=true,4200);
+    }
+    const voice=navigationVoice($,tr,prefs,note,host), cues=instructions(tr);
+    let clock, paused=true, match, lastUpdate=0;
+    function guide() {
+        const panel=$('#turn');
+        panel.hidden=!point || !match || !current?.progress;
+        if (!current?.progress) return;
+        const {turn,after,metres,km,minutes}=current.progress(current.offset+(match?.index||0),match?.fraction);
+        const summary=(stops.length>1?tr('Остановки ','Stops ')+(stops.length-1)+' · ':'')+
+            '≈ '+km.toFixed(1).replace('.',tr(',','.'))+tr(' км',' km')+' · '+estimate(minutes,clock,tr);
+        if ($('footer span').textContent!==summary) $('footer span').textContent=summary;
+        if (panel.hidden) { voice.cancel(); return; }
+        const [arrow,label]=cues[turn.kind];
+        const distance=metres>=1000?(metres/1000).toFixed(1).replace('.',tr(',','.'))+tr(' км',' km'):
+            Math.round(metres)+tr(' м',' m');
+        for (const [selector,text] of [['b',arrow],['strong',distance],['span',label],
+            ['small',after?tr('Затем ','Then ')+cues[after.kind].join(' '):'']]) {
+            const field=panel.querySelector(selector);
+            if (field.textContent!==text) field.textContent=text;
+        }
+        if (paused) voice.cancel();
+        else voice.prompt({turn,metres},label,point[4]);
     }
     function button(id,label,action) {
         $(id).title=label;
@@ -131,20 +155,43 @@ export function mount(tr,prefs,host) {
         }
         return found;
     }
+    function locate() {
+        match=point && current ? routePosition(point,current.path,net.nodes) : null;
+        map.position(point,match);
+        return match;
+    }
     function calculate(fit=false) {
         const from=nearest();
         offSince=0;
         current=from && stops.length ? fastest(net.adj,[from],stops.map(k=>[k])) : null;
+        // The closest vertex can be ahead of the cab. Retain the approach
+        // segment so the line starts at the truck, even on a long straight.
+        if (point && current?.path.length && !routePosition(point,current.path,net.nodes)) {
+            let approach, best=Infinity;
+            for (const edge of net.edges) {
+                if (edge.b!==from || edge.source===current.path[0].source) continue;
+                const match=routePosition(point,[edge],net.nodes);
+                if (!match) continue;
+                const [x,y,z]=match.position;
+                const distance=Math.hypot(x-point[0],y-point[1],z-point[2]);
+                if (distance<best) { best=distance; approach=edge; }
+            }
+            if (approach) current.path.unshift(approach);
+        }
+        voice.reset();
+        if (current) {
+            current.progress=itinerary(current.path,net,stops);
+            current.offset=0;
+        }
         const lines=current?.path.map(e=>[net.nodes.get(e.a),net.nodes.get(e.b)]) || [];
         map.route(lines,stops.map(k=>net.nodes.get(k)));
+        locate();
         if (fit) map.fit();
         footer.hidden=!stops.length;
         $('footer small').textContent=point?tr('ETS2 · В ПУТИ','ETS2 · LIVE'):tr('ОБЗОР МАРШРУТА','ROUTE PREVIEW');
         $('footer strong').textContent=stops.length?name(stops.at(-1)):'';
-        $('footer span').textContent=current?
-            (stops.length>1?tr('Остановки ','Stops ')+(stops.length-1)+' · ':'')+
-            tr('Участков ','Segments ')+lines.length+tr(' · Пробный путь',' · Test route'):
-            !from?tr('Нет начальной точки','No starting point'):tr('Путь не найден · Изменить','No path · Edit stops');
+        guide();
+        if (!current) $('footer span').textContent=!from?tr('Нет начальной точки','No starting point'):tr('Путь не найден · Изменить','No path · Edit stops');
     }
     function apply(next,fit) {
         if (next.length>32 || next.some(id=>!net.vertices.has(id))) {
@@ -185,6 +232,7 @@ export function mount(tr,prefs,host) {
             if (token!==request) return;
             const parsed=parse(data);
             net=parsed;
+            voice.share(shared);
             online=shared; revision=-1; job=''; manual=false;
             start=net.sample?.[0]?.[0] || net.depots[0]?.ids[0];
             map.load(net);
@@ -192,7 +240,7 @@ export function mount(tr,prefs,host) {
             const end=net.sample?.at(-1)?.[1];
             apply(!shared && !point && end?[end]:[],true);
             if (online) await sync();
-            if (point) { map.position(point); map.follow(); }
+            if (point) { locate(); map.follow(); }
         } catch {
             if (token!==request) return;
             if (!net) welcome();
@@ -215,7 +263,7 @@ export function mount(tr,prefs,host) {
         const {game,truck,job:order}=data;
         const p=truck.placement;
         if (!game.connected || !p || game.gameName==='ATS') {
-            if (point) { point=null;map.position(null);$('#pace').hidden=true;
+            if (point) { point=null; match=null; clock=null; voice.reset(); $('#turn').hidden=true; $('footer span').textContent=''; map.position(null);$('#pace').hidden=true;
                 $('footer small').textContent=tr('НЕТ СВЯЗИ','OFFLINE'); }
             return;
         }
@@ -223,11 +271,13 @@ export function mount(tr,prefs,host) {
             const daytime=data.hour>=6 && data.hour<20;
             if (light!==daytime) theme(daytime);
         }
+        paused=game.paused;
+        clock=data.gpsMinute;
         const first=!point;
-        const moved=first || point[0]!==p.x || point[1]!==p.z || point[3]!==p.heading;
+        const moved=first || point[0]!==p.x || point[1]!==p.z || point[3]!==p.heading || point[2]!==p.y;
         point=[p.x,p.z,p.y,p.heading,Math.abs(truck.speed)];
         if (!net) return;
-        if (moved) map.position(point);
+        if (moved) locate();
         $('#pace').hidden=false;
         for (const [selector,value] of [['strong',String(Math.round(point[4]))],
             ['small',tr('км/ч','km/h')],['b',String(data.navigation?.speedLimit || '')]]) {
@@ -235,6 +285,7 @@ export function mount(tr,prefs,host) {
             if (el.textContent!==value) el.textContent=value;
         }
         if (first) { map.follow(); calculate(); }
+        if (performance.now()-lastUpdate>180) { lastUpdate=performance.now(); guide(); }
         if ((online && revision<0) || pending) return;
         const key=order.destinationCityId && order.destinationCompanyId ?
             order.destinationCityId+'/'+order.destinationCompanyId:'';
@@ -255,26 +306,28 @@ export function mount(tr,prefs,host) {
         const now=performance.now();
         if (!stops.length || now-lastCheck<1500 || game.paused) return;
         lastCheck=now;
-        const here=nearest();
-        if (!here) return;
-        if (here===stops[0] && stops.length>1) return save(stops.slice(1));
-        if (current) {
-            const index=current.path.findIndex(e=>e.a===here);
-            if (index>=0) {
-                offSince=0;
-                if (index>0) {
-                    current.path.splice(0,index);
-                    map.route(current.path.map(e=>[net.nodes.get(e.a),net.nodes.get(e.b)]),
-                        stops.map(id=>net.nodes.get(id)));
-                    $('footer span').textContent=tr('Осталось участков ','Remaining segments ')+current.path.length;
-                }
-                return;
+        const [x,y,z]=net.nodes.get(stops[0]);
+        if (Math.hypot(x-point[0],y-point[1])<12 && Math.abs(z-point[2])<4) {
+            if (stops.length>1) return save(stops.slice(1));
+            current=null;
+            $('#turn').hidden=true;
+            voice.cancel();
+            map.route([], [net.nodes.get(stops[0])]);
+            $('footer span').textContent=tr('Рядом с целью','Near destination');
+            return;
+        }
+        locate();
+        if (match) {
+            offSince=0;
+            if (match.index>0) {
+                current.offset+=match.index;
+                current.path.splice(0,match.index);
+                map.route(current.path.map(e=>[net.nodes.get(e.a),net.nodes.get(e.b)]),
+                    stops.map(id=>net.nodes.get(id)));
+                locate();
+                guide();
             }
-            if (here===stops.at(-1) && stops.length===1) {
-                map.route([], [net.nodes.get(here)]);
-                $('footer span').textContent=tr('Рядом с целью','Near destination');
-                return;
-            }
+            return;
         }
         if (!offSince) offSince=now;
         if (now-offSince>6500) { calculate(); offSince=0; }

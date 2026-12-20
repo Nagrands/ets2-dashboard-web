@@ -10,6 +10,8 @@
     };
     proto.filter = data => {
         data.hour = Number(data.game.time?.slice(11,13));
+        const time = /T(\d{2}):(\d{2})/.exec(data.game.time);
+        data.gpsMinute = time ? Number(time[1])*60+Number(time[2]) : null;
         return data;
     };
     proto.render = data => {

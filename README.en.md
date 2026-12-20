@@ -437,4 +437,10 @@ Copy the RouteProbe 3 output `network.local.json` next to `ets2-dashboard-web.ex
 
 Server-loaded maps share stops until the server restarts. Use a trusted LAN since connected clients can read the map and change the route. Opening a local file instead enables independent viewing. Without the game, choose a starting point manually. RouteAdvisor.html works without the server or telemetry.
 
-Check positioning, rotation, interchanges and rerouting in ETS2. Speeds are estimates, ferries are excluded and some depots are disconnected. Perspective is schematic. Voice guidance, reliable arrival estimates and automatic map preparation are not yet available.
+Check positioning, rotation, interchanges and rerouting in ETS2. Speeds are estimates, ferries are excluded and some depots are disconnected. Perspective is schematic. Automatic map preparation is not yet available.
+
+Near the route, the marker follows the route line using elevation and heading. When the truck leaves the route, the map shows its reported position.
+
+The panel shows the next two manoeuvres. Turn distances use physical game-world metres. Remaining kilometres and ETA on the ETS2 clock include all stops. RouteProbe 3 lacks scale boundaries, so distances and travel times use a factor of 3 within 800 m of depots and 19 elsewhere. Estimates may differ from the game GPS, especially in cities and the UK. (+1) means tomorrow. Without a game clock, the panel shows travel duration.
+
+Tap the speaker, select **This device** and tap **Test voice**. Your browser needs an offline voice in the dashboard language. Voice, volume and prompt frequency are saved per browser. For backup, open Route Advisor on the gaming PC, select **Backup on disconnect**, test the sound and leave the tab open. On the shared map, the backup tab takes over upcoming prompts a few seconds after disconnection. Manually loaded maps operate independently.

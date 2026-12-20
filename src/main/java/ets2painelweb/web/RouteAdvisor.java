@@ -17,6 +17,8 @@ final class RouteAdvisor {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final Path network;
     private long revision;
+    private String speaker = "", preferred = "";
+    private long expires, preferredUntil;
     private List<String> stops = List.of();
 
     RouteAdvisor(Path network) {
@@ -32,12 +34,43 @@ final class RouteAdvisor {
             }
             ctx.contentType("application/json").result(Files.newInputStream(network));
         });
+        app.post("/api/route/voice", ctx -> {
+            if (allowed(ctx)) voice(ctx);
+        });
         app.get("/api/route/plan", ctx -> {
             if (allowed(ctx)) read(ctx);
         });
         app.post("/api/route/plan", ctx -> {
             if (allowed(ctx)) update(ctx);
         });
+    }
+
+    // A tab may speak for four seconds from the start of its request.
+    // Wait five seconds before takeover if it cannot acknowledge a handoff.
+    private synchronized void voice(Context ctx) {
+        String id = ctx.header("X-Voice-Id");
+        String action = ctx.header("X-Voice-Mode");
+        if (id == null || !id.matches("[0-9a-f]{32}") ||
+                !List.of("claim","active","backup","off").contains(action == null ? "" : action)) {
+            ctx.status(400);
+            return;
+        }
+        long now = System.nanoTime();
+        if (now - expires >= 0) speaker = "";
+        if (now - preferredUntil >= 0) preferred = "";
+        if ("claim".equals(action) || ("active".equals(action) && preferred.isEmpty())) preferred = id;
+        if (id.equals(preferred)) {
+            if ("off".equals(action) || "backup".equals(action)) preferred = "";
+            else preferredUntil = now + 5_000_000_000L;
+        }
+        boolean eligible = !"off".equals(action) && (preferred.isEmpty() || preferred.equals(id));
+        if (eligible && (speaker.isEmpty() || speaker.equals(id))) {
+            speaker = id;
+            expires = now + 5_000_000_000L;
+        } else if (speaker.equals(id)) {
+            speaker = "";
+        }
+        ctx.json(Map.of("active",speaker.equals(id)));
     }
 
     private boolean allowed(Context ctx) {

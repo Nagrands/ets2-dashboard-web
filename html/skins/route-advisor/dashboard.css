@@ -33,4 +33,18 @@
 #advisor dialog input{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:12px;flex:1;min-width:0;padding:12px}
 #advisor dialog section button{width:100%;justify-content:flex-start;text-align:left;border:0;box-shadow:none;border-radius:0;border-bottom:1px solid var(--line);font-size:14px}
 #advisor output{position:absolute;top:74px;left:16px;max-width:65%;padding:10px;font-size:13px}
-@media(max-height:500px){#advisor aside{gap:4px;right:8px;top:54%;transform:translateY(-50%)}#advisor aside button{min-height:36px}#advisor>header{right:62px;left:8px;top:6px}#advisor #pace{right:62px;bottom:8px}#advisor footer{bottom:8px;left:8px;max-width:calc(100% - 194px)}#advisor #welcome{padding:14px}}
+@media(max-height:600px){#advisor aside{gap:4px;right:8px;top:54%;transform:translateY(-50%)}#advisor aside button{min-height:36px}#advisor>header{right:62px;left:8px;top:6px}#advisor #pace{right:62px;bottom:8px}#advisor footer{bottom:8px;left:8px;max-width:calc(100% - 194px)}#advisor #welcome{padding:14px}}
+#advisor #find{min-width:0}
+#advisor #turn{display:flex;align-items:center;gap:14px;position:absolute;top:72px;left:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 16px;max-width:calc(100% - 122px);pointer-events:none}
+#advisor #turn b{font:700 40px system-ui;color:var(--accent)}
+#advisor #turn strong{font:750 22px system-ui;display:block}
+#advisor #turn small{display:block;letter-spacing:0;margin-top:3px}
+#advisor #speech header{justify-content:space-between}
+#advisor #speech label{display:grid;gap:4px;margin-top:12px}
+#advisor #speech select{font:inherit;background:var(--panel);border:1px solid var(--line);color:inherit;border-radius:8px;padding:8px;width:100%}
+#advisor #speech input{accent-color:var(--accent);padding:0;width:100%}
+#advisor #speech p{font-size:13px}
+#advisor #testVoice{width:100%}
+@media(max-height:600px){#advisor #turn{top:56px;left:8px;padding:5px 10px}}
+@media(max-height:410px){#advisor #turn small{display:none}#advisor #turn strong{font-size:17px}#advisor footer{padding:5px 10px}}
+@media(max-width:480px){#advisor footer{padding:8px;gap:6px;max-width:calc(100% - 130px)}#advisor footer strong{font-size:16px}}

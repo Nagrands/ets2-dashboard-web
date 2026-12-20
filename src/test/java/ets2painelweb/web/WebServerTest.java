@@ -124,6 +124,16 @@ class WebServerTest {
             var map = java.net.http.HttpRequest.newBuilder(java.net.URI.create(base+"map"));
             assertEquals(403,client.send(map.build(),response).statusCode());
             assertEquals(200,client.send(map.header("X-Dashboard","1").build(),response).statusCode());
+            var voice = java.net.http.HttpRequest.newBuilder(java.net.URI.create(base+"voice"))
+                    .POST(java.net.http.HttpRequest.BodyPublishers.noBody()).header("X-Dashboard","1");
+            assertEquals(400,client.send(voice.build(),response).statusCode());
+            for (String step : java.util.List.of("a backup true","b claim false","a backup false",
+                    "b active true","b off false","a backup true")) {
+                String[] parts = step.split(" ");
+                var req = voice.setHeader("X-Voice-Id",parts[0].repeat(32))
+                        .setHeader("X-Voice-Mode",parts[1]).build();
+                assertEquals(parts[2],JSON.readTree(client.send(req,response).body()).path("active").asText());
+            }
             var plan = java.net.http.HttpRequest.newBuilder(java.net.URI.create(base+"plan"))
                     .header("X-Dashboard","1");
             var set = plan.POST(java.net.http.HttpRequest.BodyPublishers.ofString(

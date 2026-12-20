@@ -244,7 +244,7 @@ public final class MainWindow extends JFrame {
         server.add(item(tr("Открыть панель в браузере", "Open dashboard in browser"), () -> open(dashboardUrl)));
         server.add(item(tr("Открыть папку приложения", "Open application folder"), this::openFolder));
         server.addSeparator();
-        server.add(item(tr("Переустановить плагин игры…", "Reinstall game plugin…"), onReinstall));
+        server.add(item(tr("Мастер установки…", "Setup wizard…"), onReinstall));
         server.add(item(tr("Удалить плагин и правило брандмауэра…", "Remove plugin and firewall rule…"), onUninstall));
         server.addSeparator();
         server.add(item(tr("Выход", "Exit"), onExit));

@@ -94,3 +94,28 @@ segments[1].source=12;
 network.nodes.set(4,[200,0,2]);
 assert.equal(guidance(segments,network,[5])().turn.kind,'right'); // junction entry to exit
 console.log('Route guidance OK');
+
+const longRoad=new Map([[1,[0,420,2]],[2,[0,0,2]],[3,[0,-120,2]]]);
+assert.equal(routePosition([2,-10,2,0,89],itinerary,longRoad)?.index,1,
+    'crossing the end of a long edge at speed');
+import {roadLookup,routeTracker} from '../../html/skins/route-advisor/path.js';
+const lanes=new Map([...longRoad,[4,[12,420,2]],[5,[12,0,2]],[6,[0,420,10]],[7,[0,0,10]]]);
+const main=[{a:1,b:2,source:1},{a:2,b:3,source:2}];
+const parallel={a:4,b:5,source:3},bridge={a:6,b:7,source:4};
+const lookup=roadLookup([...main,parallel,bridge],lanes);
+const track=routeTracker(lanes,lookup);
+const truck=(x,y,z=2)=>[x,y,z,0,90];
+assert.equal(lookup(truck(0,90,10)).edge,bridge);
+assert.equal(track(truck(0,90),main,0,0).index,0);
+assert.equal(track(truck(0,85,10),main,0,200),undefined);
+assert.equal(track(truck(1,80),main,0,400).index,0);
+assert.equal(track(truck(18,75),main,0,600).position[0],0);
+assert.equal(track(truck(2,70),main,0,800).index,0);
+for (let t=1000;t<=1800;t+=200) assert.ok(track(truck(12,90-t/40),main,0,t));
+assert.equal(track(truck(12,40),main,0,2000),undefined);
+assert.equal(lookup(truck(12,40)).edge,parallel);
+assert.equal(track(truck(1,35),main,0,2200).index,0);
+assert.equal(track(truck(0,-5),main,0,3800).index,1);
+assert.equal(track(truck(0,-10),main.slice(1),1,4000).index,0);
+assert.equal(track(truck(0,-100),main.slice(1),1,4200),undefined);
+console.log('Route continuity, parallel exits and bridges OK');

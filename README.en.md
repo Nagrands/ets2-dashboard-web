@@ -106,9 +106,7 @@ To prevent anyone from pressing keys on your PC improperly, the server:
 
 1. [Download the latest Windows x64 ZIP](https://github.com/Nagrands/ets2-dashboard-web/releases/latest/download/ets2-dashboard-web-windows-x64.zip) and extract the `ets2-dashboard-web` folder anywhere on your PC (e.g. `C:\Games\ets2-dashboard-web`). Right-click the zip → **Extract All**. Don't run the program from inside the zip.
 2. Open **`ets2-dashboard-web.exe`**. You don't need to install Java; it's bundled.
-3. On the first run the program does two things:
-   - **Installs the telemetry plugin** in ETS2 and ATS. It looks for the games in every Steam library. If it can't find one, it asks for the game folder (e.g. `D:\STEAM\steamapps\common\Euro Truck Simulator 2`). Click **Cancel** to skip a game you don't own.
-   - **Opens port 25555 in Windows Firewall**, for the local network only. Windows asks for administrator permission.
+3. The wizard checks Steam folders, ETS2 and ATS plugins and the firewall rule. Use **Folder…** if necessary. Select the games and local subnet access (TCP port 25555 by default). Close the game before replacing a DLL. The wizard skips up-to-date plugins and requests administrator permission at most once per attempt. Review each result and select **Retry…** if needed. Reopen the wizard under **Plugins** at any time.
 4. The program window shows the **dashboard address**, for example `http://192.168.0.10:25555/`. Under **Network**, select the adapter connected to the same network as your phone. If you see `127.0.0.1`, the address only works on this PC. Connect the PC to the network and click **Refresh list**.
 5. Scan the QR code on **Overview** with your phone camera or open the address in your browser. Click the code itself to enlarge it. Choose a dashboard on your phone.
    - Tip: use "Add to Home Screen" to open the dashboard full screen, like an app.
@@ -287,7 +285,7 @@ Example: `ets2-dashboard-web.exe --sem-janela --dados-teste`
 |---|---|
 | The phone can't open the address | Check that both are on the same Wi-Fi network and that you picked the right network in the window. If you use a third-party antivirus/firewall, allow TCP port 25555. |
 | "Game not running" in the window | Start ETS2/ATS. |
-| "Waiting for the telemetry plugin" | The plugin wasn't loaded: use **Server → Reinstall game plugin** and restart the game. |
+| "Waiting for the telemetry plugin" | The plugin wasn't loaded: use **Server → Setup wizard** and restart the game. |
 | A button says the game isn't in the foreground | Click the game window on the PC to make it active. |
 | A button does nothing in the game, but the log says `ok` | The key in `keys.json` doesn't match the game controls; see [Mapping the buttons](#mapping-the-buttons-to-your-in-game-keys). If it does, increase `KeyPressMs`. |
 | "Could not open port 25555" | Another program (or another copy of this one) is using the port. Close it or use a different `Port` / `--porta=`. |
@@ -439,7 +437,7 @@ Server-loaded maps share stops until the server restarts. Use a trusted LAN sinc
 
 Check positioning, rotation, interchanges and rerouting in ETS2. Speeds are estimates, ferries are excluded and some depots are disconnected. Perspective is schematic. Automatic map preparation is not yet available.
 
-Near the route, the marker follows the route line using elevation and heading. When the truck leaves the route, the map shows its reported position.
+Near the route, the marker follows the route line using elevation and heading. At interchanges, the navigator considers recent movement and nearby roads. A sustained deviation restores the reported position and triggers rerouting.
 
 The panel shows the next two manoeuvres. Turn distances use physical game-world metres. Remaining kilometres and ETA on the ETS2 clock include all stops. RouteProbe 3 lacks scale boundaries, so distances and travel times use a factor of 3 within 800 m of depots and 19 elsewhere. Estimates may differ from the game GPS, especially in cities and the UK. (+1) means tomorrow. Without a game clock, the panel shows travel duration.
 

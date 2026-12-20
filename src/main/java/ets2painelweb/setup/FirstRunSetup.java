@@ -11,7 +11,6 @@ import javax.swing.*;
 import java.awt.Component;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Optional;
 
 public final class FirstRunSetup {
@@ -36,77 +35,125 @@ public final class FirstRunSetup {
                 && (settings.firewallSetupHadErrors || firewall.exists());
     }
 
-    public void installMissing(Component owner, boolean reinstallPluginsEvenIfUpToDate) {
-        String ets = installPluginInGame(owner, PluginInstaller.Game.ETS2, settings.ets2GamePath,
-                reinstallPluginsEvenIfUpToDate);
-        String ats = installPluginInGame(owner, PluginInstaller.Game.ATS, settings.atsGamePath,
-                reinstallPluginsEvenIfUpToDate);
-        if (!settings.update(draft -> {
-            draft.ets2GamePath = ets;
-            draft.atsGamePath = ats;
-        })) warnSettings(owner);
+    private final class GameChoice {
+        final PluginInstaller.Game game;
+        final JCheckBox select = new JCheckBox();
+        final JButton browse = new JButton(tr("Папка…","Folder…"));
+        final JPanel row = new JPanel(new java.awt.BorderLayout(12,0));
+        final String original;
+        Path folder;
+        boolean current;
 
-        if (!settings.firewallSetupHadErrors && !firewall.exists()) {
-            int answer = JOptionPane.showConfirmDialog(owner,
-                    tr("Для доступа с телефона или планшета Windows нужно открыть порт ", "To connect a phone or tablet, Windows needs to open port ")
-                            + config.port() + tr(" в брандмауэре (только для локальной сети).\n", " in the firewall (local network only).\n")
-                            + tr("Windows запросит права администратора. Открыть порт сейчас?", "Windows will ask for administrator permission. Open the port now?"),
-                    tr("Брандмауэр", "Firewall"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-            if (answer == JOptionPane.YES_OPTION) {
-                try {
-                    firewall.createAsAdministrator();
-                } catch (IOException e) {
-                    LOG.error(tr("Брандмауэр", "Firewall"), e);
-                    stopAskingAboutFirewall(owner);
-                    JOptionPane.showMessageDialog(owner, e.getMessage(), tr("Брандмауэр", "Firewall"), JOptionPane.WARNING_MESSAGE);
-                }
-            } else {
-                stopAskingAboutFirewall(owner);
+        GameChoice(PluginInstaller.Game game, String saved, boolean manual) {
+            this.game = game;
+            original = saved;
+            row.add(select, java.awt.BorderLayout.CENTER);
+            row.add(browse, java.awt.BorderLayout.EAST);
+            boolean skipped = PluginInstaller.isMarkedAsNotOwned(saved);
+            Path detected = null;
+            if (saved!=null && !saved.isBlank() && !skipped) {
+                try { detected = Path.of(saved); }
+                catch (java.nio.file.InvalidPathException ignored) { /* allow manual recovery */ }
             }
+            if ((manual || !skipped) && !GamePlugins.matches(game,detected))
+                detected = SteamLibraryLocator.findGameFolder(game.steamFolderName).orElse(null);
+            setFolder(detected, !skipped);
+            browse.addActionListener(e -> askUserForFolder(row,game.steamFolderName).ifPresent(path -> {
+                if (GamePlugins.matches(game,path)) setFolder(path,true);
+                else JOptionPane.showMessageDialog(row,tr("Проверьте папку игры ","Check the game folder for ")+game.shortName);
+            }));
+        }
+
+        void setFolder(Path path, boolean autoSelect) {
+            folder = GamePlugins.matches(game,path) ? path : null;
+            current = folder!=null && plugins.isUpToDateOrGameNotOwned(folder.toString());
+            select.setEnabled(folder!=null && !current);
+            select.setSelected(autoSelect && select.isEnabled());
+            select.setText(game.shortName+" · "+(folder==null ? tr("выберите папку","choose folder")
+                    : current ? tr("плагин актуален","plugin current") : tr("установить плагин","install plugin")));
+            select.setToolTipText(folder==null ? null : folder.toString());
+        }
+
+        String savedPath() {
+            if (current || select.isSelected()) return folder.toString();
+            return original!=null && !original.isBlank() ? original : PluginInstaller.GAME_NOT_OWNED_PATH_MARKER;
         }
     }
 
-    private void stopAskingAboutFirewall(Component owner) {
-        if (!settings.update(draft -> draft.firewallSetupHadErrors = true)) warnSettings(owner);
+    public void installMissing(Component owner, boolean manual) {
+        String title=tr("Настройка ETS2 Dashboard Web","ETS2 Dashboard Web setup");
+        var ets = new GameChoice(PluginInstaller.Game.ETS2,settings.ets2GamePath,manual);
+        var ats = new GameChoice(PluginInstaller.Game.ATS,settings.atsGamePath,manual);
+        boolean exists=firewall.exists();
+        var lan=new JCheckBox(tr("Доступ из локальной подсети","Local subnet access")+" · TCP "+config.port()
+                +(exists ? tr(" · правило есть"," · rule exists") : ""), !exists && !settings.firewallSetupHadErrors);
+        lan.setEnabled(!exists);
+        Object[] fields={tr("Выберите действия. Перед заменой плагина закройте игру.",
+                "Select actions. Close the game before replacing a plugin."),ets.row,ats.row,lan,
+                tr("При необходимости Windows запросит права один раз.",
+                        "Windows will request administrator permission once if needed.")};
+        while (JOptionPane.showConfirmDialog(owner,fields,title,JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION) {
+            var batch=new SetupBatch(config.pluginDll(),SetupBatch::elevate);
+            var actions=new java.util.ArrayList<JCheckBox>();
+            for (var choice : java.util.List.of(ets,ats)) {
+                if (choice.select.isSelected()) {
+                    actions.add(choice.select);
+                    batch.plugin(choice.game,choice.folder);
+                }
+            }
+            if (lan.isSelected()) {
+                actions.add(lan);
+                batch.firewall(firewall);
+            }
+            var errors=batch.run();
+            String etsPath=ets.savedPath(), atsPath=ats.savedPath();
+            boolean skipFirewall=lan.isEnabled() && !lan.isSelected();
+            if (!settings.update(draft -> {
+                draft.ets2GamePath=etsPath;
+                draft.atsGamePath=atsPath;
+                draft.firewallSetupHadErrors=skipFirewall;
+            })) warnSettings(owner);
+
+            var report=new StringBuilder();
+            boolean failed=false;
+            for (var box : java.util.List.of(ets.select,ats.select,lan)) {
+                int i=actions.indexOf(box);
+                String error=i<0 ? null : errors.get(i);
+                report.append(box.getText());
+                if (i>=0) report.append(" — ").append(error==null ? tr("готово","done") : error);
+                else if (box.isEnabled()) report.append(tr(" — пропущено"," — skipped"));
+                report.append('\n');
+                if (error!=null) {
+                    LOG.warn("{} — {}",box.getText(),error);
+                    failed=true;
+                } else if (i>=0) {
+                    box.setSelected(false);
+                    box.setEnabled(false);
+                    if (box==lan) lan.setText(tr("Правило настроено","Rule configured")+" · TCP "+config.port());
+                    else {
+                        var choice=box==ets.select ? ets : ats;
+                        choice.setFolder(choice.folder,true);
+                    }
+                }
+            }
+            if (!failed) {
+                JOptionPane.showMessageDialog(owner,report.toString(),title,JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            var message=new JTextArea(report.toString(),7,44);
+            message.setLineWrap(true);
+            message.setWrapStyleWord(true);
+            message.setEditable(false);
+            message.setCaretPosition(0);
+            if (JOptionPane.showOptionDialog(owner,new JScrollPane(message),title,JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.WARNING_MESSAGE,null,new String[]{tr("Повторить…","Retry…"),tr("Закрыть","Close")},null)!=0) return;
+        }
     }
 
     private void warnSettings(Component owner) {
         JOptionPane.showMessageDialog(owner, tr("Не удалось сохранить настройки. Проверьте состояние установки.",
                 "Settings could not be saved. Check installation status."), "ETS2 Dashboard Web", JOptionPane.WARNING_MESSAGE);
-    }
-
-    private String installPluginInGame(Component owner, PluginInstaller.Game game, String savedPath,
-                                       boolean reinstallEvenIfUpToDate) {
-        if (!reinstallEvenIfUpToDate && plugins.isUpToDateOrGameNotOwned(savedPath)) return savedPath;
-
-        Path gameFolder = null;
-        if (savedPath != null && !PluginInstaller.isMarkedAsNotOwned(savedPath)
-                && PluginInstaller.isGameFolder(Paths.get(savedPath)))
-            gameFolder = Paths.get(savedPath);
-        if (gameFolder == null) gameFolder = SteamLibraryLocator.findGameFolder(game.steamFolderName).orElse(null);
-
-        while (gameFolder == null || !PluginInstaller.isGameFolder(gameFolder)) {
-            int answer = JOptionPane.showConfirmDialog(owner,
-                    tr("Не найдена папка игры ", "Game folder not found for ") + game.steamFolderName + ".\n"
-                            + tr("Если игры нет, нажмите «Отмена».\n", "If you do not own this game, click Cancel to skip it.\n")
-                            + tr("Иначе нажмите ОК и выберите папку, например:\n", "Otherwise click OK and select the folder, for example:\n")
-                            + "D:\\STEAM\\steamapps\\common\\" + game.steamFolderName,
-                    game.shortName, JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
-            if (answer != JOptionPane.OK_OPTION) return PluginInstaller.GAME_NOT_OWNED_PATH_MARKER;
-            Optional<Path> chosen = askUserForFolder(owner, tr("Папка игры ", "Game folder for ") + game.steamFolderName);
-            if (chosen.isEmpty()) return PluginInstaller.GAME_NOT_OWNED_PATH_MARKER;
-            gameFolder = chosen.get();
-        }
-
-        try {
-            plugins.install(gameFolder);
-            LOG.info(tr("Установлен плагин для {} ({})", "Installed plugin for {} ({})"), game.shortName, gameFolder);
-        } catch (IOException e) {
-            LOG.error(tr("Ошибка установки плагина для {}", "Plugin installation failed for {}"), game.shortName, e);
-            JOptionPane.showMessageDialog(owner, tr("Не удалось установить плагин для ", "Could not install plugin for ") + game.steamFolderName
-                    + ":\n" + e.getMessage(), tr("Плагин", "Plugin"), JOptionPane.ERROR_MESSAGE);
-        }
-        return gameFolder.toString();
     }
 
     public void uninstallPluginsAndFirewallRule(Component owner) {

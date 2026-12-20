@@ -1,4 +1,4 @@
-import {fastest,routePosition} from './path.js';
+import {fastest,routePosition,roadLookup,routeTracker} from './path.js';
 import {itinerary,estimate,instructions} from './guidance.js';
 import {navigationVoice} from './voice.js';
 import {mapView} from './map.js';
@@ -23,7 +23,7 @@ function parse(data) {
         labels.set(title(d.city),nodes.get(d.ids[0]));
         for (const k of d.ids) names.set(k,depotName(d));
     }
-    return {roadCount:data.roads?.length??Infinity,nodes,adj,vertices,labels,names,depots,edges:data.edges,sample:data.sample};
+    return {nearby:roadLookup(data.edges,nodes),roadCount:data.roads?.length??Infinity,nodes,adj,vertices,labels,names,depots,edges:data.edges,sample:data.sample};
 }
 
 export function mount(tr,prefs,host) {
@@ -156,14 +156,17 @@ export function mount(tr,prefs,host) {
         return found;
     }
     function locate() {
-        match=point && current ? routePosition(point,current.path,net.nodes) : null;
+        match=point && current ? current.track(point,current.path,current.offset,performance.now()) : null;
+        if (match) offSince=0;
         map.position(point,match);
         return match;
     }
     function calculate(fit=false) {
-        const from=nearest();
+        const road=point && point[4]>8 && net.nearby(point);
+        const approachEdge=road && road.penalty<12 && road.fraction>.02 && road.fraction<.99 ? road.edge : null;
+        const from=approachEdge?.b ?? nearest();
         offSince=0;
-        current=from && stops.length ? fastest(net.adj,[from],stops.map(k=>[k])) : null;
+        current=from && stops.length ? fastest(net.adj,[from],stops.map(k=>[k]),approachEdge) : null;
         // The closest vertex can be ahead of the cab. Retain the approach
         // segment so the line starts at the truck, even on a long straight.
         if (point && current?.path.length && !routePosition(point,current.path,net.nodes)) {
@@ -182,6 +185,7 @@ export function mount(tr,prefs,host) {
         if (current) {
             current.progress=itinerary(current.path,net,stops);
             current.offset=0;
+            current.track=routeTracker(net.nodes,net.nearby);
         }
         const lines=current?.path.map(e=>[net.nodes.get(e.a),net.nodes.get(e.b)]) || [];
         map.route(lines,stops.map(k=>net.nodes.get(k)));
@@ -304,7 +308,7 @@ export function mount(tr,prefs,host) {
             } else if (job && matches.length!==1) note(tr('Уточните склад на карте','Select the depot on the map'));
         }
         const now=performance.now();
-        if (!stops.length || now-lastCheck<1500 || game.paused) return;
+        if (!stops.length || now-lastCheck<400 || game.paused) return;
         lastCheck=now;
         const [x,y,z]=net.nodes.get(stops[0]);
         if (Math.hypot(x-point[0],y-point[1])<12 && Math.abs(z-point[2])<4) {
@@ -330,6 +334,6 @@ export function mount(tr,prefs,host) {
             return;
         }
         if (!offSince) offSince=now;
-        if (now-offSince>6500) { calculate(); offSince=0; }
+        if (now-offSince>Math.max(2400,6500-point[4]*45)) { calculate(); offSince=0; }
     };
 }

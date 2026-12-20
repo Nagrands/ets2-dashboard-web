@@ -22,26 +22,49 @@ public final class LocalSubnetFirewallRule {
         return "ETS2 PAINEL WEB (PORT " + port + ")";
     }
 
+    private String lookup() {
+        return """
+                $ErrorActionPreference='Stop'
+                $policy=New-Object -ComObject HNetCfg.FwPolicy2
+                $name='%s'
+                $rules=@($policy.Rules | Where-Object { $_.Name -eq $name })
+                $valid=@($rules | Where-Object {
+                    $_.Enabled -and $_.Direction -eq 1 -and $_.Action -eq 1 -and
+                    $_.Protocol -eq 6 -and $_.LocalPorts -eq '%d' -and $_.RemoteAddresses -eq 'LocalSubnet'
+                })
+                """.formatted(ruleName(),port);
+    }
+
     public boolean exists() {
         try {
-            WindowsCommandRunner.CommandResult result = WindowsCommandRunner.runAndCaptureOutput(
-                    List.of("netsh", "advfirewall", "firewall", "show", "rule", "name=" + ruleName()));
-            return result.exitCode() == 0 && result.output().contains(String.valueOf(port));
+            return SetupBatch.powershell(lookup()+"if ($valid.Count -gt 0) { exit 0 } else { exit 2 }") == 0;
         } catch (IOException e) {
             LOG.warn(tr("Ошибка проверки брандмауэра: {}", "Firewall check failed: {}"), e.getMessage());
             return false;
         }
     }
 
+    String createScript() {
+        return lookup()+"""
+                if ($valid.Count -eq 0) {
+                    $rule=New-Object -ComObject HNetCfg.FWRule
+                    $rule.Name=$name
+                    $rule.Protocol=6
+                    $rule.LocalPorts='%d'
+                    $rule.RemoteAddresses='LocalSubnet'
+                    $rule.Direction=1
+                    $rule.Action=1
+                    $rule.Enabled=$true
+                    $policy.Rules.Add($rule)
+                }
+                """.formatted(port);
+    }
+
     public void createAsAdministrator() throws IOException {
-        LOG.info(tr("Создание правила брандмауэра '{}'", "Creating firewall rule '{}'"), ruleName());
-        int exitCode = WindowsCommandRunner.runAsAdministratorWithUacPromptAndWait("netsh.exe", List.of(
-                "advfirewall", "firewall", "add", "rule",
-                "name=\"" + ruleName() + "\"", "dir=in", "action=allow", "protocol=TCP",
-                "localport=" + port, "remoteip=localsubnet"));
-        if (exitCode != 0)
-            throw new IOException(tr("Ошибка настройки брандмауэра Windows (код ", "Windows Firewall setup failed (code ") + exitCode + ").\n"
-                    + tr("Если используется другой брандмауэр, откройте TCP-порт ", "If using another firewall, open TCP port ") + port + tr(" вручную.", " manually."));
+        var batch = new SetupBatch(null, SetupBatch::elevate);
+        batch.firewall(this);
+        String error = batch.run().getFirst();
+        if (error!=null) throw new IOException(error);
     }
 
     public void deleteAsAdministrator() throws IOException {

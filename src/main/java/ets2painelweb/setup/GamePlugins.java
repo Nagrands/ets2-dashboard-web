@@ -37,9 +37,13 @@ public final class GamePlugins {
                 "Plugin files changed, but the path could not be saved."));
     }
 
-    private static boolean matches(Game game, Path folder) {
+    static Path executable(Game game, Path folder) {
         String executable = game == Game.ETS2 ? "eurotrucks2.exe" : "amtrucks.exe";
-        return isGameFolder(folder) && Files.isRegularFile(folder.resolve("bin/win_x64").resolve(executable));
+        return folder.resolve("bin/win_x64").resolve(executable);
+    }
+
+    static boolean matches(Game game, Path folder) {
+        return isGameFolder(folder) && Files.isRegularFile(executable(game,folder));
     }
 
     public PluginState inspect(Game game, String folder) {

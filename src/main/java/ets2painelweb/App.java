@@ -74,7 +74,7 @@ public final class App {
         GameKeyPressService keys = new GameKeyPressService(whitelist, new WindowsScancodeKeySender(), config);
         var runtime = new ApplicationRuntime(config, keys, telemetry, () -> settings.telemetryHz);
         try {
-            runtime.start(config.port(), settings.ets2GamePath);
+            runtime.start(config.port(), settings.ets2GamePath, settings.routeMapPath);
         } catch (Exception e) {
             log.error(tr("Ошибка открытия порта {}", "Failed to open port {}"), config.port(), e);
             showFatalErrorAndExit(consoleOnly, tr("Не удалось открыть порт ", "Could not open port ") + config.port() + ".\n"
@@ -102,7 +102,7 @@ public final class App {
                     finally { System.exit(0); }
                 });
             };
-            window[0] = new MainWindow(config, settings, telemetry, keys,
+            window[0] = new MainWindow(config, settings, telemetry, keys, runtime.maps(),
                     () -> setup.installMissing(window[0], true),
                     () -> {
                         int answer = JOptionPane.showConfirmDialog(window[0],

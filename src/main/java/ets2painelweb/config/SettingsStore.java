@@ -62,7 +62,7 @@ final class SettingsStore {
             case "telemetryHz" -> value.isIntegralNumber() && value.canConvertToInt()
                     && Set.of(20, 30, 60).contains(value.intValue());
             case "firewallSetupHadErrors", "checkUpdatesOnStartup" -> value.isBoolean();
-            case "ets2GamePath", "atsGamePath", "defaultNetworkInterface" -> value.isNull() || value.isTextual();
+            case "routeMapPath", "ets2GamePath", "atsGamePath", "defaultNetworkInterface" -> value.isNull() || value.isTextual();
             default -> false;
         };
     }

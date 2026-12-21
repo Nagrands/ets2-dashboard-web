@@ -68,6 +68,50 @@ class RouteMapsTest {
         fail("Timed out waiting for map worker");
     }
 
+    @Test void manualFolderDoesNotSilentlyFallBackToAnotherInstallation() throws Exception {
+        setup();
+        try (var maps = new RouteMaps(home,(p,g,w) -> result(w,GRAPH),10,20,120)) {
+            maps.start(home.toString(),home.resolve("missing").toString());
+            await(() -> maps.status()==404);
+            assertNull(maps.current());
+            maps.rebuild(home.toString(),null);
+            await(() -> maps.status()==200);
+            assertEquals(home,maps.snapshot().game());
+        }
+    }
+
+    @Test void manualBuildWaitsForTripEvenWithUnchangedArchives() throws Exception {
+        setup();
+        var count = new AtomicInteger();
+        try (var maps = new RouteMaps(home,(p,g,w) -> {
+            result(w,GRAPH.replace("test","map"+count.incrementAndGet()));
+        },10,20,120)) {
+            maps.start(home.toString());
+            await(() -> maps.status()==200);
+            maps.activeTrip(true);
+            maps.rebuild(home.toString(),null);
+            await(() -> maps.state().equals("waiting"));
+            assertTrue(Files.readString(maps.current()).contains("map1"));
+            maps.activeTrip(false);
+            await(() -> maps.state().equals("ready"));
+            assertTrue(Files.readString(maps.current()).contains("map2"));
+            assertEquals(2,count.get());
+        }
+    }
+
+    @Test void progressIgnoresTornWritesAndInvalidCounts() throws Exception {
+        var maps = new RouteMaps(home);
+        Path file = home.resolve("progress.json");
+        maps.readProgress(Files.writeString(file,"""
+                {"stage":"sectors","processed":25,"total":100}
+                """));
+        maps.readProgress(Files.writeString(file,"{"));
+        maps.readProgress(Files.writeString(file,"""
+                {"stage":"sectors","processed":101,"total":100}
+                """));
+        assertEquals(new MapControl.Progress("sectors",25,100),maps.snapshot().progress());
+    }
+
     @Test void waitsForSteamStagingToClear() throws Exception {
         setup();
         Path game = Files.createDirectories(home.resolve("steamapps/common/Euro Truck Simulator 2"));

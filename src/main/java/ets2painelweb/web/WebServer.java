@@ -98,7 +98,9 @@ public final class WebServer implements AutoCloseable {
         return app;
     }
 
-    public void prepareMap(String game) { maps.start(game); }
+    public MapControl maps() { return maps; }
+
+    public void prepareMap(String game, String manual) { maps.start(game,manual); }
 
     public void start(int port) {
         app.start(port);

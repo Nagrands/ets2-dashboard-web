@@ -32,7 +32,9 @@ final class RouteAdvisor {
             synchronized (maps) {
                 Path network = maps.current();
                 if (network == null || !Files.isRegularFile(network, LinkOption.NOFOLLOW_LINKS)) {
-                    ctx.status(maps.status() == 200 ? 404 : maps.status());
+                    int status = maps.status();
+                    ctx.status(status == 200 ? 404 : status);
+                    if (status == 202) ctx.json(maps.progress());
                     return;
                 }
                 ctx.header("X-Map-Version",maps.version());

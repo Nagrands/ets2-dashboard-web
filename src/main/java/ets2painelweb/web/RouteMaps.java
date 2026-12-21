@@ -17,13 +17,43 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.LoggerFactory;
 
 /** A single worker checks local archives, builds offline and publishes between trips. */
-final class RouteMaps implements AutoCloseable {
+final class RouteMaps implements AutoCloseable, MapControl {
     private static final String FILE = "network.local.json";
     private static final ObjectMapper JSON = new ObjectMapper();
     private final Path directory, legacy, probe;
     private final Generator generator;
     private final long pollMillis, quietMillis, retryMillis;
     private Thread worker;
+    private volatile Progress progress = new Progress("checking",0,0);
+    private volatile Path source;
+    private volatile List<String> loaded = List.of();
+    private volatile String reason = "";
+    private volatile String configured, manual;
+    private volatile boolean queued;
+    private boolean forced;
+
+    @Override public Snapshot snapshot() {
+        return new Snapshot(state(),progress,source,directory,loaded,failedDlc,reason,queued);
+    }
+
+    Progress progress() { return progress; }
+
+    @Override public synchronized void rebuild(String gameFolder, String manual) {
+        this.manual = manual;
+        configured = gameFolder;
+        queued = true;
+    }
+
+    private synchronized void acceptRequest() {
+        if (!queued) return;
+        forced = true;
+        cachedKey = null;
+        queued = false;
+        waiting = false;
+    }
+
+    private void stage(String name) { progress = new Progress(name,0,0); }
+
     private boolean active;
     private volatile boolean waiting;
     private volatile String version = java.util.UUID.randomUUID().toString();
@@ -37,7 +67,7 @@ final class RouteMaps implements AutoCloseable {
         void run(Path probe, Path game, Path work) throws Exception;
     }
 
-    RouteMaps(Path root) { this(root, RouteMaps::generate, 5000, 30000, 120000); }
+    RouteMaps(Path root) { this(root, null, 5000, 30000, 120000); }
 
     RouteMaps(Path root, Generator generator) {
         this(root,generator,0,0,0);
@@ -50,15 +80,19 @@ final class RouteMaps implements AutoCloseable {
         directory = root.resolve("maps/ets2");
         legacy = root.resolve(FILE);
         probe = root.resolve("route-probe");
-        this.generator = generator;
+        this.generator = generator == null ? this::generate : generator;
     }
 
-    synchronized void start(String configured) {
+    void start(String configured) { start(configured,null); }
+
+    synchronized void start(String configured, String manual) {
         if (worker != null) return;
         status = 202;
+        this.configured = configured;
+        this.manual = manual;
         worker = Thread.ofPlatform().daemon().name("ets2-map").start(() -> {
             try {
-                watch(configured);
+                watch();
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
             }
@@ -76,9 +110,13 @@ final class RouteMaps implements AutoCloseable {
             }
         }
         legacyReady = !verified && validLegacy();
+        if (verified && Files.isRegularFile(directory.resolve("report.json"))) {
+            try { diagnostics(JSON.readTree(directory.resolve("report.json").toFile())); }
+            catch (IOException ignored) { /* A missing diagnostic must not block a verified map. */ }
+        }
     }
 
-    private void watch(String configured) throws InterruptedException {
+    private void watch() throws InterruptedException {
         String observed = null;
         long changed = 0, retryAt = 0;
         boolean initialized = false;
@@ -89,13 +127,20 @@ final class RouteMaps implements AutoCloseable {
                     readCache();
                     initialized = true;
                 }
-                Path game = locate(configured);
+                if (queued) {
+                    acceptRequest();
+                    retryAt = 0;
+                }
+                Path game = locate(configured,manual);
+                source = game;
                 if (game == null) {
                     observed = null;
+                    stage("missing");
                     status = 404;
                     continue;
                 }
                 if (steamWriting(game)) {
+                    stage("steam");
                     status = 202;
                     observed = null;
                     waiting = false;
@@ -109,15 +154,20 @@ final class RouteMaps implements AutoCloseable {
                     changed = now;
                     retryAt = 0;
                     waiting = false;
-                    failedDlc = List.of();
+                    reason = "";
                 }
-                if (key.equals(cachedKey)) {
+                if (!forced && key.equals(cachedKey)) {
                     status = 200;
                     continue;
                 }
                 if (now < retryAt || (waiting && activeTrip())) continue;
                 status = 202;
-                if (now - changed < quietMillis) continue;
+                if (now - changed < quietMillis) {
+                    stage("settling");
+                    continue;
+                }
+                reason = "";
+                stage("archives");
                 prepare(game,key);
                 status = 200;
                 if (!failedDlc.isEmpty()) retryAt = deadline();
@@ -125,6 +175,8 @@ final class RouteMaps implements AutoCloseable {
                 throw stopped;
             } catch (Exception failure) {
                 if (Thread.currentThread().isInterrupted()) return;
+                reason = failure instanceof AccessDeniedException ? "ACCESS_DENIED" :
+                        reason.isEmpty() ? "BUILD_FAILED" : reason;
                 status = 503;
                 if (TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) >= retryAt)
                     LoggerFactory.getLogger(RouteMaps.class).warn("RouteProbe", failure);
@@ -149,18 +201,21 @@ final class RouteMaps implements AutoCloseable {
     String version() { return version; }
     String state() {
         if (status == 503 || status == 404) return "unavailable";
+        if (status == 202) return "updating";
         if (!failedDlc.isEmpty()) return "partial";
         if (waiting) return "waiting";
-        return status == 202 ? "updating" : "ready";
+        return "ready";
     }
 
-    private static Path locate(String configured) {
+    private static Path locate(String configured, String manual) {
+        if (manual != null) configured = manual;
         if (configured != null && !configured.isBlank()) {
             try {
                 Path path = Path.of(configured).toAbsolutePath();
                 if (Files.isRegularFile(path.resolve("base_map.scs"))) return path;
             } catch (InvalidPathException ignored) { }
         }
+        if (manual != null) return null;
         return SteamLibraryLocator.findGameFolder("Euro Truck Simulator 2").orElse(null);
     }
 
@@ -217,26 +272,29 @@ final class RouteMaps implements AutoCloseable {
         Files.createDirectories(directory);
         Path pending = directory.resolve("pending.json");
         Path pendingStamp = directory.resolve("pending.txt");
-        if (Files.isRegularFile(pending, LinkOption.NOFOLLOW_LINKS) && Files.isRegularFile(pendingStamp)
+        if (!forced && Files.isRegularFile(pending, LinkOption.NOFOLLOW_LINKS) && Files.isRegularFile(pendingStamp)
                 && Files.readString(pendingStamp).equals(key + " " + digest(pending))) {
             if (steamWriting(game) || !key.equals(fingerprint(game))) throw new IOException("Game changed before activation");
             synchronized (this) {
                 if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+                if (queued) return;
                 waiting = active && served != null;
                 if (!waiting) publish(pending, pendingStamp, key);
             }
             return;
         }
+        forced = false;
         Path work = Files.createTempDirectory(directory, "build-");
         try {
-            generator.run(probe, game, work);
+            try { generator.run(probe, game, work); }
+            finally {
+                stage("validating");
+                if (Files.isRegularFile(work.resolve("report.json")))
+                    diagnostics(JSON.readTree(work.resolve("report.json").toFile()));
+            }
             Path candidate = work.resolve(FILE);
             var report = JSON.readTree(work.resolve("report.json").toFile());
-            var failures = new ArrayList<String>();
-            report.path("dlc").path("failed").fieldNames().forEachRemaining(name -> {
-                if (name.matches("(?i)dlc_[a-z0-9_]+[.]scs")) failures.add(name);
-            });
-            failedDlc = List.copyOf(failures);
+            var failures = failedDlc;
             if (!"DECODED".equals(report.path("status").asText())
                     || report.path("assets").path("archives").asInt() != 4
                     || !"complete".equals(report.path("stage").asText())
@@ -250,7 +308,7 @@ final class RouteMaps implements AutoCloseable {
             Path version = Files.writeString(work.resolve("version.txt"), candidateKey + " " + digest(candidate));
             if (steamWriting(game) || !key.equals(fingerprint(game))) throw new IOException("Game changed during extraction");
             synchronized (this) {
-                if (Thread.currentThread().isInterrupted()) return;
+                if (queued || Thread.currentThread().isInterrupted()) return;
                 waiting = active && served != null;
                 if (waiting) {
                     replace(candidate, pending);
@@ -260,7 +318,7 @@ final class RouteMaps implements AutoCloseable {
         } finally {
             Path report = work.resolve("report.json");
             if (Files.isRegularFile(report, LinkOption.NOFOLLOW_LINKS)) replace(report, directory.resolve("report.json"));
-            for (String name : new String[]{FILE,"version.txt","overview.local.svg"})
+            for (String name : new String[]{FILE,"version.txt","overview.local.svg","progress.json"})
                 Files.deleteIfExists(work.resolve(name));
             Files.deleteIfExists(work);
         }
@@ -306,14 +364,46 @@ final class RouteMaps implements AutoCloseable {
         }
     }
 
-    private static void generate(Path probe, Path game, Path work) throws Exception {
+    private void diagnostics(com.fasterxml.jackson.databind.JsonNode report) {
+        if (report == null) return;
+        var dlc = report.path("dlc");
+        var names = new ArrayList<String>();
+        for (var entry : dlc.path("loaded")) names.add(entry.asText());
+        loaded = List.copyOf(names);
+        var failures = new ArrayList<String>();
+        dlc.path("failed").fieldNames().forEachRemaining(name -> {
+            if (name.matches("(?i)dlc_[a-z0-9_]+[.]scs")) failures.add(name);
+        });
+        failedDlc = List.copyOf(failures);
+        reason = report.path("reason").asText("");
+    }
+
+    void readProgress(Path file) {
+        try {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file)>512) return;
+            var data = JSON.readTree(file.toFile());
+            if (data == null) return;
+            String name = data.path("stage").asText();
+            if (!Set.of("archives","sectors","links","assets","routing","output").contains(name)) return;
+            int done = data.path("processed").asInt(), total = data.path("total").asInt();
+            if (done >= 0 && done <= total) progress = new Progress(name,done,total);
+        } catch (IOException ignored) { /* The worker may be writing the next sample. */ }
+    }
+
+    private void generate(Path probe, Path game, Path work) throws Exception {
         var builder = new ProcessBuilder(probe.resolve("node.exe").toString(), probe.resolve("probe.cjs").toString(),
                 game.toString(), "--en", "--embedded").directory(work.toFile())
                 .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
         builder.environment().remove("NODE_OPTIONS");
         var process = builder.start();
         try {
-            if (!process.waitFor(15, TimeUnit.MINUTES) || process.exitValue() != 0)
+            long start = System.nanoTime();
+            while (!process.waitFor(250,TimeUnit.MILLISECONDS)) {
+                if (System.nanoTime()-start > TimeUnit.MINUTES.toNanos(15))
+                    throw new IOException("RouteProbe timed out");
+                readProgress(work.resolve("progress.json"));
+            }
+            if (process.exitValue() != 0)
                 throw new IOException("RouteProbe failed or timed out");
         } finally {
             if (process.isAlive()) process.destroyForcibly().waitFor();

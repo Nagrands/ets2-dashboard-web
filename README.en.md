@@ -433,6 +433,10 @@ The [standalone Windows x64 probe](tools/route-probe/README.md) checks the ETS2 
 
 Extract to a writable folder, launch `ets2-dashboard-web.exe` and open Route Advisor. The bundled offline RouteProbe locates ETS2 via the saved game path or Steam and builds `maps/ets2/network.local.json` in the background. The panel loads it automatically. No separate Node.js installation is needed.
 
+Open **Maps** in the desktop app to view the ETS2 folder, preparation status, loaded DLC and errors from the latest build. **Choose folder…** sets a separate game path for Route Advisor without changing plugin settings. **Detect automatically** restores detection using the game settings and Steam libraries. If a manually selected folder becomes unavailable, choose another or restore automatic detection.
+
+**Rebuild map** requests a fresh build even if the files have not changed. **Map folder** opens the map directory or the application folder if it does not exist yet. **Open report** opens the latest available report. The browser shows the current step during initial preparation. The percentage and sector counts refer to sector reading only. The map opens automatically when ready.
+
 At startup the server checks archive sizes and modification times, generator version and map checksum. It then checks the files every five seconds. Before building, it waits for the Steam download folder for ETS2 to clear and for 30 seconds without changes. If the files change during generation, the server discards the result and tries again.
 
 The previous map stays available during an update. Open panels automatically load the new map when the shared trip ends. Reach the final stop for a manual route, deliver or cancel the job for an order, or clear the route manually. Disconnects and intermediate stops do not end a trip.

@@ -14,12 +14,13 @@ import static ets2painelweb.ui.WindowComponents.*;
 final class DesktopShell {
     private DesktopShell() {}
 
-    enum Page { OVERVIEW, PANELS, NETWORK, KEYS, PLUGINS, LOGS, SETTINGS }
+    enum Page { OVERVIEW, PANELS, MAPS, NETWORK, KEYS, PLUGINS, LOGS, SETTINGS }
 
     static String pageName(Page page) {
         return switch (page) {
             case OVERVIEW -> tr("Обзор", "Overview");
             case PANELS -> tr("Панели", "Panels");
+            case MAPS -> tr("Карты", "Maps");
             case NETWORK -> tr("Сеть", "Network");
             case KEYS -> tr("Управление", "Controls");
             case PLUGINS -> tr("Плагины", "Plugins");

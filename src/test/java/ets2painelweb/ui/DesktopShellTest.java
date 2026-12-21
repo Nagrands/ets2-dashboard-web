@@ -1,6 +1,8 @@
 package ets2painelweb.ui;
 
 import ets2painelweb.Language;
+import ets2painelweb.config.PersistedSettings;
+import ets2painelweb.web.MapControl;
 import ets2painelweb.keys.GameKeyPressService;
 import ets2painelweb.telemetry.TelemetryJsonSource.Status;
 import org.junit.jupiter.api.Test;
@@ -39,7 +41,7 @@ class DesktopShellTest {
                                 WindowComponents.scrollPage(view.page), new JLabel(), 25555,
                                 DesktopShell.Page.OVERVIEW, current::set);
                         var buttons = components(root, JToggleButton.class).toList();
-                        assertEquals(7, buttons.size());
+                        assertEquals(8, buttons.size());
                         for (var button : buttons) {
                             assertNotNull(button.getIcon());
                             button.doClick(0);
@@ -68,6 +70,35 @@ class DesktopShellTest {
                 assertDoesNotThrow(() -> UIManager.setLookAndFeel(original));
                 Language.select(language);
             }
+        });
+    }
+
+    @Test void mapsFitNarrowWindowInBothLanguages() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String original = Language.tr("ru","en");
+            try {
+                for (String lang : new String[]{"ru","en"}) {
+                    Language.select(lang);
+                    var maps = new MapControl() {
+                        @Override public Snapshot snapshot() {
+                            return new Snapshot("updating",new Progress("sectors",250,1000),
+                                    java.nio.file.Path.of("very-long-path".repeat(12)),java.nio.file.Path.of("maps/ets2"),
+                                    java.util.List.of("dlc_balt.scs"),java.util.List.of(),"",false);
+                        }
+                        @Override public void rebuild(String folder,String manual) { fail(); }
+                    };
+                    var panel = new MapsPanel(maps,new PersistedSettings(),f->fail());
+                    var scroll = WindowComponents.scrollPage(panel.page);
+                    scroll.setSize(580,410);
+                    layout(scroll);
+                    assertFalse(scroll.getHorizontalScrollBar().isVisible());
+                    var bar = components(panel.page,JProgressBar.class).findFirst().orElseThrow();
+                    assertEquals(25,bar.getValue());
+                    assertTrue(bar.getString().contains("250 / 1000"));
+                    assertTrue(components(panel.page,JLabel.class).anyMatch(l ->
+                            Language.tr("Чтение секторов","Reading sectors").equals(l.getText())));
+                }
+            } finally { Language.select(original); }
         });
     }
 

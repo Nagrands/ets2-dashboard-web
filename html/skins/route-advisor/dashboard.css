@@ -48,3 +48,12 @@
 @media(max-height:600px){#advisor #turn{top:56px;left:8px;padding:5px 10px}}
 @media(max-height:410px){#advisor #turn small{display:none}#advisor #turn strong{font-size:17px}#advisor footer{padding:5px 10px}}
 @media(max-width:480px){#advisor footer{padding:8px;gap:6px;max-width:calc(100% - 130px)}#advisor footer strong{font-size:16px}}
+
+#advisor #welcome{max-height:calc(100% - 24px);overflow:auto;width:min(380px,92%)}
+#advisor #welcome progress{display:block;width:100%;height:10px;border:none;border-radius:6px;overflow:hidden;accent-color:var(--accent);margin:0 0 20px}
+#advisor #welcome progress::-webkit-progress-bar{background:var(--line)}
+#advisor #welcome progress::-webkit-progress-value{background:var(--accent)}
+#advisor #welcome progress:indeterminate{appearance:none;background:linear-gradient(90deg,var(--line) 30%,var(--accent),var(--line) 70%) 0 0/250% 100%;animation:map-wait 1.6s ease-in-out infinite alternate}
+#advisor #welcome progress:indeterminate::-webkit-progress-bar{background:transparent}
+@keyframes map-wait{to{background-position:100% 0}}
+@media(prefers-reduced-motion:reduce){#advisor #welcome progress:indeterminate{animation:none}}

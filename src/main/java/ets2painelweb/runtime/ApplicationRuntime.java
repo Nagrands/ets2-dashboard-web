@@ -24,12 +24,16 @@ public final class ApplicationRuntime implements AutoCloseable {
         broadcast = new TelemetryBroadcaster(config, source);
     }
 
+    public ets2painelweb.web.MapControl maps() { return web.maps(); }
+
     public synchronized void start(int port) { start(port, null); }
 
-    public synchronized void start(int port, String game) {
+    public synchronized void start(int port, String game) { start(port,game,null); }
+
+    public synchronized void start(int port, String game, String manual) {
         if (closed) throw new IllegalStateException("Runtime already closed");
         try {
-            web.prepareMap(game);
+            web.prepareMap(game,manual);
             web.start(port);
             broadcast.start();
         } catch (RuntimeException failure) {

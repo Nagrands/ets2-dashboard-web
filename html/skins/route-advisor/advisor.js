@@ -280,6 +280,32 @@ export function mount(tr,prefs,host) {
         const file=input.files[0]; input.value='';
         if (file) load(async()=>JSON.parse(await file.text()),false);
     };
+    function preparation({stage,processed,total}) {
+        const labels={
+            checking:tr('Проверяем файлы игры','Checking game files'),
+            steam:tr('Ждём завершения обновления Steam','Waiting for Steam to finish updating'),
+            settling:tr('Ждём 30 секунд без изменений файлов','Waiting for 30 seconds without file changes'),
+            archives:tr('Читаем архивы игры и DLC','Reading game and DLC archives'),
+            sectors:tr('Читаем секторы','Reading sectors'),
+            links:tr('Соединяем дороги','Connecting roads'),
+            assets:tr('Загружаем полосы и развязки','Loading lanes and junctions'),
+            routing:tr('Проверяем маршрут','Checking a route'),
+            output:tr('Сохраняем карту','Saving map'),
+            validating:tr('Проверяем карту','Validating map')
+        };
+        const bar=$('#welcome progress');
+        bar.hidden=false;
+        bar.removeAttribute('value');
+        let message=labels[stage] || labels.checking;
+        bar.setAttribute('aria-label',message);
+        if (stage==='sectors' && total>0 && processed>=0 && processed<=total) {
+            bar.value=Math.floor(100*processed/total);
+            message+=' · '+bar.value+'% · '+processed+' / '+total;
+        }
+        $('#welcome h2').textContent=tr('Подготовка карты ETS2','Preparing the ETS2 map');
+        $('#welcome p').textContent=message;
+        welcome();
+    }
     async function serverMap(token) {
         while (token===request) {
             let response;
@@ -297,6 +323,7 @@ export function mount(tr,prefs,host) {
                 return data;
             }
             if (response.status!==202) {
+                $('#welcome progress').hidden=true;
                 $('#welcome h2').textContent=response.status===404
                     ? tr('ETS2 не найдена','ETS2 not found')
                     : tr('Карта недоступна','Map unavailable');
@@ -307,10 +334,9 @@ export function mount(tr,prefs,host) {
                 await new Promise(resolve=>setTimeout(resolve,10000));
                 continue;
             }
-            $('#welcome h2').textContent=tr('Подготовка карты ETS2','Preparing the ETS2 map');
-            $('#welcome p').textContent=tr('RouteProbe проверяет файлы игры. Карта откроется автоматически.',
-                'RouteProbe is checking game files. The map will open automatically.');
-            welcome();
+            const progress=await response.json().catch(()=>({}));
+            if (token!==request) return;
+            preparation(progress);
             await new Promise(resolve=>setTimeout(resolve,1500));
         }
     }

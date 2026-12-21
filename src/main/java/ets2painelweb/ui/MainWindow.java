@@ -54,6 +54,8 @@ public final class MainWindow extends JFrame {
     private final PreviewCache previewCache = new PreviewCache();
     private DashboardCatalog catalog;
     private NetworkDiagnostics diagnostics;
+    private final ets2painelweb.web.MapControl maps;
+    private MapsPanel mapsPanel;
     private PluginPanel ets2Plugin, atsPlugin;
     private JPanel pages;
     private Page currentPage = Page.OVERVIEW;
@@ -63,8 +65,9 @@ public final class MainWindow extends JFrame {
     private boolean trayHintShown;
 
     public MainWindow(AppConfig config, PersistedSettings settings, TelemetryJsonSource telemetry,
-                      GameKeyPressService keys, Runnable onReinstall, Runnable onUninstall, Runnable onExit) {
+                      GameKeyPressService keys, ets2painelweb.web.MapControl maps, Runnable onReinstall, Runnable onUninstall, Runnable onExit) {
         super("ETS2 Dashboard Web " + AppConfig.version());
+        this.maps = maps;
         this.config = config;
         this.settings = settings;
         this.telemetry = telemetry;
@@ -117,6 +120,8 @@ public final class MainWindow extends JFrame {
         if (catalog != null) catalog.dispose();
         catalog = new DashboardCatalog(config.htmlDir(), settings, this::open, this::copy, previewCache);
         pages.add(catalog.scrollPane(), Page.PANELS.name());
+        mapsPanel = new MapsPanel(maps, settings, this::openFile);
+        pages.add(scrollPage(mapsPanel.page), Page.MAPS.name());
         pages.add(scrollPage(network()), Page.NETWORK.name());
         pages.add(scrollPage(keyEditor.build()), Page.KEYS.name());
         pages.add(scrollPage(plugins()), Page.PLUGINS.name());
@@ -133,6 +138,7 @@ public final class MainWindow extends JFrame {
 
     private void showPage(Page page) {
         currentPage = page;
+        if (page == Page.MAPS) mapsPanel.refresh();
         if (page == Page.PLUGINS) refreshPlugins();
         ((CardLayout) pages.getLayout()).show(pages, page.name());
     }
@@ -352,6 +358,7 @@ public final class MainWindow extends JFrame {
     private boolean disposed;
 
     private void updateStatus() {
+        if (currentPage == Page.MAPS) mapsPanel.refresh();
         if (readingStatus || disposed) return;
         readingStatus = true;
         java.util.concurrent.CompletableFuture.supplyAsync(telemetry::status)

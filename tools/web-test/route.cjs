@@ -39,8 +39,11 @@ async function test(page,lang) {
     assert.equal(await page.locator('#advisor footer').isVisible(),false);
     if (!process.env.PREVIEWS) {
         const map='**/api/route/map', plan='**/api/route/plan';
-        let mapVersion='first', downloads=0;
+        let mapVersion='first', downloads=0, checks=0;
         const serveMap=r=>{
+            checks++;
+            if (checks===1) return r.fulfill({status:202,json:{stage:'assets',processed:0,total:0}});
+            if (checks===2) return r.fulfill({status:202,json:{stage:'sectors',processed:200,total:400}});
             downloads++;
             return r.fulfill({headers:{'X-Map-Version':mapVersion},json:data});
         };
@@ -50,6 +53,11 @@ async function test(page,lang) {
         await page.route(map,serveMap);
         await page.route(plan,servePlan);
         await page.reload();
+        await page.waitForSelector('#welcome progress:indeterminate');
+        assert.match(await page.textContent('#welcome p'),lang==='en'?/lanes and junctions/:/полосы и развязки/);
+        await page.waitForSelector('#welcome progress[value="50"]');
+        assert.match(await page.textContent('#welcome p'),/50% · 200 \/ 400/);
+        assert.ok(await page.locator('#welcome').evaluate(el=>el.scrollWidth<=el.clientWidth));
         await page.waitForSelector('#advisor output:visible');
         const warning=await page.textContent('#advisor output');
         assert.match(warning,/dlc_east[.]scs/);
@@ -115,10 +123,12 @@ module.exports.syncTest = async (browser,origin) => {
             }});
         });
         let polls=0;
-        await page.route('**/api/route/map', r=>r.fulfill(++polls===1 ? {status:202,body:''} : {json:network}));
+        await page.route('**/api/route/map', r=>r.fulfill(++polls===1 ? {status:202,json:{stage:'sectors',processed:125,total:500}} : {json:network}));
         await page.route('**/api/ets2/telemetry*', r=>r.fulfill({json:telemetry}));
         await page.goto(origin+'/dashboard-host.html?skin=route-advisor');
         await page.waitForSelector('#welcome h2:has-text("Подготовка карты ETS2")');
+        assert.equal(await page.locator('#welcome progress').getAttribute('value'),'25');
+        assert.match(await page.textContent('#welcome p'),/125 \/ 500/);
         await page.waitForSelector('#welcome',{state:'hidden'});
         await page.waitForSelector('#pace');
     }
@@ -161,5 +171,30 @@ module.exports.syncTest = async (browser,origin) => {
     assert.ok(await first.locator('#advisor footer').isVisible()); // still awaiting delivery
     telemetry.jobEvent={jobDelivered:true};
     await first.waitForSelector('#advisor footer',{state:'hidden'});
+    // Two clients keep their existing map through a stop and a disconnect.
+    let version='old', stops=[network.depots[2].ids[0],network.depots[1].ids[0]], revision=1;
+    const peers=[first,await browser.newPage({viewport:{width:360,height:720}})];
+    const requests=[[],[]];
+    for (const [i,page] of peers.entries()) {
+        await page.addInitScript(()=>{ window.WebSocket=undefined; });
+        await page.route('**/api/ets2/telemetry*',r=>r.fulfill({json:{...telemetry,game:{...telemetry.game,connected:false}}}));
+        await page.route('**/api/route/map',r=>{
+            requests[i].push(version);
+            return r.fulfill({headers:{'X-Map-Version':version},json:network});
+        });
+        await page.route('**/api/route/plan',r=>r.fulfill({json:{revision,stops,mapVersion:version,
+            mapState:version==='old'?'waiting':'ready',delivery:version==='old'}}));
+        await page.goto(origin+'/dashboard-host.html?skin=route-advisor');
+        await page.waitForSelector('#advisor footer',{timeout:6000});
+    }
+    stops=stops.slice(1);
+    revision++;
+    await Promise.all(peers.map(page=>page.waitForFunction(()=>!document.querySelector('#advisor footer span').textContent.includes('Остановки'))));
+    assert.deepEqual(requests,[['old'],['old']]);
+    stops=[];
+    revision++;
+    version='new';
+    await Promise.all(peers.map(page=>page.waitForSelector('#advisor footer',{state:'hidden',timeout:6000})));
+    assert.deepEqual(requests,[['old','new'],['old','new']]);
     assert.deepEqual(errors,[]);
 };

@@ -13,10 +13,17 @@ const tr = (ru, english) => en ? english : ru;
 const report = {format: 3, stage: 'input', status: 'FAILED', versions: {}, decoded: 0, errors: {}};
 const start = performance.now();
 
+function progress(stage) {
+    if (!process.argv.includes('--embedded')) return;
+    const total = stage==='sectors' ? report.sectors : 0;
+    fs.writeFileSync('progress.json',JSON.stringify({stage,total,processed:total ? report.processed : 0}));
+}
+
 function collect(source,folder) {
     const nodes = new Map(), roads = [], companies = [], prefabs = new Map();
     report.map = source.root;
     report.sectors = source.names.length;
+    progress('sectors');
     for (const name of source.names) {
         let phase = 'READ';
         try {
@@ -39,9 +46,11 @@ function collect(source,folder) {
             const code = phase === 'READ' && /^[A-Z0-9_]+$/.test(error.message) ? error.message : phase;
             report.errors[code] = (report.errors[code] || 0) + 1;
         }
-        if (++report.processed % 100 === 0) console.log(report.processed, '/', report.sectors);
+        if (++report.processed % 25 === 0) progress('sectors');
+        if (report.processed % 100 === 0) console.log(report.processed, '/', report.sectors);
     }
     report.stage = 'links';
+    progress(report.stage);
     const coords = id => nodes.get(id);
     const connected = roads.filter(([a,b]) => nodes.has(a) && nodes.has(b));
     Object.assign(report, {
@@ -58,10 +67,12 @@ function collect(source,folder) {
     for (const id of nodes.keys()) if (!used.has(id)) nodes.delete(id);
     report.keptNodes = nodes.size;
     report.stage = 'assets';
+    progress(report.stage);
     console.log(tr('Чтение полос и развязок…','Reading lanes and junctions…'));
     report.assets = {};
     const assets = readAssets(folder,source.index,new Set(instances.map(p=>p[2])),report.assets,source.layers);
     report.stage = 'routing';
+    progress(report.stage);
     const network = {nodes,roads,companies,prefabs:instances};
     const graph = buildGraph(network,assets,source.guards);
     report.graph = graph.stats;
@@ -69,6 +80,7 @@ function collect(source,folder) {
     report.routing = route ? {status:'SAMPLE_FOUND',from:route.from,to:route.to,
         edges:route.path.length,worldMetres:Math.round(route.metres)} : {status:'NO_SAMPLE'};
     report.stage = 'output';
+    progress(report.stage);
     const data = JSON.stringify({format:3,...network,nodes:[...nodes],edges:graph.edges,
         depots:graph.depots,sample:route?.path.map(e=>[e.a,e.b])},
         (_, v) => typeof v === 'bigint' ? v.toString(16) : v);
@@ -86,6 +98,7 @@ function run() {
     const fd = fs.openSync(file, 'r');
     try {
         report.processed = 0;
+        progress('archives');
         const base = archive(fd, report);
         if (process.argv.includes('--embedded') && base.root==='map/europe') {
             report.dlc = {failed:{}};

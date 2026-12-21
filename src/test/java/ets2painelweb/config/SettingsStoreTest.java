@@ -6,6 +6,19 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SettingsStoreTest {
+    @Test void mapFolderIsIndependentFromPluginFolder(@TempDir Path home) throws Exception {
+        Path file = home.resolve("settings.json");
+        Files.writeString(file,"{\"ets2GamePath\":\"plugin\"}");
+        var settings = PersistedSettings.load(file);
+        assertNull(settings.routeMapPath);
+        assertTrue(settings.update(s -> s.routeMapPath = "карта"));
+        var loaded = PersistedSettings.load(file);
+        assertEquals("карта",loaded.routeMapPath);
+        assertTrue(loaded.update(s -> s.routeMapPath = null));
+        assertNull(PersistedSettings.load(file).routeMapPath);
+        assertEquals("plugin",PersistedSettings.load(file).ets2GamePath);
+    }
+
     @Test void rejectedDraftCannotLeakIntoNextWrite(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("settings.json");
         var settings = PersistedSettings.load(file);

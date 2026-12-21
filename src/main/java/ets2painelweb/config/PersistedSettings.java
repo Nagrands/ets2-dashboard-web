@@ -16,6 +16,7 @@ public final class PersistedSettings {
     public String language = "ru";
     public String theme = "dark";
     public String ets2GamePath;
+    public String routeMapPath;
     public String atsGamePath;
     public String defaultNetworkInterface;
     public boolean firewallSetupHadErrors;

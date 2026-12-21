@@ -87,7 +87,7 @@ final class RouteAdvisor {
     }
 
     private synchronized void read(Context ctx) {
-        ctx.json(Map.of("revision",revision,"stops",stops));
+        ctx.json(Map.of("revision",revision,"stops",stops,"failedDlc",maps.failedDlc()));
     }
 
     private synchronized void update(Context ctx) throws IOException {

@@ -119,3 +119,16 @@ assert.equal(track(truck(0,-5),main,0,3800).index,1);
 assert.equal(track(truck(0,-10),main.slice(1),1,4000).index,0);
 assert.equal(track(truck(0,-100),main.slice(1),1,4200),undefined);
 console.log('Route continuity, parallel exits and bridges OK');
+
+for (const enabled of [false,true]) {
+    const guards = new Set(enabled ? [0,1,6,7] : [0,1]);
+    const network = buildGraph({
+        nodes:new Set([1,2,3,4,5]),
+        roads:[[1,2,1,false,'one',120],[3,4,7,false,'one',100],[4,5,255,false,'one',1]],
+        prefabs:[[10,[2,3,5],'test',0,7,false]],companies:[]
+    },{looks,layouts:new Map([['test',layout]])},guards);
+    assert.equal(network.stats.turns,enabled ? 1 : 0);
+    assert.equal(!!fastest(network.adj,[1],[[4]]),enabled);
+    assert.equal(fastest(network.adj,[1],[[5]]),null);
+}
+console.log('DLC interchanges OK');

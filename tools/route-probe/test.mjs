@@ -51,10 +51,11 @@ function sector(version) {
     return Buffer.concat([u32(version), Buffer.alloc(12), u32(5), road, prefab, company, origin, sender,
         u32(2), node(1n, -5, 1), node(2n, 6, 7), u32(0)]);
 }
-function fixture(version, compressMetadata = true) {
+function fixture(version, compressMetadata = true, guard = 0) {
     const name = Buffer.from('sec+0000+0000.base');
     const dir = Buffer.concat([u32(1), Buffer.from([name.length]), name]);
     const data = sector(version);
+    data[20+57+1] = guard;
     const packed = deflateSync(data);
     const h = Buffer.alloc(256);
     h.write('SCS#'); h.writeUInt32LE(2, 4); h.write('CITY', 8);
@@ -131,3 +132,29 @@ assert.equal(embedded.status,0,embedded.stdout+embedded.stderr);
 assert.equal(JSON.parse(fs.readFileSync(path.join(cwd,'report.json'))).assets.archives,4);
 assert(!fs.existsSync(path.join(cwd,'overview.local.svg')));
 console.log('RouteProbe OK');
+
+function expansionCheck() {
+    const run = spawnSync(process.execPath,[path.resolve(process.argv[2]),cwd,'--embedded'],{cwd,encoding:'utf8'});
+    assert.equal(run.status,0,run.stdout+run.stderr);
+    return JSON.parse(fs.readFileSync(path.join(cwd,'report.json')));
+}
+const east = path.join(cwd,'dlc_east.scs'), balt = path.join(cwd,'dlc_balt.scs');
+fs.writeFileSync(east,fixture(907,true,7));
+assert.equal(expansionCheck().graph.roadEdges,0); // transition requires both regions
+fs.writeFileSync(balt,defs);
+const both = expansionCheck();
+assert.deepEqual(both.dlc.guards,[0,1,6,7]);
+assert.equal(both.graph.roadEdges,1);
+fs.unlinkSync(balt);
+assert.equal(expansionCheck().graph.roadEdges,0);
+fs.writeFileSync(east,fixture(999));
+const fallback = expansionCheck();
+assert.equal(fallback.dlc.failed['dlc_east.scs'],'INVALID_DATA');
+assert.equal(fallback.graph.roadEdges,1);
+fs.writeFileSync(east,Buffer.alloc(10));
+fs.writeFileSync(balt,defs);
+const partial = expansionCheck();
+assert.deepEqual(partial.dlc.loaded,['dlc_balt.scs']);
+assert.deepEqual(partial.dlc.guards,[0,6]);
+assert(partial.dlc.failed['dlc_east.scs']);
+console.log('DLC overlay, combined guards, removal and partial recovery OK');

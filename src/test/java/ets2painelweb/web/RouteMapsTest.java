@@ -54,6 +54,38 @@ class RouteMapsTest {
         assertEquals(GRAPH,Files.readString(failed.current()));
     }
 
+    @Test void partialInstallRetriesAndCannotOverwriteACompleteGraph() throws Exception {
+        setup();
+        Path dlc = Files.writeString(home.resolve("dlc_east.scs"), "first");
+        RouteMaps.Generator partial = (p,g,w) -> {
+            result(w,GRAPH);
+            var report = w.resolve("report.json");
+            Files.writeString(report,Files.readString(report).replaceFirst("[{]",
+                    "{\"dlc\":{\"failed\":{\"dlc_east.scs\":\"INVALID_DATA\"}},"));
+        };
+        var first = new RouteMaps(home,partial);
+        finish(first,200);
+        assertEquals(java.util.List.of("dlc_east.scs"),first.failedDlc());
+        assertEquals(GRAPH,Files.readString(first.current()));
+        String full = GRAPH.replace("test","full");
+        var retry = new RouteMaps(home,(p,g,w)->result(w,full));
+        finish(retry,200);
+        assertEquals(full,Files.readString(retry.current()));
+        Files.writeString(dlc,"corrupted");
+        var damaged = new RouteMaps(home,partial);
+        finish(damaged,200);
+        assertEquals(full,Files.readString(damaged.current()));
+        assertFalse(damaged.failedDlc().isEmpty());
+        Files.delete(dlc);
+        var removed = new RouteMaps(home,(p,g,w)->result(w,GRAPH));
+        finish(removed,200);
+        assertEquals(GRAPH,Files.readString(removed.current()));
+        Files.writeString(dlc,"new installation");
+        var added = new RouteMaps(home,(p,g,w)->result(w,full));
+        finish(added,200);
+        assertEquals(full,Files.readString(added.current()));
+    }
+
     @Test void stagesReplacementWhilePreviousMapIsServed() throws Exception {
         setup();
         finish(new RouteMaps(home,(p,g,w)->result(w,GRAPH)),200);
@@ -79,6 +111,7 @@ class RouteMapsTest {
         var gate = new CountDownLatch(1);
         var maps = new RouteMaps(home,(p,g,w)->{ gate.await(); result(w,GRAPH); });
         maps.start(home.toString());
+        for (int i=0; i<500 && maps.current()==null; i++) Thread.sleep(10);
         assertEquals(202,maps.status());
         assertEquals(legacy,maps.current());
         gate.countDown();

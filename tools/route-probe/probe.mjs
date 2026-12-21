@@ -1,3 +1,4 @@
+import {withExpansions} from './dlc.mjs';
 import {readAssets} from './definitions.mjs';
 import {buildGraph,sample} from './routing.mjs';
 import {preview} from './preview.mjs';
@@ -33,6 +34,8 @@ function collect(source,folder) {
             }
             report.decoded++;
         } catch (error) {
+            const owner = source.owners?.get(name);
+            if (owner) throw Object.assign(error,{dlc:owner.file});
             const code = phase === 'READ' && /^[A-Z0-9_]+$/.test(error.message) ? error.message : phase;
             report.errors[code] = (report.errors[code] || 0) + 1;
         }
@@ -57,10 +60,10 @@ function collect(source,folder) {
     report.stage = 'assets';
     console.log(tr('Чтение полос и развязок…','Reading lanes and junctions…'));
     report.assets = {};
-    const assets = readAssets(folder,source.index,new Set(instances.map(p=>p[2])),report.assets);
+    const assets = readAssets(folder,source.index,new Set(instances.map(p=>p[2])),report.assets,source.layers);
     report.stage = 'routing';
     const network = {nodes,roads,companies,prefabs:instances};
-    const graph = buildGraph(network,assets);
+    const graph = buildGraph(network,assets,source.guards);
     report.graph = graph.stats;
     const route = sample(graph);
     report.routing = route ? {status:'SAMPLE_FOUND',from:route.from,to:route.to,
@@ -83,7 +86,11 @@ function run() {
     const fd = fs.openSync(file, 'r');
     try {
         report.processed = 0;
-        collect(archive(fd, report),path.dirname(file));
+        const base = archive(fd, report);
+        if (process.argv.includes('--embedded') && base.root==='map/europe') {
+            report.dlc = {failed:{}};
+            withExpansions(base,path.dirname(file),report,collect);
+        } else collect(base,path.dirname(file));
         report.stage = 'complete';
     } finally { fs.closeSync(fd); }
 }

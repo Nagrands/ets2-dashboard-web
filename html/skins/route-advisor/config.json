@@ -4,8 +4,8 @@
     "title": "Route Advisor",
     "titles": {"ru":"Route Advisor", "en":"Route Advisor"},
     "descriptions": {
-      "ru":"Карта ETS2, пробный маршрут и положение грузовика. Базовая карта создаётся автоматически.",
-      "en":"ETS2 map, experimental routing and live truck position. The base map is built automatically."
+      "ru":"Карта ETS2, пробный маршрут и положение грузовика. Карта создаётся автоматически с учётом доступных DLC.",
+      "en":"ETS2 map, experimental routing and live truck position. The map is built automatically with available DLC."
     },
     "author":"ETS2 Dashboard Web",
     "width":-1, "height":-1, "category":"modern", "order":5, "autoBind":false

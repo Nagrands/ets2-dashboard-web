@@ -9,6 +9,8 @@ import java.nio.file.*;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -22,7 +24,8 @@ final class RouteMaps implements AutoCloseable {
     private final Generator generator;
     private Thread worker;
     private Path served;
-    private volatile boolean verified;
+    private volatile boolean verified, legacyReady;
+    private volatile List<String> failedDlc = List.of();
     private volatile int status = 404;
 
     interface Generator {
@@ -53,6 +56,7 @@ final class RouteMaps implements AutoCloseable {
                         verified = true;
                     }
                 }
+                legacyReady = !verified && validLegacy();
                 Path game = locate(configured);
                 if (game == null) { status = 404; return; }
                 prepare(game, cachedKey);
@@ -76,13 +80,15 @@ final class RouteMaps implements AutoCloseable {
         return SteamLibraryLocator.findGameFolder("Euro Truck Simulator 2").orElse(null);
     }
 
+    List<String> failedDlc() { return failedDlc; }
+
     int status() { return status; }
 
     synchronized Path current() {
         if (served != null) return served;
         Path cache = directory.resolve(FILE);
         if (verified && Files.isRegularFile(cache, LinkOption.NOFOLLOW_LINKS)) served = cache;
-        else if (Files.isRegularFile(legacy, LinkOption.NOFOLLOW_LINKS)) served = legacy;
+        else if ((worker == null || legacyReady) && Files.isRegularFile(legacy, LinkOption.NOFOLLOW_LINKS)) served = legacy;
         return served;
     }
 
@@ -99,6 +105,17 @@ final class RouteMaps implements AutoCloseable {
         for (String file : new String[]{"base_map.scs","base.scs","base_share.scs","def.scs"}) {
             Path archive = game.resolve(file);
             key.append('|').append(Files.size(archive)).append('@').append(Files.getLastModifiedTime(archive));
+        }
+        try (var files = Files.list(game)) {
+            for (Path archive : files.filter(f -> f.getFileName().toString().matches("(?i)dlc_[a-z0-9_]+[.]scs"))
+                    .sorted().toList()) {
+                key.append('|').append(archive.getFileName()).append(':');
+                try {
+                    key.append(Files.size(archive)).append('@').append(Files.getLastModifiedTime(archive));
+                } catch (IOException unavailable) {
+                    key.append("unavailable");
+                }
+            }
         }
         return key.toString();
     }
@@ -122,6 +139,11 @@ final class RouteMaps implements AutoCloseable {
             generator.run(probe, game, work);
             Path candidate = work.resolve(FILE);
             var report = JSON.readTree(work.resolve("report.json").toFile());
+            var failures = new ArrayList<String>();
+            report.path("dlc").path("failed").fieldNames().forEachRemaining(name -> {
+                if (name.matches("(?i)dlc_[a-z0-9_]+[.]scs")) failures.add(name);
+            });
+            failedDlc = List.copyOf(failures);
             if (!"DECODED".equals(report.path("status").asText())
                     || report.path("assets").path("archives").asInt() != 4
                     || !"complete".equals(report.path("stage").asText())
@@ -129,7 +151,10 @@ final class RouteMaps implements AutoCloseable {
                     || report.path("cacheBytes").asLong() != Files.size(candidate))
                 throw new IOException("Incomplete RouteProbe result");
             validate(candidate);
-            Path version = Files.writeString(work.resolve("version.txt"), key + " " + digest(candidate));
+            // Partial maps are usable on a fresh install but never count as up to date.
+            if (!failures.isEmpty() && (verified || legacyReady)) return;
+            String candidateKey = failures.isEmpty() ? key : "partial";
+            Path version = Files.writeString(work.resolve("version.txt"), candidateKey + " " + digest(candidate));
             if (!key.equals(fingerprint(game))) throw new IOException("Game changed during extraction");
             synchronized (this) {
                 if (Thread.currentThread().isInterrupted()) return;
@@ -146,6 +171,14 @@ final class RouteMaps implements AutoCloseable {
                 Files.deleteIfExists(work.resolve(name));
             Files.deleteIfExists(work);
         }
+    }
+
+    private boolean validLegacy() {
+        if (!Files.isRegularFile(legacy, LinkOption.NOFOLLOW_LINKS)) return false;
+        try {
+            validate(legacy);
+            return true;
+        } catch (IOException invalid) { return false; }
     }
 
     private static void replace(Path from, Path to) throws IOException {

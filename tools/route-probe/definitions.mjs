@@ -66,10 +66,11 @@ export function junction(buf) {
     return {count,turns};
 }
 
-export function readAssets(folder, map, tokens, stats) {
+export function readAssets(folder, map, tokens, stats, layers = []) {
     const handles = [], archives = [map], looks = new Map(), models = new Map(), layouts = new Map();
     const errors = stats.errors = {};
     function note(e) {
+        if (e.dlc) throw e;
         const key = e.code || (/^[A-Z_0-9]+$/.test(e.message) ? e.message : 'INVALID');
         errors[key] = (errors[key] || 0) + 1;
     }
@@ -82,6 +83,14 @@ export function readAssets(folder, map, tokens, stats) {
             } catch (e) { note(e); }
         }
         stats.archives = archives.length;
+        // Later archives override individual files. Parse definitions in the same order.
+        for (const {file,index} of layers) {
+            const wrap = fn => name => {
+                try { return fn(name); }
+                catch (e) { throw Object.assign(e,{dlc:file}); }
+            };
+            archives.unshift({has:index.has,read:wrap(index.read),list:wrap(index.list)});
+        }
         const read = name => {
             const source = archives.find(a => a.has(name));
             if (!source) throw Error('MISSING_ASSET');
@@ -99,7 +108,7 @@ export function readAssets(folder, map, tokens, stats) {
                 }
             } catch (e) { note(e); }
         }
-        for (const a of archives) {
+        for (const a of [...archives].reverse()) {
             if (!a.has('def/world')) continue;
             try {
                 for (const f of a.list('def/world')) {

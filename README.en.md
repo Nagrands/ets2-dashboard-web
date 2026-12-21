@@ -437,9 +437,13 @@ At startup the server checks archive sizes and modification times, generator ver
 
 A matching job uses the city and company IDs. If no exact match is available, search by city token such as `berlin` or tap the road. Choose a destination or add a stop. Tap the summary to remove a stop. The crosshair follows the truck.
 
+At startup the bundled RouteProbe reads known DLC archives from the ETS2 directory. Border roads and junctions can require two regions. Unknown restrictions exclude a segment from routing. Availability is inferred from files. The active game profile is not checked. DLC support has been tested with synthetic data only.
+
+In `maps/ets2/report.json`, `dlc.loaded` lists included archives and `dlc.failed` lists errors. If a DLC is damaged, the first build uses the available network. Any existing working map is retained and may show outdated roads. Verify game files in Steam and restart the application to retry.
+
 Server-loaded maps share stops until the server restarts. Use a trusted LAN since connected clients can read the map and change the route. Opening a local file instead enables independent viewing. Without the game, choose a starting point manually. RouteAdvisor.html works without the server or telemetry.
 
-Check positioning, rotation, interchanges and rerouting in ETS2. Speeds are estimates, ferries are excluded and some depots are disconnected. Perspective is schematic. Automatic preparation supports base ETS2 without DLC or mods, sector version 907.
+Check positioning, rotation, interchanges and rerouting in ETS2. Speeds are estimates, ferries are excluded and some depots are disconnected. Perspective is schematic. The embedded generator targets ETS2 sector version 907. Mods are unsupported.
 
 Near the route, the marker follows the route line using elevation and heading. At interchanges, the navigator considers recent movement and nearby roads. A sustained deviation restores the reported position and triggers rerouting.
 

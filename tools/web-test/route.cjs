@@ -37,6 +37,20 @@ async function test(page,lang) {
     assert.equal(await page.textContent('#tilt'),'2D');
     await page.click('#clear');
     assert.equal(await page.locator('#advisor footer').isVisible(),false);
+    if (!process.env.PREVIEWS) {
+        const map='**/api/route/map', plan='**/api/route/plan';
+        const serveMap=r=>r.fulfill({json:data});
+        const servePlan=r=>r.fulfill({json:{revision:0,stops:[],failedDlc:['dlc_east.scs']}});
+        await page.route(map,serveMap);
+        await page.route(plan,servePlan);
+        await page.reload();
+        await page.waitForSelector('#advisor output:visible');
+        const warning=await page.textContent('#advisor output');
+        assert.match(warning,/dlc_east[.]scs/);
+        assert.match(warning,lang==='en'?/restart the server/:/перезапустите сервер/);
+        await page.unroute(map,serveMap);
+        await page.unroute(plan,servePlan);
+    }
     if (process.env.PREVIEWS==='route-advisor' && process.env.ROUTE_NETWORK)
         await preview(page,lang,process.env.ROUTE_NETWORK);
 }

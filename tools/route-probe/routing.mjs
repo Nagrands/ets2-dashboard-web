@@ -7,7 +7,7 @@ function speed(lanes) {
     return 65;
 }
 
-export function buildGraph({nodes, roads, prefabs, companies}, {looks,layouts}) {
+export function buildGraph({nodes, roads, prefabs, companies}, {looks,layouts}, guards = new Set([0])) {
     const edges = [], adj = new Map(), depots = [];
     const stats = {unknownRoads:0, unknownPrefabs:0, oneWay:0, turns:0, roadEdges:0};
     function add(a,b,metres,kmh,source) {
@@ -18,7 +18,7 @@ export function buildGraph({nodes, roads, prefabs, companies}, {looks,layouts}) 
         edges.push(edge);
     }
     roads.forEach(([a,b,guard,hidden,token,length],i) => {
-        if (guard || hidden) return;
+        if (!guards.has(guard ?? 0) || hidden) return;
         const lanes = looks.get(token);
         if (!lanes) { stats.unknownRoads++; return; }
         if (!!lanes.left.length !== !!lanes.right.length) stats.oneWay++;
@@ -29,7 +29,7 @@ export function buildGraph({nodes, roads, prefabs, companies}, {looks,layouts}) 
     const entrances = new Map();
     let source = roads.length;
     for (const [id,ids,token,origin,guard,hidden] of prefabs) {
-        if (guard || hidden) continue;
+        if (!guards.has(guard ?? 0) || hidden) continue;
         entrances.set(id,ids.filter(k => nodes.has(k)));
         const layout = layouts.get(token);
         if (!layout || layout.count !== ids.length || !(origin >= 0 && origin < ids.length)) {

@@ -31,6 +31,7 @@ export function mount(tr,prefs,host) {
     const dialog=$('dialog'), search=$('dialog input'), footer=$('footer');
     const headers={'X-Dashboard':'1'};
     let net, online=false, revision=-1, stops=[], start, point, current, job='', light=false;
+    let lastFailure='';
     let manual=false, request=0, toast, pending=false, lastCheck=0, offSince=0;
     const map=mapView($('canvas'),id=>id ? choose(id) : note(tr('Выберите точку ближе к дороге','Choose a point closer to a road')));
     const name=id=>net.names.get(id) || tr('Точка на карте','Map point');
@@ -215,6 +216,11 @@ export function mount(tr,prefs,host) {
             if (!response.ok && response.status!==409) throw Error();
             const plan=await response.json();
             if (token!==request) return;
+            const failed=plan.failedDlc?.join(', ') || '';
+            if (failed && failed!==lastFailure) note(tr(
+                'Не удалось прочитать '+failed+'. Проверьте DLC в Steam и перезапустите сервер.',
+                'Could not read '+failed+'. Check the DLC in Steam and restart the server.'));
+            lastFailure=failed;
             if (revision!==plan.revision) {
                 revision=plan.revision;
                 apply(plan.stops,!point);

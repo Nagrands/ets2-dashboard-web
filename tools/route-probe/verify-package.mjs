@@ -12,8 +12,8 @@ import {defs,fixture} from './fixtures.mjs';
 const original=resolve(process.argv[2]);
 const windows=process.platform==='win32';
 if (!windows) assert.ok(process.env.JAVA_HOME,'Set JAVA_HOME for a non-Windows JAR check');
-const temp=fs.mkdtempSync(join(fs.realpathSync.native(os.tmpdir()),'GPS тест '));
-const app=join(temp,'app'), game=join(temp,'game'), maps=join(app,'maps','ets2');
+const temp=fs.mkdtempSync(join(fs.realpathSync.native(os.tmpdir()),'GPS test '));
+const app=join(temp,'app'), game=join(temp,'Игра ETS2'), maps=join(app,'maps','ets2');
 const cache=join(maps,'network.local.json'), legacy=join(app,'network.local.json');
 const report=()=>JSON.parse(fs.readFileSync(join(maps,'report.json'),'utf8'));
 let child,base;
@@ -34,7 +34,7 @@ function copyPackage(source,destination) {
 async function waitFor(name,condition,timeout=75000) {
     const end=Date.now()+timeout;
     do {
-        if (child.exitCode!==null || child.signalCode) throw Error('Server exited during '+name);
+        if (child.exitCode!==null || child.signalCode) throw Error('Server exited during '+name+' ('+(child.exitCode ?? child.signalCode)+')');
         if (await condition()) return;
         await delay(500);
     } while (Date.now()<end);
@@ -66,7 +66,7 @@ async function start() {
     env.PATH=windows ? join(process.env.SystemRoot,'System32') : '/usr/bin:/bin';
     const exe=windows ? join(app,'ets2-dashboard-web.exe') : join(process.env.JAVA_HOME,'bin/java');
     if (!windows) args.unshift('-cp',join(app,'app/ets2-dashboard-web.jar'),'ets2painelweb.App');
-    child=spawn(exe,args,{cwd:app,windowsHide:true,env,stdio:'ignore'});
+    child=spawn(exe,args,{cwd:app,windowsHide:true,env,stdio:['ignore','inherit','inherit']});
     await once(child,'spawn');
     await waitFor('startup',async()=>{
         try { return (await api('plan')).ok; }
@@ -158,6 +158,11 @@ try {
     assert.equal((await (await api('map')).json()).legacy,undefined);
     assert.equal(fs.readFileSync(legacy,'utf8'),old);
     console.log('PASS legacy fallback and migration without modifying the original');
+} catch (error) {
+    const log=join(app,'ets2-dashboard-web.log');
+    if (fs.existsSync(log)) console.error(fs.readFileSync(log,'utf8').slice(-3000));
+    else console.error('Launcher exited before creating the application log');
+    throw error;
 } finally {
     await stop();
     fs.rmSync(temp,{recursive:true,force:true,maxRetries:5,retryDelay:300});

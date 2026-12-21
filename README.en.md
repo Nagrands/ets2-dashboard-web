@@ -311,7 +311,7 @@ For anyone who wants to create skins or integrate other programs:
 
 ## Building from source
 
-Requirements: **Windows 10/11 64-bit** and **JDK 21** (recommended: Eclipse Temurin). Maven is downloaded automatically by the wrapper (`mvnw.cmd`).
+Requirements: **Windows 10/11 64-bit** and **JDK 21** (recommended: Eclipse Temurin). Building the embedded RouteProbe also requires Git, Node.js 22 with npm and internet access. Maven is downloaded automatically by the wrapper (`mvnw.cmd`).
 
 ```
 build.bat
@@ -431,11 +431,15 @@ The [standalone Windows x64 probe](tools/route-probe/README.md) checks the ETS2 
 
 ### Route Advisor • experimental ETS2 panel
 
-Copy the RouteProbe 3 output `network.local.json` next to `ets2-dashboard-web.exe`, restart the server and open Route Advisor under modern dashboards. A matching job uses the city and company IDs. If no exact match is available, search by city token such as `berlin` or tap the road. Choose a destination or add a stop. Tap the summary to remove a stop. The crosshair follows the truck.
+Extract to a writable folder, launch `ets2-dashboard-web.exe` and open Route Advisor. The bundled offline RouteProbe locates ETS2 via the saved game path or Steam and builds `maps/ets2/network.local.json` in the background. The panel loads it automatically. No separate Node.js installation is needed.
+
+At startup the server checks archive sizes and modification times, generator version and map checksum. If a map is already open, updates take effect on the next launch. An existing `network.local.json` next to the EXE remains a fallback. On failure check the game path, folder permissions and `maps/ets2/report.json` if available. Restart to retry.
+
+A matching job uses the city and company IDs. If no exact match is available, search by city token such as `berlin` or tap the road. Choose a destination or add a stop. Tap the summary to remove a stop. The crosshair follows the truck.
 
 Server-loaded maps share stops until the server restarts. Use a trusted LAN since connected clients can read the map and change the route. Opening a local file instead enables independent viewing. Without the game, choose a starting point manually. RouteAdvisor.html works without the server or telemetry.
 
-Check positioning, rotation, interchanges and rerouting in ETS2. Speeds are estimates, ferries are excluded and some depots are disconnected. Perspective is schematic. Automatic map preparation is not yet available.
+Check positioning, rotation, interchanges and rerouting in ETS2. Speeds are estimates, ferries are excluded and some depots are disconnected. Perspective is schematic. Automatic preparation supports base ETS2 without DLC or mods, sector version 907.
 
 Near the route, the marker follows the route line using elevation and heading. At interchanges, the navigator considers recent movement and nearby roads. A sustained deviation restores the reported position and triggers rerouting.
 

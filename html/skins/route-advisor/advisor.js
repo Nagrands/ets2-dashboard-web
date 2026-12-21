@@ -232,7 +232,7 @@ export function mount(tr,prefs,host) {
     async function load(source,shared) {
         const token=++request;
         try {
-            const data=await source();
+            const data=await source(token);
             if (token!==request) return;
             const parsed=parse(data);
             net=parsed;
@@ -256,10 +256,26 @@ export function mount(tr,prefs,host) {
         if (file) load(async()=>JSON.parse(await file.text()),false);
     };
     if (host) {
-        load(async()=>{
-            const response=await fetch('/api/route/map',{headers});
-            if (!response.ok) throw Error();
-            return response.json();
+        load(async token=>{
+            while (token===request) {
+                const response=await fetch('/api/route/map',{headers});
+                if (token!==request) return;
+                if (response.status===200) return response.json();
+                if (response.status!==202) {
+                    $('#welcome h2').textContent=response.status===404
+                        ? tr('ETS2 не найдена','ETS2 not found')
+                        : tr('Карта недоступна','Map unavailable');
+                    $('#welcome p').textContent=tr(
+                        'Проверьте путь к ETS2 и права на запись в папку приложения. Перезапустите сервер или выберите network.local.json.',
+                        'Check the ETS2 path and write access to the application folder. Restart the server or select network.local.json.');
+                    throw Error();
+                }
+                $('#welcome h2').textContent=tr('Подготовка карты ETS2','Preparing the ETS2 map');
+                $('#welcome p').textContent=tr('RouteProbe проверяет файлы игры. Карта откроется автоматически.',
+                    'RouteProbe is checking game files. The map will open automatically.');
+                welcome();
+                await new Promise(resolve=>setTimeout(resolve,1500));
+            }
         },true);
         setInterval(()=>sync(),2000);
     }

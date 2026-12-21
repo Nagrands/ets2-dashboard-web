@@ -24,9 +24,12 @@ public final class ApplicationRuntime implements AutoCloseable {
         broadcast = new TelemetryBroadcaster(config, source);
     }
 
-    public synchronized void start(int port) {
+    public synchronized void start(int port) { start(port, null); }
+
+    public synchronized void start(int port, String game) {
         if (closed) throw new IllegalStateException("Runtime already closed");
         try {
+            web.prepareMap(game);
             web.start(port);
             broadcast.start();
         } catch (RuntimeException failure) {

@@ -42,6 +42,13 @@ copy /y README.md dist\ets2-dashboard-web\ >nul
 copy /y README.en.md dist\ets2-dashboard-web\ >nul
 copy /y LICENSE dist\ets2-dashboard-web\ >nul
 
+mkdir target\route-deps || goto erro
+copy /y tools\route-probe\package*.json target\route-deps\ >nul || goto erro
+call npm ci --prefix target\route-deps --ignore-scripts --no-audit --no-fund
+if errorlevel 1 goto erro
+node tools\route-probe\package.mjs dist\ets2-dashboard-web\route-probe
+if errorlevel 1 goto erro
+
 echo [5/5] Creating ZIP archive...
 if not exist download mkdir download
 if exist download\ets2-dashboard-web-windows-x64.zip del download\ets2-dashboard-web-windows-x64.zip

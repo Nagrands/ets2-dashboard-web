@@ -90,9 +90,12 @@ module.exports.syncTest = async (browser,origin) => {
                 speak:msg=>window.spoken.push(msg.text),cancel(){},addEventListener(){}
             }});
         });
-        await page.route('**/api/route/map', r=>r.fulfill({json:network}));
+        let polls=0;
+        await page.route('**/api/route/map', r=>r.fulfill(++polls===1 ? {status:202,body:''} : {json:network}));
         await page.route('**/api/ets2/telemetry*', r=>r.fulfill({json:telemetry}));
         await page.goto(origin+'/dashboard-host.html?skin=route-advisor');
+        await page.waitForSelector('#welcome h2:has-text("Подготовка карты ETS2")');
+        await page.waitForSelector('#welcome',{state:'hidden'});
         await page.waitForSelector('#pace');
     }
     const [first,second]=pages;

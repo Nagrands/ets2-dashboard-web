@@ -68,6 +68,7 @@ jobs:
           $app = 'verified/ets2-dashboard-web'
           foreach ($file in @('ets2-dashboard-web.exe','runtime/bin/server/jvm.dll',
               'app/ets2-dashboard-web.jar','config/keys.json','config/app.properties',
+              'route-probe/node.exe','route-probe/probe.cjs','route-probe/NODE-LICENSE',
               'plugins/ets2-telemetry-server.dll','html/index.html','html/scripts/language.js',
               'html/scripts/telemetry/transport.js','html/scripts/telemetry/frame.js',
               'html/scripts/telemetry/bindings.js','html/scripts/cluster/units.js',
@@ -75,6 +76,7 @@ jobs:
               'html/skins/modern/dashboard.js','README.md','README.en.md','LICENSE')) {
             if (!(Test-Path "$app/$file" -PathType Leaf)) { throw "Missing $file" }
           }
+          if (Get-ChildItem $app -Recurse -Filter network.local.json) { throw 'Private map in archive' }
           $configFiles = @(Get-ChildItem -LiteralPath "$app/config" -Force | ForEach-Object Name)
           if (Compare-Object @('app.properties','keys.json') $configFiles) { throw 'Unexpected config contents' }
           Get-ChildItem html/skins/*/config.json | ForEach-Object {

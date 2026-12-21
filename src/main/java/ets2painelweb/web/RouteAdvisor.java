@@ -15,21 +15,23 @@ import java.util.Map;
 /** One in-memory itinerary per game server. No user-supplied filesystem paths. */
 final class RouteAdvisor {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private final Path network;
+    private final RouteMaps maps;
     private long revision;
     private String speaker = "", preferred = "";
     private long expires, preferredUntil;
     private List<String> stops = List.of();
 
-    RouteAdvisor(Path network) {
-        this.network = network;
+    RouteAdvisor(RouteMaps maps) {
+        this.maps = maps;
     }
 
     void register(Javalin app) {
         app.get("/api/route/map", ctx -> {
             if (!allowed(ctx)) return;
-            if (!Files.isRegularFile(network, LinkOption.NOFOLLOW_LINKS)) {
-                ctx.status(404);
+            int status = maps.status();
+            Path network = maps.current();
+            if (network == null || !Files.isRegularFile(network, LinkOption.NOFOLLOW_LINKS)) {
+                ctx.status(status == 200 ? 404 : status);
                 return;
             }
             ctx.contentType("application/json").result(Files.newInputStream(network));

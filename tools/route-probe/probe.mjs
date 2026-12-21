@@ -71,7 +71,7 @@ function collect(source,folder) {
         (_, v) => typeof v === 'bigint' ? v.toString(16) : v);
     fs.writeFileSync('network.local.json', data);
     report.cacheBytes = Buffer.byteLength(data);
-    preview(connected, companies, coords, route);
+    if (!process.argv.includes('--embedded')) preview(connected, companies, coords, route);
     report.status = report.decoded === report.sectors && connected.length === roads.length &&
         report.matchedCompanies === companies.length ? 'DECODED' : 'PARTIAL';
 }

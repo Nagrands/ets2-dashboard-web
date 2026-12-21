@@ -28,6 +28,7 @@ import java.util.Map;
 
 public final class WebServer implements AutoCloseable {
 
+    private final RouteMaps maps;
     private static final Logger LOG = LoggerFactory.getLogger(WebServer.class);
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -76,6 +77,7 @@ public final class WebServer implements AutoCloseable {
     public WebServer(Path htmlDir, TelemetryJsonSource telemetry, GameKeyPressService keys, String version,
                      IntSupplier rate) {
         this.htmlDir = htmlDir.toAbsolutePath().normalize();
+        this.maps = new RouteMaps(this.htmlDir.getParent());
         this.sampler = new TelemetrySampler(telemetry::currentJson, rate);
         this.keys = keys;
         this.version = version;
@@ -96,6 +98,8 @@ public final class WebServer implements AutoCloseable {
         return app;
     }
 
+    public void prepareMap(String game) { maps.start(game); }
+
     public void start(int port) {
         app.start(port);
         LOG.info(tr("Сервер слушает порт {}", "Listening on port {}"), port);
@@ -103,7 +107,7 @@ public final class WebServer implements AutoCloseable {
 
     @Override
     public void close() {
-        try { app.stop(); } finally { sampler.close(); }
+        try { app.stop(); } finally { maps.close(); sampler.close(); }
     }
 
     private void registerRoutes() {
@@ -112,7 +116,7 @@ public final class WebServer implements AutoCloseable {
 
         registerTelemetry();
         registerCommands();
-        new RouteAdvisor(htmlDir.resolveSibling("network.local.json")).register(app);
+        new RouteAdvisor(maps).register(app);
         app.get("/api/<path>", ctx -> {
             ctx.status(HttpStatus.NOT_FOUND).contentType("application/json")
                     .json(java.util.Map.of("ok", false, "erro", tr("Неизвестный маршрут", "Invalid route")));

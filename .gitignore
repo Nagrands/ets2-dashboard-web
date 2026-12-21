@@ -27,3 +27,4 @@ node_modules/
 # Local Route Advisor data
 /network.local.json
 /overview.local.svg
+/maps/ets2/

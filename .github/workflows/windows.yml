@@ -111,7 +111,11 @@ jobs:
       actions: read
       contents: write
     steps:
-      - name: Publish the verified Windows ZIP with generated release notes
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/releases
+      - name: Publish the verified Windows ZIP with release notes
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -136,4 +140,8 @@ jobs:
           # A deleted or moved tag must never receive a stale build on a rerun.
           ref=$(jq -rn --arg tag "$tag" '$tag | @uri')
           test "$(gh api "repos/$GH_REPO/commits/$ref" --jq .sha)" = "$GITHUB_SHA"
-          gh release create --verify-tag --generate-notes --title "ETS2 Dashboard Web $tag" -- "$tag" "$file"
+          notes=(--generate-notes)
+          if [[ "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ && -s ".github/releases/$tag.md" ]]; then
+            notes=(--notes-file ".github/releases/$tag.md")
+          fi
+          gh release create --verify-tag "${notes[@]}" --title "ETS2 Dashboard Web $tag" -- "$tag" "$file"

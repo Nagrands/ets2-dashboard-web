@@ -16,13 +16,18 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.LoggerFactory;
 
-/** One offline preparation per application launch. Keep a single graph for all connected clients. */
+/** A single worker checks local archives, builds offline and publishes between trips. */
 final class RouteMaps implements AutoCloseable {
     private static final String FILE = "network.local.json";
     private static final ObjectMapper JSON = new ObjectMapper();
     private final Path directory, legacy, probe;
     private final Generator generator;
+    private final long pollMillis, quietMillis, retryMillis;
     private Thread worker;
+    private boolean active;
+    private volatile boolean waiting;
+    private volatile String version = java.util.UUID.randomUUID().toString();
+    private String cachedKey;
     private Path served;
     private volatile boolean verified, legacyReady;
     private volatile List<String> failedDlc = List.of();
@@ -32,9 +37,16 @@ final class RouteMaps implements AutoCloseable {
         void run(Path probe, Path game, Path work) throws Exception;
     }
 
-    RouteMaps(Path root) { this(root, RouteMaps::generate); }
+    RouteMaps(Path root) { this(root, RouteMaps::generate, 5000, 30000, 120000); }
 
     RouteMaps(Path root, Generator generator) {
+        this(root,generator,0,0,0);
+    }
+
+    RouteMaps(Path root, Generator generator, long pollMillis, long quietMillis, long retryMillis) {
+        this.pollMillis = pollMillis;
+        this.quietMillis = quietMillis;
+        this.retryMillis = retryMillis;
         directory = root.resolve("maps/ets2");
         legacy = root.resolve(FILE);
         probe = root.resolve("route-probe");
@@ -46,28 +58,100 @@ final class RouteMaps implements AutoCloseable {
         status = 202;
         worker = Thread.ofPlatform().daemon().name("ets2-map").start(() -> {
             try {
-                Path cache = directory.resolve(FILE), stamp = directory.resolve("version.txt");
-                String cachedKey = null;
-                if (Files.isRegularFile(cache, LinkOption.NOFOLLOW_LINKS) && Files.isRegularFile(stamp)) {
-                    String saved = Files.readString(stamp);
-                    String suffix = " " + digest(cache);
-                    if (saved.endsWith(suffix)) {
-                        cachedKey = saved.substring(0,saved.length()-suffix.length());
-                        verified = true;
-                    }
-                }
-                legacyReady = !verified && validLegacy();
-                Path game = locate(configured);
-                if (game == null) { status = 404; return; }
-                prepare(game, cachedKey);
-                status = 200;
+                watch(configured);
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
-            } catch (Exception failure) {
-                status = 503;
-                LoggerFactory.getLogger(RouteMaps.class).warn("RouteProbe", failure);
             }
         });
+    }
+
+    private void readCache() throws Exception {
+        Path cache = directory.resolve(FILE), stamp = directory.resolve("version.txt");
+        if (Files.isRegularFile(cache, LinkOption.NOFOLLOW_LINKS) && Files.isRegularFile(stamp)) {
+            String saved = Files.readString(stamp);
+            String suffix = " " + digest(cache);
+            if (saved.endsWith(suffix)) {
+                cachedKey = saved.substring(0,saved.length()-suffix.length());
+                verified = true;
+            }
+        }
+        legacyReady = !verified && validLegacy();
+    }
+
+    private void watch(String configured) throws InterruptedException {
+        String observed = null;
+        long changed = 0, retryAt = 0;
+        boolean initialized = false;
+        do {
+            boolean sampled = false;
+            try {
+                if (!initialized) {
+                    readCache();
+                    initialized = true;
+                }
+                Path game = locate(configured);
+                if (game == null) {
+                    observed = null;
+                    status = 404;
+                    continue;
+                }
+                if (steamWriting(game)) {
+                    status = 202;
+                    observed = null;
+                    waiting = false;
+                    continue;
+                }
+                String key = fingerprint(game);
+                sampled = true;
+                long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+                if (!key.equals(observed)) {
+                    observed = key;
+                    changed = now;
+                    retryAt = 0;
+                    waiting = false;
+                    failedDlc = List.of();
+                }
+                if (key.equals(cachedKey)) {
+                    status = 200;
+                    continue;
+                }
+                if (now < retryAt || (waiting && activeTrip())) continue;
+                status = 202;
+                if (now - changed < quietMillis) continue;
+                prepare(game,key);
+                status = 200;
+                if (!failedDlc.isEmpty()) retryAt = deadline();
+            } catch (InterruptedException stopped) {
+                throw stopped;
+            } catch (Exception failure) {
+                if (Thread.currentThread().isInterrupted()) return;
+                status = 503;
+                if (TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) >= retryAt)
+                    LoggerFactory.getLogger(RouteMaps.class).warn("RouteProbe", failure);
+                retryAt = deadline();
+                if (!sampled) observed = null;
+            }
+        } while (pause());
+    }
+
+    private boolean pause() throws InterruptedException {
+        if (pollMillis == 0) return false;
+        Thread.sleep(pollMillis);
+        return true;
+    }
+
+    private long deadline() {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) + retryMillis;
+    }
+
+    synchronized void activeTrip(boolean value) { active = value; }
+    private synchronized boolean activeTrip() { return active; }
+    String version() { return version; }
+    String state() {
+        if (status == 503 || status == 404) return "unavailable";
+        if (!failedDlc.isEmpty()) return "partial";
+        if (waiting) return "waiting";
+        return status == 202 ? "updating" : "ready";
     }
 
     private static Path locate(String configured) {
@@ -100,6 +184,15 @@ final class RouteMaps implements AutoCloseable {
         return HexFormat.of().formatHex(hash.digest());
     }
 
+    private static boolean steamWriting(Path game) throws IOException {
+        Path common = game.getParent();
+        if (common == null || common.getParent() == null || !"common".equalsIgnoreCase(common.getFileName().toString()))
+            return false;
+        Path staging = common.getParent().resolve("downloading/227300");
+        if (!Files.isDirectory(staging)) return false;
+        try (var files = Files.list(staging)) { return files.findAny().isPresent(); }
+    }
+
     private String fingerprint(Path game) throws Exception {
         var key = new StringBuilder(digest(probe.resolve("probe.cjs")));
         for (String file : new String[]{"base_map.scs","base.scs","base_share.scs","def.scs"}) {
@@ -120,17 +213,17 @@ final class RouteMaps implements AutoCloseable {
         return key.toString();
     }
 
-    private void prepare(Path game, String cachedKey) throws Exception {
-        String key = fingerprint(game);
-        Path cache = directory.resolve(FILE);
-        if (key.equals(cachedKey)) return;
+    private void prepare(Path game, String key) throws Exception {
         Files.createDirectories(directory);
         Path pending = directory.resolve("pending.json");
         Path pendingStamp = directory.resolve("pending.txt");
         if (Files.isRegularFile(pending, LinkOption.NOFOLLOW_LINKS) && Files.isRegularFile(pendingStamp)
                 && Files.readString(pendingStamp).equals(key + " " + digest(pending))) {
+            if (steamWriting(game) || !key.equals(fingerprint(game))) throw new IOException("Game changed before activation");
             synchronized (this) {
-                if (!cache.equals(served)) publish(pending, pendingStamp);
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+                waiting = active && served != null;
+                if (!waiting) publish(pending, pendingStamp, key);
             }
             return;
         }
@@ -155,14 +248,14 @@ final class RouteMaps implements AutoCloseable {
             if (!failures.isEmpty() && (verified || legacyReady)) return;
             String candidateKey = failures.isEmpty() ? key : "partial";
             Path version = Files.writeString(work.resolve("version.txt"), candidateKey + " " + digest(candidate));
-            if (!key.equals(fingerprint(game))) throw new IOException("Game changed during extraction");
+            if (steamWriting(game) || !key.equals(fingerprint(game))) throw new IOException("Game changed during extraction");
             synchronized (this) {
                 if (Thread.currentThread().isInterrupted()) return;
-                // Defer replacing a graph already in use until the next launch.
-                if (cache.equals(served)) {
+                waiting = active && served != null;
+                if (waiting) {
                     replace(candidate, pending);
                     replace(version, pendingStamp);
-                } else publish(candidate, version);
+                } else publish(candidate, version, candidateKey);
             }
         } finally {
             Path report = work.resolve("report.json");
@@ -185,10 +278,13 @@ final class RouteMaps implements AutoCloseable {
         Files.move(from, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    private void publish(Path candidate, Path stamp) throws IOException {
+    private void publish(Path candidate, Path stamp, String key) throws IOException {
         replace(candidate, directory.resolve(FILE));
         verified = true;
+        served = directory.resolve(FILE);
+        version = java.util.UUID.randomUUID().toString();
         replace(stamp, directory.resolve("version.txt"));
+        cachedKey = key;
     }
 
     static void validate(Path file) throws IOException {

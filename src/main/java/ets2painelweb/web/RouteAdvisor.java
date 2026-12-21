@@ -17,6 +17,7 @@ final class RouteAdvisor {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final RouteMaps maps;
     private long revision;
+    private boolean delivery;
     private String speaker = "", preferred = "";
     private long expires, preferredUntil;
     private List<String> stops = List.of();
@@ -28,13 +29,15 @@ final class RouteAdvisor {
     void register(Javalin app) {
         app.get("/api/route/map", ctx -> {
             if (!allowed(ctx)) return;
-            int status = maps.status();
-            Path network = maps.current();
-            if (network == null || !Files.isRegularFile(network, LinkOption.NOFOLLOW_LINKS)) {
-                ctx.status(status == 200 ? 404 : status);
-                return;
+            synchronized (maps) {
+                Path network = maps.current();
+                if (network == null || !Files.isRegularFile(network, LinkOption.NOFOLLOW_LINKS)) {
+                    ctx.status(maps.status() == 200 ? 404 : maps.status());
+                    return;
+                }
+                ctx.header("X-Map-Version",maps.version());
+                ctx.contentType("application/json").result(Files.newInputStream(network));
             }
-            ctx.contentType("application/json").result(Files.newInputStream(network));
         });
         app.post("/api/route/voice", ctx -> {
             if (allowed(ctx)) voice(ctx);
@@ -87,7 +90,8 @@ final class RouteAdvisor {
     }
 
     private synchronized void read(Context ctx) {
-        ctx.json(Map.of("revision",revision,"stops",stops,"failedDlc",maps.failedDlc()));
+        ctx.json(Map.of("revision",revision,"stops",stops,"failedDlc",maps.failedDlc(),
+                "mapVersion",maps.version(),"mapState",maps.state(),"delivery",delivery));
     }
 
     private synchronized void update(Context ctx) throws IOException {
@@ -108,11 +112,16 @@ final class RouteAdvisor {
             }
             next.add(item.asText());
         }
-        if (body.path("revision").asLong() != revision) {
-            ctx.status(409);
-        } else {
-            stops = List.copyOf(next);
-            revision++;
+        synchronized (maps) {
+            if (body.path("revision").asLong() != revision ||
+                    (body.hasNonNull("mapVersion") && !maps.version().equals(body.path("mapVersion").asText()))) {
+                ctx.status(409);
+            } else {
+                stops = List.copyOf(next);
+                delivery = !stops.isEmpty() && body.path("delivery").asBoolean(false);
+                maps.activeTrip(!stops.isEmpty());
+                revision++;
+            }
         }
         read(ctx);
     }

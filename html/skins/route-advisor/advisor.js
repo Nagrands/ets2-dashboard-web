@@ -31,7 +31,7 @@ export function mount(tr,prefs,host) {
     const dialog=$('dialog'), search=$('dialog input'), footer=$('footer');
     const headers={'X-Dashboard':'1'};
     let net, online=false, revision=-1, stops=[], start, point, current, job='', light=false;
-    let lastFailure='';
+    let lastFailure='', mapVersion=null, mapState='', delivery=false, finished=false;
     let manual=false, request=0, toast, pending=false, lastCheck=0, offSince=0;
     const map=mapView($('canvas'),id=>id ? choose(id) : note(tr('Выберите точку ближе к дороге','Choose a point closer to a road')));
     const name=id=>net.names.get(id) || tr('Точка на карте','Map point');
@@ -114,7 +114,7 @@ export function mount(tr,prefs,host) {
     function choose(id) {
         search.hidden=true;
         const rows=[[tr('Ехать сюда','Go here')+' · '+name(id),()=>save([id])]];
-        if (stops.length) rows.push([tr('Добавить остановку','Add stop'),()=>save([...stops.slice(0,-1),id,stops.at(-1)])]);
+        if (stops.length) rows.push([tr('Добавить остановку','Add stop'),()=>save([...stops.slice(0,-1),id,stops.at(-1)],delivery)]);
         if (!point) rows.push([tr('Начать отсюда','Start here'),()=>{start=id;calculate(true); }]);
         menu(rows);
     }
@@ -134,7 +134,7 @@ export function mount(tr,prefs,host) {
     $('footer div').onclick=()=>{
         if (!stops.length) return;
         search.hidden=true;
-        menu(stops.map((id,i)=>[(i+1)+'. '+name(id)+tr(' · Убрать',' · Remove'),()=>save(stops.filter((_,k)=>k!==i))]));
+        menu(stops.map((id,i)=>[(i+1)+'. '+name(id)+tr(' · Убрать',' · Remove'),()=>save(stops.filter((_,k)=>k!==i),delivery && i!==stops.length-1)]));
     };
     function nearest() {
         if (!point) return start;
@@ -205,23 +205,40 @@ export function mount(tr,prefs,host) {
         stops=next;
         calculate(fit);
     }
-    async function sync(next) {
+    async function sync(next,forDelivery=false) {
         if (!online || pending) return;
         pending=true;
         const token=request;
         try {
             const response=await fetch('/api/route/plan',{headers,...(next?{method:'POST',
-                body:JSON.stringify({revision,stops:next})}:{})});
+                body:JSON.stringify({revision,stops:next,mapVersion,delivery:forDelivery})}:{})});
             if (token!==request) return;
             if (!response.ok && response.status!==409) throw Error();
             const plan=await response.json();
             if (token!==request) return;
+            if (mapVersion && plan.mapVersion && mapVersion!==plan.mapVersion) {
+                // Release the plan request before the replacement map requests its itinerary.
+                pending=false;
+                online=false;
+                load(serverMap,true);
+                return;
+            }
+            if (mapState!==plan.mapState) {
+                mapState=plan.mapState;
+                if (mapState==='updating') note(tr('Карта обновляется. Пока используется прежняя версия.',
+                    'Updating the map. The previous version is still in use.'));
+                if (mapState==='waiting') note(tr('Новая карта откроется после завершения маршрута.',
+                    'The new map will open when the route ends.'));
+                if (mapState==='unavailable') note(tr('Не удалось обновить карту. Повторим автоматически.',
+                    'Map update failed. The server will retry automatically.'));
+            }
             const failed=plan.failedDlc?.join(', ') || '';
             if (failed && failed!==lastFailure) note(tr(
-                'Не удалось прочитать '+failed+'. Проверьте DLC в Steam и перезапустите сервер.',
-                'Could not read '+failed+'. Check the DLC in Steam and restart the server.'));
+                'Не удалось прочитать '+failed+'. Проверьте DLC в Steam. Повторим автоматически.',
+                'Could not read '+failed+'. Check the DLC in Steam. The server will retry automatically.'));
             lastFailure=failed;
             if (revision!==plan.revision) {
+                delivery=!!plan.delivery;
                 revision=plan.revision;
                 apply(plan.stops,!point);
             }
@@ -229,10 +246,11 @@ export function mount(tr,prefs,host) {
         } catch { note(tr('Нет связи с сервером маршрута','Route server unavailable')); }
         finally { pending=false; }
     }
-    function save(next) {
+    function save(next,forDelivery=false) {
         if (next.length>32) return note(tr('До 32 точек','Up to 32 points'));
         manual=next.length>0;
-        if (online) return pending?note(tr('Обновление, повторите выбор','Updating, retry selection')):sync(next);
+        if (online) return pending?note(tr('Обновление, повторите выбор','Updating, retry selection')):sync(next,forDelivery);
+        delivery=forDelivery;
         apply(next,!point);
     }
     async function load(source,shared) {
@@ -243,7 +261,8 @@ export function mount(tr,prefs,host) {
             const parsed=parse(data);
             net=parsed;
             voice.share(shared);
-            online=shared; revision=-1; job=''; manual=false;
+            online=shared; revision=-1; delivery=false; manual=false;
+            if (!shared) { job=''; mapVersion=null; }
             start=net.sample?.[0]?.[0] || net.depots[0]?.ids[0];
             map.load(net);
             $('#welcome').hidden=true;
@@ -261,28 +280,42 @@ export function mount(tr,prefs,host) {
         const file=input.files[0]; input.value='';
         if (file) load(async()=>JSON.parse(await file.text()),false);
     };
-    if (host) {
-        load(async token=>{
-            while (token===request) {
-                const response=await fetch('/api/route/map',{headers});
+    async function serverMap(token) {
+        while (token===request) {
+            let response;
+            try { response=await fetch('/api/route/map',{headers}); }
+            catch {
                 if (token!==request) return;
-                if (response.status===200) return response.json();
-                if (response.status!==202) {
-                    $('#welcome h2').textContent=response.status===404
-                        ? tr('ETS2 не найдена','ETS2 not found')
-                        : tr('Карта недоступна','Map unavailable');
-                    $('#welcome p').textContent=tr(
-                        'Проверьте путь к ETS2 и права на запись в папку приложения. Перезапустите сервер или выберите network.local.json.',
-                        'Check the ETS2 path and write access to the application folder. Restart the server or select network.local.json.');
-                    throw Error();
-                }
-                $('#welcome h2').textContent=tr('Подготовка карты ETS2','Preparing the ETS2 map');
-                $('#welcome p').textContent=tr('RouteProbe проверяет файлы игры. Карта откроется автоматически.',
-                    'RouteProbe is checking game files. The map will open automatically.');
-                welcome();
-                await new Promise(resolve=>setTimeout(resolve,1500));
+                if (!net) welcome();
+                await new Promise(resolve=>setTimeout(resolve,3000));
+                continue;
             }
-        },true);
+            if (token!==request) return;
+            if (response.status===200) {
+                const data=await response.json();
+                if (token===request) mapVersion=response.headers.get('X-Map-Version');
+                return data;
+            }
+            if (response.status!==202) {
+                $('#welcome h2').textContent=response.status===404
+                    ? tr('ETS2 не найдена','ETS2 not found')
+                    : tr('Карта недоступна','Map unavailable');
+                $('#welcome p').textContent=tr(
+                    'Проверьте путь к ETS2 и права на запись в папку приложения. Повторим автоматически. Можно выбрать network.local.json.',
+                    'Check the ETS2 path and write access to the application folder. Retrying automatically. You can also select network.local.json.');
+                if (!net) welcome();
+                await new Promise(resolve=>setTimeout(resolve,10000));
+                continue;
+            }
+            $('#welcome h2').textContent=tr('Подготовка карты ETS2','Preparing the ETS2 map');
+            $('#welcome p').textContent=tr('RouteProbe проверяет файлы игры. Карта откроется автоматически.',
+                'RouteProbe is checking game files. The map will open automatically.');
+            welcome();
+            await new Promise(resolve=>setTimeout(resolve,1500));
+        }
+    }
+    if (host) {
+        load(serverMap,true);
         setInterval(()=>sync(),2000);
     }
     return data=>{
@@ -312,19 +345,25 @@ export function mount(tr,prefs,host) {
         }
         if (first) { map.follow(); calculate(); }
         if (performance.now()-lastUpdate>180) { lastUpdate=performance.now(); guide(); }
+        const event=data.jobEvent?.jobDelivered || data.jobEvent?.jobCancelled;
+        if (delivery && event) finished=true;
         if ((online && revision<0) || pending) return;
+        if (finished) {
+            if (delivery && stops.length) return save([]);
+            finished=false;
+        }
         const key=order.destinationCityId && order.destinationCompanyId ?
             order.destinationCityId+'/'+order.destinationCompanyId:'';
-        if (job!==key) {
+        if (!event && job!==key) {
             job=key;
             const matches=net.depots.filter(d=>d.city+'/'+d.company===job);
             if (job && matches.length===1 && !stops.includes(matches[0].ids[0])) {
                 const end=matches[0].ids[0];
-                if (!manual && !stops.length) save([end]);
+                if (!manual && !stops.length) save([end],true);
                 else {
                     search.hidden=true;
-                    menu([[tr('Новый заказ','New job')+' · '+depotName(matches[0]),()=>save([end])],
-                        [tr('Сохранить остановки','Keep stops'),()=>save([...stops.slice(0,-1),end])],
+                    menu([[tr('Новый заказ','New job')+' · '+depotName(matches[0]),()=>save([end],true)],
+                        [tr('Сохранить остановки','Keep stops'),()=>save([...stops.slice(0,-1),end],true)],
                         [tr('Оставить маршрут','Keep route'),()=>{}]]);
                 }
             } else if (job && matches.length!==1) note(tr('Уточните склад на карте','Select the depot on the map'));
@@ -334,7 +373,8 @@ export function mount(tr,prefs,host) {
         lastCheck=now;
         const [x,y,z]=net.nodes.get(stops[0]);
         if (Math.hypot(x-point[0],y-point[1])<12 && Math.abs(z-point[2])<4) {
-            if (stops.length>1) return save(stops.slice(1));
+            if (stops.length>1) return save(stops.slice(1),delivery);
+            if (!delivery && online) return save([]);
             current=null;
             $('#turn').hidden=true;
             voice.cancel();

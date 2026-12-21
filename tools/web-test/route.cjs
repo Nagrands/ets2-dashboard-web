@@ -39,15 +39,25 @@ async function test(page,lang) {
     assert.equal(await page.locator('#advisor footer').isVisible(),false);
     if (!process.env.PREVIEWS) {
         const map='**/api/route/map', plan='**/api/route/plan';
-        const serveMap=r=>r.fulfill({json:data});
-        const servePlan=r=>r.fulfill({json:{revision:0,stops:[],failedDlc:['dlc_east.scs']}});
+        let mapVersion='first', downloads=0;
+        const serveMap=r=>{
+            downloads++;
+            return r.fulfill({headers:{'X-Map-Version':mapVersion},json:data});
+        };
+        const servePlan=r=>r.fulfill({json:{revision:0,mapVersion,
+            stops:mapVersion==='first'?[]:[data.depots[1].ids[0]],
+            failedDlc:mapVersion==='first'?['dlc_east.scs']:[]}});
         await page.route(map,serveMap);
         await page.route(plan,servePlan);
         await page.reload();
         await page.waitForSelector('#advisor output:visible');
         const warning=await page.textContent('#advisor output');
         assert.match(warning,/dlc_east[.]scs/);
-        assert.match(warning,lang==='en'?/restart the server/:/перезапустите сервер/);
+        assert.match(warning,lang==='en'?/retry automatically/:/Повторим автоматически/);
+        mapVersion='second';
+        await page.waitForSelector('#advisor footer');
+        assert.match(await page.textContent('#advisor footer strong'),/Hamburg/);
+        assert.equal(downloads,2);
         await page.unroute(map,serveMap);
         await page.unroute(plan,servePlan);
     }
@@ -141,7 +151,15 @@ module.exports.syncTest = async (browser,origin) => {
     await second.close();
     await first.waitForSelector('#sound.active',{timeout:9500});
     await first.waitForFunction(()=>window.spoken.length===1);
-    await first.click('#clear');
+    const [tx,ty,tz]=new Map(network.nodes).get(network.depots[1].ids[0]);
+    telemetry.truck.placement={x:tx,y:tz,z:ty,heading:0};
+    await first.waitForSelector('#advisor footer',{state:'hidden'});
+    telemetry.job.destinationCityId='hamburg';
+    telemetry.job.destinationCompanyId='cargo';
+    await first.waitForSelector('#advisor footer');
+    await first.waitForTimeout(800);
+    assert.ok(await first.locator('#advisor footer').isVisible()); // still awaiting delivery
+    telemetry.jobEvent={jobDelivered:true};
     await first.waitForSelector('#advisor footer',{state:'hidden'});
     assert.deepEqual(errors,[]);
 };

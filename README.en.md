@@ -433,13 +433,17 @@ The [standalone Windows x64 probe](tools/route-probe/README.md) checks the ETS2 
 
 Extract to a writable folder, launch `ets2-dashboard-web.exe` and open Route Advisor. The bundled offline RouteProbe locates ETS2 via the saved game path or Steam and builds `maps/ets2/network.local.json` in the background. The panel loads it automatically. No separate Node.js installation is needed.
 
-At startup the server checks archive sizes and modification times, generator version and map checksum. If a map is already open, updates take effect on the next launch. An existing `network.local.json` next to the EXE remains a fallback. On failure check the game path, folder permissions and `maps/ets2/report.json` if available. Restart to retry.
+At startup the server checks archive sizes and modification times, generator version and map checksum. It then checks the files every five seconds. Before building, it waits for the Steam download folder for ETS2 to clear and for 30 seconds without changes. If the files change during generation, the server discards the result and tries again.
+
+The previous map stays available during an update. Open panels automatically load the new map when the shared trip ends. Reach the final stop for a manual route, deliver or cancel the job for an order, or clear the route manually. Disconnects and intermediate stops do not end a trip.
+
+An existing `network.local.json` next to the EXE remains a fallback. On failure check the game path, folder permissions and `maps/ets2/report.json` if available. The server retries a failed build after two minutes.
 
 A matching job uses the city and company IDs. If no exact match is available, search by city token such as `berlin` or tap the road. Choose a destination or add a stop. Tap the summary to remove a stop. The crosshair follows the truck.
 
 At startup the bundled RouteProbe reads known DLC archives from the ETS2 directory. Border roads and junctions can require two regions. Unknown restrictions exclude a segment from routing. Availability is inferred from files. The active game profile is not checked. DLC support has been tested with synthetic data only.
 
-In `maps/ets2/report.json`, `dlc.loaded` lists included archives and `dlc.failed` lists errors. If a DLC is damaged, the first build uses the available network. Any existing working map is retained and may show outdated roads. Verify game files in Steam and restart the application to retry.
+In `maps/ets2/report.json`, `dlc.loaded` lists included archives and `dlc.failed` lists errors. If a DLC is damaged, the first build uses the available network. Any existing working map is retained and may show outdated roads. Verify game files in Steam. The server retries automatically.
 
 Server-loaded maps share stops until the server restarts. Use a trusted LAN since connected clients can read the map and change the route. Opening a local file instead enables independent viewing. Without the game, choose a starting point manually. RouteAdvisor.html works without the server or telemetry.
 

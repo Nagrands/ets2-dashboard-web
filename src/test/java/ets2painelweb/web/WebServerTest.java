@@ -136,6 +136,9 @@ class WebServerTest {
             }
             var plan = java.net.http.HttpRequest.newBuilder(java.net.URI.create(base+"plan"))
                     .header("X-Dashboard","1");
+            var staleMap = plan.POST(java.net.http.HttpRequest.BodyPublishers.ofString(
+                    "{\"revision\":0,\"stops\":[\"a1\"],\"mapVersion\":\"obsolete\"}")).build();
+            assertEquals(409,client.send(staleMap,response).statusCode());
             var set = plan.POST(java.net.http.HttpRequest.BodyPublishers.ofString(
                     "{\"revision\":0,\"stops\":[\"a1\",\"b2\"]}")).build();
             assertEquals(200,client.send(set,response).statusCode());

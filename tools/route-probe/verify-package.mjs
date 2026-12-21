@@ -12,11 +12,24 @@ import {defs,fixture} from './fixtures.mjs';
 const original=resolve(process.argv[2]);
 const windows=process.platform==='win32';
 if (!windows) assert.ok(process.env.JAVA_HOME,'Set JAVA_HOME for a non-Windows JAR check');
-const temp=fs.mkdtempSync(join(os.tmpdir(),'GPS тест '));
+const temp=fs.mkdtempSync(join(fs.realpathSync.native(os.tmpdir()),'GPS тест '));
 const app=join(temp,'app'), game=join(temp,'game'), maps=join(app,'maps','ets2');
 const cache=join(maps,'network.local.json'), legacy=join(app,'network.local.json');
 const report=()=>JSON.parse(fs.readFileSync(join(maps,'report.json'),'utf8'));
 let child,base;
+
+function copyPackage(source,destination) {
+    fs.mkdirSync(destination);
+    for (const entry of fs.readdirSync(source,{withFileTypes:true})) {
+        const from=join(source,entry.name), to=join(destination,entry.name);
+        if (entry.isDirectory()) copyPackage(from,to);
+        else {
+            assert(entry.isFile(),'Unexpected package entry: '+entry.name);
+            fs.copyFileSync(from,to);
+            assert.equal(fs.statSync(to).size,fs.statSync(from).size,entry.name);
+        }
+    }
+}
 
 async function waitFor(name,condition,timeout=75000) {
     const end=Date.now()+timeout;
@@ -70,7 +83,11 @@ async function stop() {
 try {
     for (const item of ['maps','network.local.json','config/settings.json','report.json'])
         assert(!fs.existsSync(join(original,item)),'Unexpected local data: '+item);
-    fs.cpSync(original,app,{recursive:true});
+    copyPackage(original,app);
+    for (const file of ['config/app.properties','config/keys.json','app/ets2-dashboard-web.jar',
+            'ets2-dashboard-web.exe','route-probe/node.exe','route-probe/probe.cjs'])
+        assert(fs.statSync(join(app,file)).isFile(),file);
+    console.log('PASS isolated distribution copy');
     if (!windows) {
         // Only the Windows runner executes the shipped PE binaries.
         const node=join(app,'route-probe/node.exe');

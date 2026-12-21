@@ -278,7 +278,7 @@ final class RouteMaps implements AutoCloseable, MapControl {
             synchronized (this) {
                 if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
                 if (queued) return;
-                waiting = active && served != null;
+                waiting = active && (verified || legacyReady);
                 if (!waiting) publish(pending, pendingStamp, key);
             }
             return;
@@ -309,7 +309,7 @@ final class RouteMaps implements AutoCloseable, MapControl {
             if (steamWriting(game) || !key.equals(fingerprint(game))) throw new IOException("Game changed during extraction");
             synchronized (this) {
                 if (queued || Thread.currentThread().isInterrupted()) return;
-                waiting = active && served != null;
+                waiting = active && (verified || legacyReady);
                 if (waiting) {
                     replace(candidate, pending);
                     replace(version, pendingStamp);

@@ -80,6 +80,22 @@ class RouteMapsTest {
         }
     }
 
+    @Test void restoredTripHoldsCachedMapBeforeFirstDownload() throws Exception {
+        setup();
+        finish(new RouteMaps(home,(p,g,w) -> result(w,GRAPH)),200);
+        try (var maps = new RouteMaps(home,(p,g,w) -> result(w,GRAPH.replace("test","next")),10,30,120)) {
+            maps.start(home.toString());
+            await(() -> maps.status()==200);
+            maps.activeTrip(true);
+            Files.writeString(home.resolve("dlc_balt.scs"), "installed");
+            await(() -> maps.state().equals("waiting"));
+            assertEquals(GRAPH,Files.readString(maps.current()));
+            maps.activeTrip(false);
+            await(() -> maps.state().equals("ready"));
+            assertTrue(Files.readString(maps.current()).contains("next"));
+        }
+    }
+
     @Test void manualBuildWaitsForTripEvenWithUnchangedArchives() throws Exception {
         setup();
         var count = new AtomicInteger();

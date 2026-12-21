@@ -86,6 +86,13 @@ jobs:
             }
           }
           Get-FileHash $zip
+      - name: Test packaged EXE and offline map lifecycle
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $app = 'verified/ets2-dashboard-web'
+          & "$app/route-probe/node.exe" tools/route-probe/verify-package.mjs $app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       # Actions packages the verified directory once so the download contains the app directly.
       - id: archive
         uses: actions/upload-artifact@v7

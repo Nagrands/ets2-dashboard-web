@@ -4,8 +4,8 @@ import {navigationVoice} from './voice.js';
 import {mapView} from './map.js';
 
 const title = name => name.replaceAll('_',' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
-const depotName = d => title(d.city)+' · '+title(d.company);
-function parse(data) {
+const originalName = d => title(d.city)+' · '+title(d.company);
+function parse(data,lang) {
     if (data.format!==3 || !data.edges?.length) throw Error('format');
     const nodes=new Map(data.nodes), adj=new Map(),vertices=new Set(),labels=new Map(),names=new Map();
     for (const edge of data.edges) {
@@ -19,16 +19,49 @@ function parse(data) {
             !nodes.get(id).every(Number.isFinite)) throw Error('vertex');
     }
     const depots=data.depots.filter(d=>d.ids.length && d.ids.every(k=>vertices.has(k)));
-    for (const d of depots) {
-        labels.set(title(d.city),nodes.get(d.ids[0]));
-        for (const k of d.ids) names.set(k,depotName(d));
+    const display=(entry,live,id)=>{
+        for (const value of [entry?.[lang],live,entry?.original])
+            if (typeof value==='string' && value.trim() && !value.startsWith('@@')) return value;
+        return title(id);
+    };
+    function rename(order={}) {
+        labels.clear();
+        for (const d of depots) {
+            const city=display(data.names?.cities?.[d.city],
+                d.city===order.destinationCityId && order.destinationCity,d.city);
+            const company=display(data.names?.companies?.[d.company],
+                d.company===order.destinationCompanyId && order.destinationCompany,d.company);
+            labels.set(city,nodes.get(d.ids[0]));
+            d.caption=city+' · '+company;
+            for (const k of d.ids) names.set(k,d.caption);
+        }
     }
-    return {nearby:roadLookup(data.edges,nodes),roadCount:data.roads?.length??Infinity,nodes,adj,vertices,labels,names,depots,edges:data.edges,sample:data.sample};
+    rename();
+    return {rename,nearby:roadLookup(data.edges,nodes),roadCount:data.roads?.length??Infinity,nodes,adj,vertices,labels,names,depots,edges:data.edges,sample:data.sample};
 }
 
 export function mount(tr,prefs,host) {
     const root=document.querySelector('#advisor'), $=s=>root.querySelector(s);
     const dialog=$('dialog'), search=$('dialog input'), footer=$('footer');
+    const signals=[...root.querySelectorAll('[data-signal]')];
+    const captions=[tr('Левый поворотник','Left indicator'),tr('Аварийка','Hazards'),tr('Правый поворотник','Right indicator')];
+    signals.forEach((el,i)=>el.ariaLabel=captions[i]);
+    let hazardUntil=0;
+    function indicators(connected,t) {
+        const left=connected && !!t.blinkerLeftActive, right=connected && !!t.blinkerRightActive;
+        const now=performance.now();
+        if (!connected || left || right) hazardUntil=0;
+        else if (t.blinkerLeftOn && t.blinkerRightOn) hazardUntil=now+1200;
+        const hazard=(left && right) || now<hazardUntil;
+        const active=[left || hazard,hazard,right || hazard];
+        signals.forEach((el,i)=>{
+            const lamp=el.querySelector('i');
+            if (lamp.hidden===active[i] || !el.hasAttribute('aria-pressed')) {
+                lamp.hidden=!active[i];
+                el.setAttribute('aria-pressed',String(active[i]));
+            }
+        });
+    }
     const headers={'X-Dashboard':'1'};
     let net, online=false, revision=-1, stops=[], start, point, current, job='', light=false;
     let lastFailure='', mapVersion=null, mapState='', delivery=false, finished=false;
@@ -127,8 +160,8 @@ export function mount(tr,prefs,host) {
     });
     search.oninput=()=>{
         const term=search.value.toLowerCase().trim();
-        const rows=net.depots.filter(d=>depotName(d).toLowerCase().includes(term))
-            .sort((a,b)=>a.city.localeCompare(b.city)).map(d=>[depotName(d),()=>choose(d.ids[0])]);
+        const rows=net.depots.filter(d=>d.caption.toLowerCase().includes(term) || originalName(d).toLowerCase().includes(term))
+            .sort((a,b)=>a.city.localeCompare(b.city)).map(d=>[d.caption,()=>choose(d.ids[0])]);
         menu(rows.length?rows:[[tr('Нет совпадений','No matches'),()=>{}]]);
     };
     $('footer div').onclick=()=>{
@@ -258,7 +291,7 @@ export function mount(tr,prefs,host) {
         try {
             const data=await source(token);
             if (token!==request) return;
-            const parsed=parse(data);
+            const parsed=parse(data,tr('ru','en'));
             net=parsed;
             voice.share(shared);
             online=shared; revision=-1; delivery=false; manual=false;
@@ -346,6 +379,7 @@ export function mount(tr,prefs,host) {
     }
     return data=>{
         const {game,truck,job:order}=data;
+        indicators(game.connected && game.gameName!=='ATS',truck);
         const p=truck.placement;
         if (!game.connected || !p || game.gameName==='ATS') {
             if (point) { point=null; match=null; clock=null; voice.reset(); $('#turn').hidden=true; $('footer span').textContent=''; map.position(null);$('#pace').hidden=true;
@@ -362,6 +396,15 @@ export function mount(tr,prefs,host) {
         const moved=first || point[0]!==p.x || point[1]!==p.z || point[3]!==p.heading || point[2]!==p.y;
         point=[p.x,p.z,p.y,p.heading,Math.abs(truck.speed)];
         if (!net) return;
+        if (net.cityId!==order.destinationCityId || net.companyId!==order.destinationCompanyId ||
+            net.cityName!==order.destinationCity || net.companyName!==order.destinationCompany) {
+            net.cityId=order.destinationCityId;
+            net.companyId=order.destinationCompanyId;
+            net.cityName=order.destinationCity;
+            net.companyName=order.destinationCompany;
+            net.rename(order);
+            if (stops.length) $('footer strong').textContent=name(stops.at(-1));
+        }
         if (moved) locate();
         $('#pace').hidden=false;
         for (const [selector,value] of [['strong',String(Math.round(point[4]))],
@@ -388,7 +431,7 @@ export function mount(tr,prefs,host) {
                 if (!manual && !stops.length) save([end],true);
                 else {
                     search.hidden=true;
-                    menu([[tr('Новый заказ','New job')+' · '+depotName(matches[0]),()=>save([end],true)],
+                    menu([[tr('Новый заказ','New job')+' · '+matches[0].caption,()=>save([end],true)],
                         [tr('Сохранить остановки','Keep stops'),()=>save([...stops.slice(0,-1),end],true)],
                         [tr('Оставить маршрут','Keep route'),()=>{}]]);
                 }

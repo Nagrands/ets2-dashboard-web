@@ -57,3 +57,19 @@
 #advisor #welcome progress:indeterminate::-webkit-progress-bar{background:transparent}
 @keyframes map-wait{to{background-position:100% 0}}
 @media(prefers-reduced-motion:reduce){#advisor #welcome progress:indeterminate{animation:none}}
+#advisor [data-signal]{position:relative;font-size:23px;flex:none}
+#advisor [data-signal] i{position:absolute;bottom:3px;width:55%;height:4px;border-radius:4px;background:currentColor}
+#advisor [data-signal][aria-pressed=true]{color:#72ffac;background:#07402d;border-color:currentColor}
+#advisor [data-signal=hazard][aria-pressed=true]{color:#ffafa5;background:#631f25}
+#advisor #find{min-width:44px}
+#advisor #welcome{top:calc(50% + 30px);max-height:calc(100% - 84px)}
+@media(max-width:540px){
+ #advisor>header{gap:4px;left:6px;right:6px}
+ #advisor #find{padding:0;justify-content:center;width:44px}
+ #advisor #find span{display:none}
+ #advisor>header button,#advisor #open-map,#advisor #find{min-width:0;flex:1}
+}
+@media(max-height:600px){
+ #advisor>header{right:60px}
+ #advisor footer{max-width:calc(100% - 194px)}
+}

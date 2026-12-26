@@ -1,3 +1,4 @@
+import {gameNames} from './names.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {indexArchive} from './archive.mjs';
@@ -122,6 +123,6 @@ export function readAssets(folder, map, tokens, stats, layers = []) {
             catch (e) { note(e); }
         }
         Object.assign(stats,{definitionFiles:seen.size, looks:looks.size, models:models.size, layouts:layouts.size});
-        return {looks,layouts};
+        return {looks,layouts,names:gameNames(archives)};
     } finally { for (const fd of handles) fs.closeSync(fd); }
 }

@@ -82,7 +82,7 @@ function collect(source,folder) {
     report.stage = 'output';
     progress(report.stage);
     const data = JSON.stringify({format:3,...network,nodes:[...nodes],edges:graph.edges,
-        depots:graph.depots,sample:route?.path.map(e=>[e.a,e.b])},
+        names:assets.names,depots:graph.depots,sample:route?.path.map(e=>[e.a,e.b])},
         (_, v) => typeof v === 'bigint' ? v.toString(16) : v);
     fs.writeFileSync('network.local.json', data);
     report.cacheBytes = Buffer.byteLength(data);

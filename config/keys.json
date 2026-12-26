@@ -36,6 +36,16 @@
       "tecla": "E",
       "descricao": "Двигатель / Engine"
     },
+    "turnleft": {
+      "scancode": "0x1A",
+      "tecla": "[",
+      "descricao": "Левый поворотник / Left indicator"
+    },
+    "turnright": {
+      "scancode": "0x1B",
+      "tecla": "]",
+      "descricao": "Правый поворотник / Right indicator"
+    },
     "ok": {
       "scancode": "0x1C",
       "tecla": "Enter",

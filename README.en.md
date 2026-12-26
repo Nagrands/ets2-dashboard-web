@@ -431,6 +431,11 @@ The [standalone Windows x64 probe](tools/route-probe/README.md) checks the ETS2 
 
 ### Route Advisor • experimental ETS2 panel
 
+The ←, △ and → buttons send `turnleft` (key `[`), `hazard` (`F`) and `turnright` (`]`). If an older keys.json lacks a command, its button is disabled. Restore missing default commands in Controls and save the changes. The light bars follow telemetry. When only simultaneous lamp flashes indicate hazards, the bars clear 1.2 seconds after the last joint flash.
+
+RouteProbe reads available city and company names and translations from text definitions in the game archives. The dashboard uses its selected language and falls back to job or definition names, then formatted IDs for older maps. Rebuild the map under Maps to pick up translations.
+
+
 Extract to a writable folder, launch `ets2-dashboard-web.exe` and open Route Advisor. The bundled offline RouteProbe locates ETS2 via the saved game path or Steam and builds `maps/ets2/network.local.json` in the background. The panel loads it automatically. No separate Node.js installation is needed.
 
 Open **Maps** in the desktop app to view the ETS2 folder, preparation status, loaded DLC and errors from the latest build. **Choose folder…** sets a separate game path for Route Advisor without changing plugin settings. **Detect automatically** restores detection using the game settings and Steam libraries. If a manually selected folder becomes unavailable, choose another or restore automatic detection.

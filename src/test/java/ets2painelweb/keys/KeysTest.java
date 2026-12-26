@@ -76,7 +76,9 @@ class KeysTest {
         assertEquals(0x39, m.find("parkbrake").orElseThrow().scancode());
         assertEquals(0x1C, m.find("OK").orElseThrow().scancode());
         assertTrue(m.find("format-c").isEmpty());
-        assertEquals(8, m.all().size());
+        assertEquals(0x1A, m.find("turnleft").orElseThrow().scancode());
+        assertEquals(0x1B, m.find("turnright").orElseThrow().scancode());
+        assertEquals(10, m.all().size());
     }
 
     @Test
@@ -88,7 +90,7 @@ class KeysTest {
         assertTrue(m.find("parkbrake").isEmpty());
         Files.writeString(f, "{\"acoes\":{\"hazard\":{\"scancode\":\"xyz\"}}}");
         assertThrows(IOException.class, () -> KeyActionWhitelist.load(f));
-        assertEquals(8, KeyActionWhitelist.load(dir.resolve("nao-existe.json")).all().size());
+        assertEquals(10, KeyActionWhitelist.load(dir.resolve("nao-existe.json")).all().size());
     }
 
     @Test

@@ -9,6 +9,7 @@ function startCommands() {
     let client = newClient();
     const labels = {
         parkbrake:tr('Ручник','Park brake'),engine:tr('Двигатель','Engine'),startstop:tr('Зажигание','Ignition'),
+        turnleft:tr('Левый поворотник','Left indicator'),turnright:tr('Правый поворотник','Right indicator'),
         hazard:tr('Аварийка','Hazards'),trailer:tr('Прицеп','Trailer'),ok:'OK',
         wiperup:tr('Дворники +','Wipers +'),wiperdown:tr('Дворники −','Wipers −')
     };
@@ -33,6 +34,12 @@ function startCommands() {
     };
 
     function render() {
+        for (const el of document.querySelectorAll('#advisor [data-signal]')) {
+            const action = names.get(el.dataset.signal);
+            el.disabled = !action;
+            if (action) mark(el,action);
+            else el.removeAttribute('data-command');
+        }
         if (!box) return;
         const buttons = [];
         const actions = [...names.values()];

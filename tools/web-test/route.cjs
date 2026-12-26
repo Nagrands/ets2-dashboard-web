@@ -21,9 +21,11 @@ async function test(page,lang) {
     await page.locator('#welcome button').waitFor();
     const file=page.locator('#open-map input');
     const data=fixture();
+    data.names={cities:{hamburg:{ru:'Гамбург',en:'Hamburg'}},companies:{cargo:{ru:'Груз',en:'Cargo'}}};
+    const destination=lang==='en'?'Hamburg · Cargo':'Гамбург · Груз';
     await file.setInputFiles({name:'network.local.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
     await page.waitForSelector('#advisor footer');
-    assert.match(await page.textContent('#advisor footer strong'),/Hamburg/);
+    assert.equal(await page.textContent('#advisor footer strong'),destination);
     await page.click('#sound');
     await page.waitForSelector('#speech');
     assert.equal(await page.textContent('#testVoice'),lang==='en'?'Test voice':'Проверить голос');
@@ -50,6 +52,13 @@ async function test(page,lang) {
         const servePlan=r=>r.fulfill({json:{revision:0,mapVersion,
             stops:mapVersion==='first'?[]:[data.depots[1].ids[0]],
             failedDlc:mapVersion==='first'?['dlc_east.scs']:[]}});
+        const commands=['turnleft','hazard','turnright'], sent=[];
+        const controls=r=>{
+            const {op,id}=r.request().postDataJSON();
+            if (op==='down') sent.push(id);
+            return r.fulfill({json:{revision:1,active:{},actions:commands.map(name=>({name,mode:'PRESS'}))}});
+        };
+        await page.route('**/api/controls',controls);
         await page.route(map,serveMap);
         await page.route(plan,servePlan);
         await page.reload();
@@ -64,8 +73,49 @@ async function test(page,lang) {
         assert.match(warning,lang==='en'?/retry automatically/:/Повторим автоматически/);
         mapVersion='second';
         await page.waitForSelector('#advisor footer');
-        assert.match(await page.textContent('#advisor footer strong'),/Hamburg/);
+        assert.equal(await page.textContent('#advisor footer strong'),destination);
         assert.equal(downloads,2);
+        for (const id of commands) await page.click('[data-signal='+id+']');
+        await page.waitForTimeout(150);
+        assert.deepEqual(sent,commands);
+        assert.equal(await page.locator('[data-signal] i:visible').count(),0);
+        const sample=structuredClone(require('../../Ets2TestTelemetry.json'));
+        sample.job={destinationCityId:'hamburg',destinationCompanyId:'cargo',
+            destinationCity:'Hamburg (game)',destinationCompany:'Cargo (game)'};
+        const feed=r=>r.fulfill({json:sample});
+        await page.route('**/api/ets2/telemetry*',feed);
+        sample.truck.blinkerLeftActive=true;
+        await page.waitForSelector('[data-signal=turnleft] i');
+        sample.truck.blinkerLeftActive=false;
+        sample.truck.blinkerRightActive=true;
+        await page.waitForSelector('[data-signal=turnright] i');
+        assert.equal(await page.locator('[data-signal] i:visible').count(),1);
+        sample.truck.blinkerLeftActive=true;
+        await page.waitForSelector('[data-signal=hazard] i');
+        const size=page.viewportSize();
+        for (const [width,height] of [[320,568],[390,844],[568,320],[960,540],[1280,720]]) {
+            await page.setViewportSize({width,height});
+            assert.ok(await page.evaluate(()=>{
+                const rects=Array.from(document.querySelectorAll('#advisor>header>*,#advisor aside,#turn,#pace,#advisor footer'),
+                    el=>el.getBoundingClientRect()).filter(r=>r.width);
+                return rects.every((a,i)=>a.left>=0 && a.right<=innerWidth && a.bottom<=innerHeight &&
+                    rects.slice(i+1).every(b=>a.right<=b.left || a.left>=b.right || a.top>=b.bottom || a.bottom<=b.top));
+            }),width+'x'+height);
+        }
+        await page.setViewportSize(size);
+        sample.truck.blinkerLeftActive=sample.truck.blinkerRightActive=false;
+        sample.truck.blinkerLeftOn=sample.truck.blinkerRightOn=true;
+        await page.waitForTimeout(300);
+        sample.truck.blinkerLeftOn=sample.truck.blinkerRightOn=false;
+        await page.waitForTimeout(400);
+        assert.equal(await page.locator('[data-signal] i:visible').count(),3);
+        await page.waitForSelector('[data-signal] i:visible',{state:'hidden'});
+        sample.truck.blinkerLeftActive=true;
+        await page.waitForSelector('[data-signal=turnleft] i');
+        sample.game.connected=false;
+        await page.waitForSelector('[data-signal] i:visible',{state:'hidden'});
+        await page.unroute('**/api/ets2/telemetry*',feed);
+        await page.unroute('**/api/controls',controls);
         await page.unroute(map,serveMap);
         await page.unroute(plan,servePlan);
     }
@@ -164,10 +214,13 @@ module.exports.syncTest = async (browser,origin) => {
     const [tx,ty,tz]=new Map(network.nodes).get(network.depots[1].ids[0]);
     telemetry.truck.placement={x:tx,y:tz,z:ty,heading:0};
     await first.waitForSelector('#advisor footer',{state:'hidden'});
+    telemetry.job.destinationCity='Hamburg Hafen';
+    telemetry.job.destinationCompany='Cargo GmbH';
     telemetry.job.destinationCityId='hamburg';
     telemetry.job.destinationCompanyId='cargo';
     await first.waitForSelector('#advisor footer');
     await first.waitForTimeout(800);
+    assert.equal(await first.textContent('#advisor footer strong'),'Hamburg Hafen · Cargo GmbH');
     assert.ok(await first.locator('#advisor footer').isVisible()); // still awaiting delivery
     telemetry.jobEvent={jobDelivered:true};
     await first.waitForSelector('#advisor footer',{state:'hidden'});

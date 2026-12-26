@@ -98,6 +98,8 @@ public final class KeyActionWhitelist {
         add(actions, "hazard", 0x21, "F", tr("Аварийка", "Hazards"));
         add(actions, "startstop", 0x10, "Q", tr("Зажигание", "Ignition"));
         add(actions, "engine", 0x12, "E", tr("Двигатель", "Engine"));
+        add(actions, "turnleft", 0x1A, "[", tr("Левый поворотник", "Left indicator"));
+        add(actions, "turnright", 0x1B, "]", tr("Правый поворотник", "Right indicator"));
         add(actions, "ok", 0x1C, "Enter", tr("Подтвердить", "Confirm"));
         ObjectNode document = JSON.createObjectNode();
         ObjectNode entries = document.putObject("acoes");

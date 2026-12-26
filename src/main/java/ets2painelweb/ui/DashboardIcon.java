@@ -6,7 +6,7 @@ import java.awt.geom.Path2D;
 
 /** Small line icons drawn in logical pixels so they follow the display scale and theme. */
 enum DashboardIcon implements Icon {
-    OVERVIEW, PANELS, MAPS, NETWORK, KEYS, PLUGINS, LOGS, SETTINGS, GAME, SIGNAL, COPY, OPEN, CHECK, DOT, INFO, WARNING;
+    OVERVIEW, PANELS, MAPS, NETWORK, KEYS, PLUGINS, LOGS, SETTINGS, GAME, SIGNAL, COPY, OPEN, SEARCH, FOLDER, CHECK, DOT, INFO, WARNING;
 
     @Override public int getIconWidth() { return this == DOT ? 12 : 16; }
     @Override public int getIconHeight() { return getIconWidth(); }
@@ -18,6 +18,11 @@ enum DashboardIcon implements Icon {
         g.setStroke(new BasicStroke(1.55f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.setColor(c.getForeground());
         switch (this) {
+            case SEARCH -> {
+                g.drawOval(1, 1, 9, 9);
+                g.drawLine(9, 9, 14, 14);
+            }
+            case FOLDER -> path(g, 1, 3, 6, 3, 8, 5, 15, 5, 15, 14, 1, 14, 1, 3);
             case OVERVIEW -> {
                 g.drawRoundRect(2, 2, 5, 6, 1, 1);
                 g.drawRoundRect(10, 2, 4, 3, 1, 1);

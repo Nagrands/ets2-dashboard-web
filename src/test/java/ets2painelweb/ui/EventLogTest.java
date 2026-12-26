@@ -48,7 +48,7 @@ class EventLogTest {
                 log.add(WARNING, () -> Language.tr("Пропущено hazard", "Ignored hazard"));
                 log.add(WARNING, () -> "engine");
                 components(page, JTextField.class).findFirst().orElseThrow().setText("HAZARD");
-                components(page, JComboBox.class).findFirst().orElseThrow().setSelectedItem(WARNING);
+                components(page, JToggleButton.class).filter(b -> b.getText().contains("Внимание  1")).findFirst().orElseThrow().doClick(0);
                 button(page, "Копировать").doClick(0);
                 assertTrue(copied.get().endsWith("Пропущено hazard"));
                 assertEquals(1, copied.get().lines().count());
@@ -69,6 +69,139 @@ class EventLogTest {
                 Language.select(original);
             }
         });
+    }
+
+    @Test void visibleSelectionAndExportFollowTheDisplayedOrder(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws Exception {
+        var file = dir.resolve("events.txt");
+        SwingUtilities.invokeAndWait(() -> {
+            var reference = new AtomicReference<LogPanel>();
+            var log = new EventLog(() -> reference.get().refresh());
+            var view = new LogPanel(log);
+            reference.set(view);
+            var copied = new AtomicReference<String>();
+            var page = view.build(copied::set, () -> {});
+            log.add(INFO, () -> "двигатель");
+            log.add(ERROR, () -> "плагин 1");
+            log.add(ERROR, () -> "плагин 2");
+            var table = components(page, LogTable.class).findFirst().orElseThrow();
+            var search = components(page, JTextField.class).findFirst().orElseThrow();
+            var copy = button(page, Language.tr("Копировать", "Copy"));
+            table.addRowSelectionInterval(0, 0);
+            table.addRowSelectionInterval(2, 2);
+            log.add(SUCCESS, () -> "плагин 3");
+            assertArrayEquals(new int[]{1, 3}, table.getSelectedRows());
+            search.setText("плагин");
+            assertArrayEquals(new int[]{1}, table.getSelectedRows());
+            var header = table.getTableHeader();
+            header.dispatchEvent(new java.awt.event.MouseEvent(header, java.awt.event.MouseEvent.MOUSE_CLICKED,
+                    0, 0, 5, 5, 1, false, java.awt.event.MouseEvent.BUTTON1));
+            copy.doClick(0);
+            assertTrue(copied.get().endsWith("плагин 2"));
+            assertEquals(1, copied.get().lines().count());
+            var expected = log.matching(null, "плагин").reversed().stream().map(Object::toString)
+                    .collect(java.util.stream.Collectors.joining(System.lineSeparator()));
+            assertEquals(expected, view.exportText());
+            try {
+                LogPanel.writeExport(file, view.exportText());
+                assertEquals(expected, java.nio.file.Files.readString(file));
+            } catch (java.io.IOException e) {
+                fail(e);
+            }
+            components(page, JToggleButton.class).filter(b -> b.getText().contains(SUCCESS.toString()))
+                    .findFirst().orElseThrow().doClick(0);
+            assertEquals(0, table.getSelectedRowCount());
+            copy.doClick(0);
+            assertTrue(copied.get().endsWith("плагин 3"));
+            assertEquals(copied.get(), view.exportText());
+            view.clearIfConfirmed(message -> {
+                assertTrue(message.contains("4") && message.contains("3"));
+                return false;
+            });
+            assertEquals(4, log.size());
+            view.clearIfConfirmed(message -> true);
+            assertEquals(0, log.size());
+            assertEquals("", view.exportText());
+        });
+    }
+
+    @Test void wrapsPathsAndKeepsDistinctEqualEventsSelected() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var table = new LogTable();
+            String path = "C:/" + "каталог".repeat(48);
+            java.util.function.Supplier<String> supplier = () -> path;
+            var first = new EventLog.Entry("23:59:59", WARNING, supplier, null);
+            var second = new EventLog.Entry("23:59:59", WARNING, supplier, null);
+            table.updateRows(java.util.List.of(second, first), false, true);
+            table.setSize(520, 400);
+            table.doLayout();
+            int narrow = table.getRowHeight(0);
+            assertTrue(narrow > table.getRowHeight());
+            table.setSize(1050, 400);
+            table.doLayout();
+            assertTrue(table.getRowHeight(0) < narrow);
+            table.setRowSelectionInterval(0, 0);
+            table.updateRows(java.util.List.of(first, second), true, true);
+            assertArrayEquals(new int[]{1}, table.getSelectedRows());
+            assertSame(second, table.forCopy().getFirst());
+            assertTrue(table.forCopy().getFirst().toString().endsWith(path));
+        });
+    }
+
+    @Test void followsNewestEdgeAndAnchorsHistoryInBothDirections() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (boolean ascending : new boolean[]{true, false}) {
+                var table = new LogTable();
+                var viewport = new JViewport();
+                viewport.setSize(620, 150);
+                viewport.setView(table);
+                var log = new EventLog(() -> {});
+                for (int i = 0; i < 30; i++) {
+                    String value = "event " + i;
+                    log.add(INFO, () -> value);
+                }
+                Runnable refresh = () -> {
+                    var rows = log.matching(null, "");
+                    table.updateRows(ascending ? rows.reversed() : rows, ascending, false);
+                    viewport.doLayout();
+                    table.doLayout();
+                };
+                refresh.run();
+                log.add(ERROR, () -> "new");
+                refresh.run();
+                assertEquals(ascending ? table.getHeight() - 150 : 0, viewport.getViewPosition().y);
+                viewport.setViewPosition(new Point(0, 343));
+                Object anchor = table.getValueAt(10, 2);
+                log.add(WARNING, () -> "next");
+                refresh.run();
+                assertEquals(anchor, table.getValueAt(table.rowAtPoint(viewport.getViewPosition()), 2));
+                assertEquals(3, viewport.getViewPosition().y % table.getRowHeight());
+            }
+        });
+    }
+
+    @Test void largeControlsStayInsideCompactPanel() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var log = new EventLog(() -> {});
+            for (int i = 0; i < 300; i++) log.add(INFO, () -> "event");
+            var page = new LogPanel(log).build(text -> {}, () -> {});
+            page.setSize(675, 450);
+            var buttons = components(page, AbstractButton.class)
+                    .filter(b -> b.getText() != null && !b.getText().isEmpty()).toList();
+            assertEquals(9, buttons.size());
+            buttons.forEach(b -> b.setFont(b.getFont().deriveFont(20f)));
+            for (int i = 0; i < 3; i++) layout(page);
+            for (var b : buttons) {
+                assertTrue(b.isVisible());
+                assertTrue(new Rectangle(b.getParent().getSize()).contains(b.getBounds()), b.getText());
+            }
+            assertTrue(components(page, JScrollPane.class).findFirst().orElseThrow().getHeight() > 80);
+        });
+    }
+
+    private static void layout(Container root) {
+        root.doLayout();
+        for (var c : root.getComponents()) if (c instanceof Container child) layout(child);
     }
 
     private static JButton button(Container page, String title) {

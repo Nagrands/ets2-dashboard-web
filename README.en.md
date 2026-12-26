@@ -435,7 +435,7 @@ The [standalone Windows x64 probe](tools/route-probe/README.md) checks the ETS2 
 
 ### Route Advisor • experimental ETS2 panel
 
-The ←, △ and → buttons send `turnleft` (key `[`), `hazard` (`F`) and `turnright` (`]`). If an older keys.json lacks a command, its button is disabled. Restore missing default commands in Controls and save the changes. The light bars follow telemetry. When only simultaneous lamp flashes indicate hazards, the bars clear 1.2 seconds after the last joint flash.
+In the ••• menu, the ←, △ and → buttons send `turnleft` (key `[`), `hazard` (`F`) and `turnright` (`]`). If an older keys.json lacks a command, its button is disabled. Restore missing default commands in Controls and save the changes. Only active signals appear above the speed. Arrows flash in sync with the truck lamps and stay steady with reduced motion enabled. When only simultaneous lamp flashes indicate hazards, the indicators disappear 1.2 seconds after the last joint flash.
 
 RouteProbe reads available city and company names and translations from text definitions in the game archives. The dashboard uses its selected language and falls back to job or definition names, then formatted IDs for older maps. Rebuild the map under Maps to pick up translations.
 

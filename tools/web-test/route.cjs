@@ -75,25 +75,31 @@ async function test(page,lang) {
         await page.waitForSelector('#advisor footer');
         assert.equal(await page.textContent('#advisor footer strong'),destination);
         assert.equal(downloads,2);
+        await page.click('#signal-menu');
         for (const id of commands) await page.click('[data-signal='+id+']');
         await page.waitForTimeout(150);
         assert.deepEqual(sent,commands);
-        assert.equal(await page.locator('[data-signal] i:visible').count(),0);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#lamps svg:visible').count(),0);
         const sample=structuredClone(require('../../Ets2TestTelemetry.json'));
         sample.job={destinationCityId:'hamburg',destinationCompanyId:'cargo',
             destinationCity:'Hamburg (game)',destinationCompany:'Cargo (game)'};
         const feed=r=>r.fulfill({json:sample});
         await page.route('**/api/ets2/telemetry*',feed);
         sample.truck.blinkerLeftActive=true;
-        await page.waitForSelector('[data-signal=turnleft] i');
+        await page.waitForSelector('#lamps svg:first-child');
+        sample.truck.blinkerLeftOn=true;
+        await page.waitForSelector('#lamps svg:first-child.lit');
+        sample.truck.blinkerLeftOn=false;
+        await page.waitForSelector('#lamps svg:first-child:not(.lit)');
         sample.truck.blinkerLeftActive=false;
         sample.truck.blinkerRightActive=true;
-        await page.waitForSelector('[data-signal=turnright] i');
-        assert.equal(await page.locator('[data-signal] i:visible').count(),1);
+        await page.waitForSelector('#lamps svg:last-child');
+        assert.equal(await page.locator('#lamps svg:visible').count(),1);
         sample.truck.blinkerLeftActive=true;
-        await page.waitForSelector('[data-signal=hazard] i');
+        await page.waitForSelector('#lamps svg:nth-child(2)');
         const size=page.viewportSize();
-        for (const [width,height] of [[320,568],[390,844],[568,320],[960,540],[1280,720]]) {
+        for (const [width,height] of [[320,568],[390,844],[568,320],[960,540],[800,601],[1280,720]]) {
             await page.setViewportSize({width,height});
             assert.ok(await page.evaluate(()=>{
                 const rects=Array.from(document.querySelectorAll('#advisor>header>*,#advisor aside,#turn,#pace,#advisor footer'),
@@ -108,12 +114,12 @@ async function test(page,lang) {
         await page.waitForTimeout(300);
         sample.truck.blinkerLeftOn=sample.truck.blinkerRightOn=false;
         await page.waitForTimeout(400);
-        assert.equal(await page.locator('[data-signal] i:visible').count(),3);
-        await page.waitForSelector('[data-signal] i:visible',{state:'hidden'});
+        assert.equal(await page.locator('#lamps svg:visible').count(),3);
+        await page.waitForSelector('#lamps svg:visible',{state:'hidden'});
         sample.truck.blinkerLeftActive=true;
-        await page.waitForSelector('[data-signal=turnleft] i');
+        await page.waitForSelector('#lamps svg:first-child');
         sample.game.connected=false;
-        await page.waitForSelector('[data-signal] i:visible',{state:'hidden'});
+        await page.waitForSelector('#lamps svg:visible',{state:'hidden'});
         await page.unroute('**/api/ets2/telemetry*',feed);
         await page.unroute('**/api/controls',controls);
         await page.unroute(map,serveMap);

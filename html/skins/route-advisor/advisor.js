@@ -46,6 +46,11 @@ export function mount(tr,prefs,host) {
     const signals=[...root.querySelectorAll('[data-signal]')];
     const captions=[tr('Левый поворотник','Left indicator'),tr('Аварийка','Hazards'),tr('Правый поворотник','Right indicator')];
     signals.forEach((el,i)=>el.ariaLabel=captions[i]);
+    const menuButton=$('#signal-menu');
+    menuButton.title=menuButton.ariaLabel=tr('Поворотники и аварийка','Turn signals and hazards');
+    const lamps=$('#lamps');
+    const icons=[...lamps.children];
+    icons.forEach((icon,i)=>icon.setAttribute('aria-label',captions[i]));
     let hazardUntil=0;
     function indicators(connected,t) {
         const left=connected && !!t.blinkerLeftActive, right=connected && !!t.blinkerRightActive;
@@ -54,12 +59,13 @@ export function mount(tr,prefs,host) {
         else if (t.blinkerLeftOn && t.blinkerRightOn) hazardUntil=now+1200;
         const hazard=(left && right) || now<hazardUntil;
         const active=[left || hazard,hazard,right || hazard];
-        signals.forEach((el,i)=>{
-            const lamp=el.querySelector('i');
-            if (lamp.hidden===active[i] || !el.hasAttribute('aria-pressed')) {
-                lamp.hidden=!active[i];
-                el.setAttribute('aria-pressed',String(active[i]));
-            }
+        const lit=[t.blinkerLeftOn,t.blinkerLeftOn && t.blinkerRightOn,t.blinkerRightOn];
+        if (lamps.hidden===active.some(Boolean)) lamps.hidden=!lamps.hidden;
+        icons.forEach((icon,i)=>{
+            if (icon.hasAttribute('hidden')===active[i]) icon.toggleAttribute('hidden',!active[i]);
+            icon.classList.toggle('lit',active[i] && !!lit[i]);
+            if (signals[i].getAttribute('aria-pressed')!==String(active[i]))
+                signals[i].setAttribute('aria-pressed',String(active[i]));
         });
     }
     const headers={'X-Dashboard':'1'};

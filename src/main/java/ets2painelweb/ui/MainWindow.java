@@ -88,6 +88,8 @@ public final class MainWindow extends JFrame {
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { MainWindow.this.onExit.run(); }
+            @Override public void windowOpened(WindowEvent e) { showUpdate(); }
+            @Override public void windowDeiconified(WindowEvent e) { showUpdate(); }
             @Override public void windowIconified(WindowEvent e) { minimizeToTray(); }
         });
 
@@ -115,7 +117,7 @@ public final class MainWindow extends JFrame {
                 }, SwingUtilities::invokeLater);
         updateStatus();
         events.add(EventLog.Level.SUCCESS, () -> tr("Сервер запущен на порту ", "Server started on port ") + config.port());
-        if (settings.checkUpdatesOnStartup) startup.checkNow();
+        startup.checkOnStartup(this::showUpdate);
         if (config.keysAnyWindow())
             events.add(EventLog.Level.WARNING, () -> tr("Внимание: KeysAnyWindow=true. Клавиши отправляются в ЛЮБОЕ активное окно.",
                     "Warning: KeysAnyWindow=true sends keys to ANY active window."));
@@ -142,7 +144,10 @@ public final class MainWindow extends JFrame {
         pages.add(scrollPage(plugins()), Page.PLUGINS.name());
         pages.add(logs.build(this::copy, this::openFolder), Page.LOGS.name());
         pages.add(scrollPage(preferences()), Page.SETTINGS.name());
-        setContentPane(DesktopShell.build(getIconImage(), menu(), pages, online, config.port(), currentPage, this::showPage));
+        JPanel content = new JPanel(new BorderLayout());
+        content.add(startup.banner(), BorderLayout.NORTH);
+        content.add(pages, BorderLayout.CENTER);
+        setContentPane(DesktopShell.build(getIconImage(), menu(), content, online, config.port(), currentPage, this::showPage));
         showPage(currentPage);
         onInterfaceChanged();
         updateStatus();
@@ -417,6 +422,13 @@ public final class MainWindow extends JFrame {
     private void eventsChanged() {
         logs.refresh();
         overview.updateEvents(events);
+    }
+
+    private void showUpdate() {
+        if (disposed) return;
+        boolean visible = isShowing() && (getExtendedState() & ICONIFIED) == 0;
+        startup.showPending(visible, trayIcon == null ? null :
+                text -> trayIcon.displayMessage("ETS2 Dashboard Web", text, TrayIcon.MessageType.INFO));
     }
 
     private void setupTray(Image icon) {

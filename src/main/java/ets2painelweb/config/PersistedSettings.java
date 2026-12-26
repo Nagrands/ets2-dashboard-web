@@ -21,6 +21,7 @@ public final class PersistedSettings {
     public String defaultNetworkInterface;
     public boolean firewallSetupHadErrors;
     public boolean checkUpdatesOnStartup;
+    public String lastNotifiedVersion;
 
     public Set<String> favorites = new LinkedHashSet<>();
     public Set<String> collapsedGroups = new LinkedHashSet<>();

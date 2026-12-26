@@ -1,5 +1,6 @@
 package ets2painelweb.setup;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ets2painelweb.config.AppConfig;
 
@@ -18,8 +19,23 @@ public final class ReleaseCheck {
     // Match the numeric version embedded by the Windows packaging workflow.
     private static final Pattern VERSION = Pattern.compile("v?([0-9]{1,9})\\.([0-9]{1,9})\\.([0-9]{1,9})(?:[-+].+)?");
 
+    private static final Pattern STABLE = Pattern.compile(
+            "v?[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}(?:\\+[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*)?");
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     public enum Status { AVAILABLE, CURRENT, UNKNOWN_VERSION, FAILED }
-    public record Result(Status status, String version) {}
+    public record Result(Status status, String version, String tag) {
+        public Result(Status status, String version) { this(status, version, ""); }
+
+        public String page() {
+            return tag.isEmpty() ? PAGE : "https://github.com/" + REPOSITORY + "/releases/tag/" + tag;
+        }
+
+        public boolean shouldNotify(String previous) {
+            return status == Status.AVAILABLE && (previous == null || !STABLE.matcher(previous).matches()
+                    || compare(previous, version).status() == Status.AVAILABLE);
+        }
+    }
 
     private ReleaseCheck() {}
 
@@ -28,28 +44,53 @@ public final class ReleaseCheck {
     }
 
     static Result request(URI api, String installed) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(api).timeout(Duration.ofSeconds(10))
+        return request(api, installed, Duration.ofSeconds(10));
+    }
+
+    static Result request(URI api, String installed, Duration timeout) throws IOException, InterruptedException {
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            JsonNode latest = fetch(client, api, timeout);
+            if (!latest.path("tag_name").isTextual()) return new Result(Status.FAILED, "");
+            if (stable(latest)) return compare(installed, latest.path("tag_name").textValue());
+
+            // A prerelease tag can be published without GitHub's prerelease flag.
+            JsonNode releases = fetch(client, api.resolve(api.getPath().replaceFirst("/latest$", "") + "?per_page=100"), timeout);
+            Result best = null;
+            if (releases.isArray()) {
+                for (JsonNode release : releases) {
+                    if (!stable(release)) continue;
+                    String tag = release.path("tag_name").textValue();
+                    if (best == null || compare(best.version(), tag).status() == Status.AVAILABLE)
+                        best = compare(installed, tag);
+                }
+            }
+            return best == null ? new Result(Status.FAILED, "") : best;
+        }
+    }
+
+    private static boolean stable(JsonNode release) {
+        return !release.path("draft").asBoolean() && !release.path("prerelease").asBoolean()
+                && STABLE.matcher(release.path("tag_name").asText("")).matches();
+    }
+
+    private static JsonNode fetch(HttpClient client, URI api, Duration timeout) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(api).timeout(timeout)
                 .header("Accept", "application/vnd.github+json")
                 .header("User-Agent", "ETS2-Dashboard-Web").GET().build();
-        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
-            var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() != 200) return new Result(Status.FAILED, "");
-            var release = new ObjectMapper().readTree(response.body());
-            if (release.path("draft").asBoolean() || release.path("prerelease").asBoolean()
-                    || !release.path("tag_name").isTextual()) return new Result(Status.FAILED, "");
-            return compare(installed, release.path("tag_name").textValue());
-        }
+        var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        if (response.statusCode() != 200) return JSON.missingNode();
+        return JSON.readTree(response.body());
     }
 
     static Result compare(String installed, String tag) {
         var local = VERSION.matcher(installed);
         var remote = VERSION.matcher(tag);
-        if (!remote.matches() || !local.matches()) return new Result(Status.UNKNOWN_VERSION, "");
+        if (!STABLE.matcher(tag).matches() || !remote.matches() || !local.matches()) return new Result(Status.UNKNOWN_VERSION, "");
         String version = String.join(".", remote.group(1), remote.group(2), remote.group(3));
         for (int i = 1; i <= 3; i++) {
             int diff = Integer.compare(Integer.parseInt(remote.group(i)), Integer.parseInt(local.group(i)));
-            if (diff != 0) return new Result(diff > 0 ? Status.AVAILABLE : Status.CURRENT, version);
+            if (diff != 0) return new Result(diff > 0 ? Status.AVAILABLE : Status.CURRENT, version, tag);
         }
-        return new Result(Status.CURRENT, version);
+        return new Result(Status.CURRENT, version, tag);
     }
 }

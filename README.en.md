@@ -134,7 +134,9 @@ Under **Plugins**, the ETS2 and ATS cards compare each installed DLL with the bu
 
 In **Settings**, both automatic options are off by default. In the packaged EXE, enable **Launch when I sign in to Windows** for the current user. After moving the app, run the new copy and enable startup again. Turn it off before deleting the application.
 
-**Check now** requests the latest published release on GitHub. You can also enable a check each time the desktop app starts. Results appear in Settings and Logs. **Open release** opens GitHub in your browser. Download and install updates manually.
+New installations check GitHub for stable releases in the background at startup. Clear **Check for updates at startup** in Settings to opt out. Upgrading preserves your preference.
+
+Each new stable version triggers one notification. You’ll see a banner in the app or a Windows notification if the app is minimized to the tray. There’s no notification when you’re offline or up to date. **Check now** shows the result in Settings and Logs even when automatic checks are off. Select **Open release** to visit GitHub. Download and install updates manually.
 
 Closing the window stops the server. Minimizing sends the program to the **Windows system tray** (next to the clock); double-click the icon to reopen it.
 

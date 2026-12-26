@@ -24,7 +24,11 @@ final class SettingsStore {
     }
 
     PersistedSettings read() {
-        if (Files.notExists(file)) return new PersistedSettings();
+        if (Files.notExists(file)) {
+            var fresh = new PersistedSettings();
+            fresh.checkUpdatesOnStartup = true;
+            return fresh;
+        }
         try (var stream = Files.newInputStream(file)) {
             JsonNode root = JSON.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(stream);
             if (!(root instanceof ObjectNode input)) throw new IOException("Expected a JSON object");
@@ -64,7 +68,7 @@ final class SettingsStore {
             case "telemetryHz" -> value.isIntegralNumber() && value.canConvertToInt()
                     && Set.of(20, 30, 60).contains(value.intValue());
             case "firewallSetupHadErrors", "checkUpdatesOnStartup" -> value.isBoolean();
-            case "routeMapPath", "ets2GamePath", "atsGamePath", "defaultNetworkInterface" -> value.isNull() || value.isTextual();
+            case "lastNotifiedVersion", "routeMapPath", "ets2GamePath", "atsGamePath", "defaultNetworkInterface" -> value.isNull() || value.isTextual();
             default -> false;
         };
     }

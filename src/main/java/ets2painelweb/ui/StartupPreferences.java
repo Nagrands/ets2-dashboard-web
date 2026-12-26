@@ -6,6 +6,8 @@ import ets2painelweb.setup.ReleaseCheck;
 import ets2painelweb.setup.WindowsStartup;
 
 import javax.swing.*;
+import java.awt.FlowLayout;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 
@@ -17,13 +19,23 @@ final class StartupPreferences {
     private final PersistedSettings settings;
     private final EventLog events;
     private final Consumer<String> open;
+    private final Callable<ReleaseCheck.Result> request;
     private JCheckBox launch;
     private JLabel startupHint, result;
     private JButton check;
     private boolean checking;
     private ReleaseCheck.Result latest;
+    private ReleaseCheck.Result pending;
+    private ReleaseCheck.Result displayed;
+    private JPanel banner;
 
     StartupPreferences(PersistedSettings settings, EventLog events, Consumer<String> open) {
+        this(settings, events, open, ReleaseCheck::latest);
+    }
+
+    StartupPreferences(PersistedSettings settings, EventLog events, Consumer<String> open,
+                       Callable<ReleaseCheck.Result> request) {
+        this.request = request;
         this.settings = settings;
         this.events = events;
         this.open = open;
@@ -49,11 +61,11 @@ final class StartupPreferences {
             }
         });
         result = new JLabel();
-        check = primaryButton(tr("Проверить сейчас", "Check now"), this::checkNow);
+        check = primaryButton(tr("Проверить сейчас", "Check now"), () -> check(null));
         updateResult();
         addSection(page, card(tr("Обновления", "Updates") + " · " + AppConfig.version(), automatic,
                 new JLabel(tr("Проверка через GitHub. Установка вручную.", "Checks GitHub. Install updates manually.")),
-                result, actions(check, button(tr("Открыть релиз", "Open release"), () -> open.accept(ReleaseCheck.PAGE)))));
+                result, actions(check, button(tr("Открыть релиз", "Open release"), () -> open.accept(latest == null ? ReleaseCheck.PAGE : latest.page())))));
     }
 
     private void showStartup(WindowsStartup.Status status) {
@@ -85,13 +97,17 @@ final class StartupPreferences {
         }
     }
 
-    void checkNow() {
+    void checkOnStartup(Runnable notifyWindow) {
+        if (settings.checkUpdatesOnStartup) check(notifyWindow);
+    }
+
+    private void check(Runnable notifyWindow) {
         if (checking) return;
         checking = true;
         updateResult();
         new SwingWorker<ReleaseCheck.Result, Void>() {
             @Override protected ReleaseCheck.Result doInBackground() throws Exception {
-                return ReleaseCheck.latest();
+                return request.call();
             }
 
             @Override protected void done() {
@@ -103,9 +119,54 @@ final class StartupPreferences {
                 }
                 updateResult();
                 var snapshot = latest;
-                events.add(level(snapshot), () -> message(snapshot));
+                if (notifyWindow == null) {
+                    events.add(level(snapshot), () -> message(snapshot));
+                } else if (settings.checkUpdatesOnStartup && snapshot.shouldNotify(settings.lastNotifiedVersion)) {
+                    pending = snapshot;
+                    notifyWindow.run();
+                }
             }
         }.execute();
+    }
+
+    JPanel banner() {
+        banner = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 6));
+        refreshBanner();
+        return banner;
+    }
+
+    private void refreshBanner() {
+        banner.removeAll();
+        if (displayed != null) {
+            var release = displayed;
+            banner.add(label(message(release), 14, true));
+            banner.add(primaryButton(tr("Открыть релиз", "Open release"), () -> open.accept(release.page())));
+            banner.add(button(tr("Закрыть", "Dismiss"), () -> {
+                displayed = null;
+                refreshBanner();
+            }));
+        }
+        banner.setVisible(displayed != null);
+        banner.revalidate();
+        banner.repaint();
+    }
+
+    void showPending(boolean visible, Consumer<String> tray) {
+        if (pending == null || !settings.checkUpdatesOnStartup) return;
+        var release = pending;
+        if (visible) {
+            displayed = release;
+            refreshBanner();
+        } else if (tray != null) {
+            tray.accept(message(release));
+        } else {
+            return;
+        }
+        pending = null;
+        if (!settings.update(draft -> draft.lastNotifiedVersion = release.version())) {
+            events.add(EventLog.Level.WARNING, () -> tr("Не удалось сохранить номер показанной версии.",
+                    "Could not save the notified version."));
+        }
     }
 
     private void updateResult() {

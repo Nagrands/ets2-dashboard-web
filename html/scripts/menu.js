@@ -31,6 +31,20 @@ find('form').onsubmit = event => {
 
 const filters = find('#filters');
 const search = find('#search');
+// Keep the pressed target in place when an empty search loses focus on pointerdown.
+const toolbar = find('.tools');
+function releaseToolbar() {
+    toolbar.classList.remove('keep-space');
+}
+document.addEventListener('pointerdown', event => {
+    if (event.isPrimary && document.activeElement === search && !search.value && event.target !== search)
+        toolbar.classList.add('keep-space');
+}, true);
+document.addEventListener('pointerup', () => {
+    if (toolbar.classList.contains('keep-space')) requestAnimationFrame(releaseToolbar);
+}, true);
+document.addEventListener('pointercancel', releaseToolbar, true);
+window.addEventListener('blur', releaseToolbar);
 const cards = [];
 let category = 'all';
 function readSet(key) {

@@ -89,6 +89,7 @@ async function check(page, lang) {
     assert.equal(await search.inputValue(), 'DAF');
     await search.clear();
     await man.click();
+    assert.equal(await man.getAttribute('aria-expanded'), 'false');
     await page.reload();
     await page.click('#all-brands');
     await man.waitFor();

@@ -80,7 +80,7 @@ footer{margin-top:28px;padding:16px 0;border-top:1px solid var(--line);font-size
 @media(max-width:1020px){
     .bar{flex-wrap:wrap;gap:6px}
     .tools{align-items:flex-start}
-    .tools:has(#search:not(:placeholder-shown)),.tools:has(#search:focus),.tools:has(.search:hover){padding-right:min(270px,90vw)}
+    .tools.keep-space,.tools:has(#search:not(:placeholder-shown)),.tools:has(#search:focus),.tools:has(.search:hover){padding-right:min(270px,90vw)}
     .search{position:absolute;right:0}
     .tools{padding-right:52px}
 }
@@ -103,7 +103,7 @@ footer{margin-top:28px;padding:16px 0;border-top:1px solid var(--line);font-size
     #resume img{width:18%}
     #resume b{padding:9px;font-size:.8rem}
     #filters button{padding:5px;font-size:.8rem}
-    .tools:has(#search:not(:placeholder-shown)),.tools:has(#search:focus),.tools:has(.search:hover){padding:61px 0 9px}
+    .tools.keep-space,.tools:has(#search:not(:placeholder-shown)),.tools:has(#search:focus),.tools:has(.search:hover){padding:61px 0 9px}
     .search{top:9px}
     .universal{position:static;margin-bottom:10px}
     .star{width:44px;min-height:44px}

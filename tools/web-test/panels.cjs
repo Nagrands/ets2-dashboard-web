@@ -230,7 +230,10 @@ async function check(page, lang) {
         }
         await drag('[data-id=speed] .edge',-30,-20);
         await touch.waitForSelector('[data-id=speed][data-size=W]');
+        // Separate the synthetic swipe and the next tap on Windows Chromium.
+        await touch.waitForTimeout(500);
         await touch.tap('#cancel');
+        await touch.waitForSelector('#amber:not(.editing) #edit');
         await touch.waitForSelector('[data-id=speed][data-size=L]');
         await touch.close();
         const phone = await client(browser,390,844);

@@ -458,6 +458,10 @@ Open **Maps** in the desktop app to view the ETS2 folder, preparation status, lo
 
 At startup the server checks archive sizes and modification times, generator version and map checksum. It then checks the files every five seconds. Before building, it waits for the Steam download folder for ETS2 to clear and for 30 seconds without changes. If the files change during generation, the server discards the result and tries again.
 
+On a recognized roundabout, the route follows the curve. The navigator announces the exit before you enter and prompts you again as you approach it. If the exit order is uncertain, both prompts omit the number. If you miss the exit and need another lap, you will hear “Continue around the roundabout”. Recalculation favors continuing ahead and respects travel directions.
+
+Route detail depends on game map data. Older maps still open. Regenerate manually imported files with RouteProbe to add junction geometry. The built-in generator updates its map automatically.
+
 The previous map stays available during an update. Open panels automatically load the new map when the shared trip ends. Reach the final stop for a manual route, deliver or cancel the job for an order, or clear the route manually. Disconnects and intermediate stops do not end a trip.
 
 An existing `network.local.json` next to the EXE remains a fallback. On failure check the game path, folder permissions and `maps/ets2/report.json` if available. The server retries a failed build after two minutes.

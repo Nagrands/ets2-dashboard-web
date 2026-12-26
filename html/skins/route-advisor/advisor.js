@@ -1,5 +1,5 @@
 import {fastest,routePosition,roadLookup,routeTracker} from './path.js';
-import {itinerary,estimate,instructions} from './guidance.js';
+import {cue,itinerary,estimate,instructions} from './guidance.js';
 import {navigationVoice} from './voice.js';
 import {mapView} from './map.js';
 
@@ -9,6 +9,8 @@ function parse(data,lang) {
     if (data.format!==3 || !data.edges?.length) throw Error('format');
     const nodes=new Map(data.nodes), adj=new Map(),vertices=new Set(),labels=new Map(),names=new Map();
     for (const edge of data.edges) {
+        delete edge.points;
+        delete edge.span;
         if (!(edge.metres>0 && Number.isFinite(edge.metres) && edge.seconds>0 && Number.isFinite(edge.seconds))) throw Error('weight');
         if (!adj.has(edge.a)) adj.set(edge.a,[]);
         adj.get(edge.a).push(edge);
@@ -91,11 +93,11 @@ export function mount(tr,prefs,host) {
             '≈ '+km.toFixed(1).replace('.',tr(',','.'))+tr(' км',' km')+' · '+estimate(minutes,clock,tr);
         if ($('footer span').textContent!==summary) $('footer span').textContent=summary;
         if (panel.hidden) { if (paused) voice.cancel(); return; }
-        const [arrow,label]=cues[turn.kind];
+        const [arrow,label]=cue(turn,cues,tr);
         const distance=metres>=1000?(metres/1000).toFixed(1).replace('.',tr(',','.'))+tr(' км',' km'):
             Math.round(metres)+tr(' м',' m');
         for (const [selector,text] of [['b',arrow],['strong',distance],['span',label],
-            ['small',after?tr('Затем ','Then ')+cues[after.kind].join(' '):'']]) {
+            ['small',after?tr('Затем ','Then ')+cue(after,cues,tr).join(' '):'']]) {
             const field=panel.querySelector(selector);
             if (field.textContent!==text) field.textContent=text;
         }
@@ -201,15 +203,25 @@ export function mount(tr,prefs,host) {
         map.position(point,match);
         return match;
     }
-    function calculate(fit=false) {
-        const road=point && point[4]>8 && net.nearby(point);
-        const approachEdge=road && road.penalty<12 && road.fraction>.02 && road.fraction<.99 ? road.edge : null;
+    function approach() {
+        if (!point) return;
+        if (point[4]>8) return net.nearby(point);
+        if (match && current) return {...match,edge:current.path[match.index]};
+        // Use the cab heading to distinguish opposite lanes even at startup.
+        return net.nearby([...point.slice(0,4),9]);
+    }
+    function calculate(fit=false,confirmedRoad=null) {
+        const prior=current?.progress?.(current.offset+(match?.index||0),match?.fraction).turn;
+        const road=confirmedRoad||approach();
+        const approachEdge=road && road.penalty<12 && (road.edge.ring!=null ||
+            road.fraction>.02 && road.fraction<.99) ? road.edge : null;
         const from=approachEdge?.b ?? nearest();
         offSince=0;
-        current=from && stops.length ? fastest(net.adj,[from],stops.map(k=>[k]),approachEdge) : null;
+        current=from && stops.length ? fastest(net.adj,[from],stops.map(k=>[k]),approachEdge,net.nodes) : null;
         // The closest vertex can be ahead of the cab. Retain the approach
         // segment so the line starts at the truck, even on a long straight.
-        if (point && current?.path.length && !routePosition(point,current.path,net.nodes)) {
+        if (current && approachEdge) current.path.unshift(approachEdge);
+        if (!approachEdge && point && current?.path.length && !routePosition(point,current.path,net.nodes)) {
             let approach, best=Infinity;
             for (const edge of net.edges) {
                 if (edge.b!==from || edge.source===current.path[0].source) continue;
@@ -221,15 +233,20 @@ export function mount(tr,prefs,host) {
             }
             if (approach) current.path.unshift(approach);
         }
-        voice.reset();
+        if (!current) voice.reset();
         if (current) {
             current.progress=itinerary(current.path,net,stops);
             current.offset=0;
             current.track=routeTracker(net.nodes,net.nearby);
         }
-        const lines=current?.path.map(e=>[net.nodes.get(e.a),net.nodes.get(e.b)]) || [];
+        const lines=current?.path.map(e=>e.points||[net.nodes.get(e.a),net.nodes.get(e.b)]) || [];
         map.route(lines,stops.map(k=>net.nodes.get(k)));
         locate();
+        if (current && match) {
+            const next=current.progress(match.index,match.fraction).turn;
+            voice.reconcile(prior,next,next.kind==='exit' ? current.path.slice(match.index,next.index) : [],
+                !!confirmedRoad);
+        } else voice.cancel();
         if (fit) map.fit();
         footer.hidden=!stops.length;
         $('footer small').textContent=point?tr('ETS2 · В ПУТИ','ETS2 · LIVE'):tr('ОБЗОР МАРШРУТА','ROUTE PREVIEW');
@@ -241,6 +258,7 @@ export function mount(tr,prefs,host) {
         if (next.length>32 || next.some(id=>!net.vertices.has(id))) {
             note(tr('Проверьте версию карты','Check map version')); return;
         }
+        if (!next.length || stops.at(-1)!==next.at(-1)) voice.reset();
         stops=next;
         calculate(fit);
     }
@@ -458,12 +476,26 @@ export function mount(tr,prefs,host) {
             return;
         }
         locate();
+        // Confirm forward motion past the planned fork before starting another
+        // lap. Waiting for the general off-route timeout can miss a small circle.
+        if (current && point[4]>3) {
+            const turn=current.progress(current.offset+(match?.index||0),match?.fraction).turn;
+            if (turn.kind==='exit') {
+                const road=net.nearby(point);
+                if (road && road.edge.ring===turn.ring && road.edge.a===turn.branch &&
+                    road.gap<4 && road.fraction*road.edge.metres>5 &&
+                    (!match || match.penalty>road.penalty+2)) {
+                    calculate(false,road);
+                    return;
+                }
+            }
+        }
         if (match) {
             offSince=0;
             if (match.index>0) {
                 current.offset+=match.index;
                 current.path.splice(0,match.index);
-                map.route(current.path.map(e=>[net.nodes.get(e.a),net.nodes.get(e.b)]),
+                map.route(current.path.map(e=>e.points||[net.nodes.get(e.a),net.nodes.get(e.b)]),
                     stops.map(id=>net.nodes.get(id)));
                 locate();
                 guide();

@@ -1,3 +1,4 @@
+import {placement,expandRing,markCircles} from './geometry.mjs';
 import {fastest} from '../../html/skins/route-advisor/path.js';
 export {fastest};
 // Initial travel-time estimates, in km/h. These are not posted speed limits.
@@ -10,9 +11,10 @@ function speed(lanes) {
 export function buildGraph({nodes, roads, prefabs, companies}, {looks,layouts}, guards = new Set([0])) {
     const edges = [], adj = new Map(), depots = [];
     const stats = {unknownRoads:0, unknownPrefabs:0, oneWay:0, turns:0, roadEdges:0};
-    function add(a,b,metres,kmh,source) {
+    function add(a,b,metres,kmh,source,shape,fields) {
         if (a === b || !nodes.has(a) || !nodes.has(b) || !(metres>0 && Number.isFinite(metres))) return;
-        const edge = {a,b,metres,seconds:metres*3.6/kmh,source};
+        const edge = {a,b,metres,seconds:metres*3.6/kmh,source,...fields};
+        if (shape?.length && shape.length<=2048 && shape.every(p=>p.every(Number.isFinite))) edge.shape=shape;
         if (!adj.has(a)) adj.set(a,[]);
         adj.get(a).push(edge);
         edges.push(edge);
@@ -27,7 +29,12 @@ export function buildGraph({nodes, roads, prefabs, companies}, {looks,layouts}, 
     });
     stats.roadEdges = edges.length;
     const entrances = new Map();
-    let source = roads.length;
+    let source = roads.length, synthetic=0xffffffffffffffffn;
+    function allocate(point) {
+        while (nodes.has(synthetic)) synthetic--;
+        nodes.set(synthetic,point);
+        return synthetic--;
+    }
     for (const [id,ids,token,origin,guard,hidden] of prefabs) {
         if (!guards.has(guard ?? 0) || hidden) continue;
         entrances.set(id,ids.filter(k => nodes.has(k)));
@@ -37,9 +44,17 @@ export function buildGraph({nodes, roads, prefabs, companies}, {looks,layouts}, 
             continue;
         }
         const at = i => ids[(i+ids.length-origin)%ids.length];
-        for (const [a,b,length] of layout.turns) add(at(a),at(b),length,30,source);
+        const transform=nodes.get && placement(layout.ports,ids.map((_,i)=>nodes.get(at(i))));
+        if (transform && expandRing(layout,at,transform,nodes,allocate,
+            (a,b,length,shape,fields)=>add(a,b,length,30,source++,shape,fields),source)) continue;
+        for (const [a,b,length] of layout.turns) {
+            const path=transform && layout.paths.get(a+":"+b);
+            const shape=path?.flatMap(i=>layout.lanes[i].points.slice(1)).slice(0,-1).map(transform);
+            add(at(a),at(b),length,30,source,shape);
+        }
         source++;
     }
+    if (nodes.get) markCircles(edges,adj,nodes,roads.length);
     stats.turns = edges.length-stats.roadEdges;
     const endpoints = new Set(edges.flatMap(e => [e.a,e.b]));
     for (const [city,company,id] of companies) {

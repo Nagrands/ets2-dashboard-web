@@ -59,8 +59,14 @@ export function mapView(canvas, select) {
         }
         const route = [];
         for (let i=matched?.index ?? 0; i<line.length; i++) {
-            const [a,b]=line[i];
-            route.push([project(i===matched?.index ? matched.position : a),project(b)]);
+            const points=line[i], active=i===matched?.index;
+            const start=active ? matched.part??0 : 0;
+            let a=project(active ? matched.position : points[0]);
+            for (let k=start+1;k<points.length;k++) {
+                const b=project(points[k]);
+                route.push([a,b]);
+                a=b;
+            }
         }
         stroke(route,day?'#f8ffff':'#0a1c30',Math.max(9,size+4));
         stroke(route,day?'#196cef':'#38bcff',Math.max(5,size));
@@ -158,13 +164,16 @@ export function mapView(canvas, select) {
             const seen=new Set();
             for (const e of data.edges) {
                 const key=e.a<e.b?e.a+':'+e.b:e.b+':'+e.a;
-                if (seen.has(key)) continue;
+                if (!e.points && seen.has(key)) continue;
                 seen.add(key);
-                const a=data.nodes.get(e.a),b=data.nodes.get(e.b);
-                const x=Math.floor(a[0]/tile)*tile,y=Math.floor(a[1]/tile)*tile;
-                const cell=x+','+y;
-                if (!tiles.has(cell)) tiles.set(cell,{x,y,items:[]});
-                tiles.get(cell).items.push([a,b]);
+                const points=e.points||[data.nodes.get(e.a),data.nodes.get(e.b)];
+                for (let k=1;k<points.length;k++) {
+                    const a=points[k-1],b=points[k];
+                    const x=Math.floor(a[0]/tile)*tile,y=Math.floor(a[1]/tile)*tile;
+                    const cell=x+','+y;
+                    if (!tiles.has(cell)) tiles.set(cell,{x,y,items:[]});
+                    tiles.get(cell).items.push([a,b]);
+                }
             }
             fit();
         },

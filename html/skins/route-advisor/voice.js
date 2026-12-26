@@ -21,6 +21,7 @@ export function navigationVoice($,tr,prefs,note,host) {
     frequency.add(new Option(tr('Заранее и перед манёвром','Extra early warning'),'3'));
     test.textContent=tr('Проверить голос','Test voice');
     const stages=new Map();
+    let repeat, activeRing, lastExit;
     const key='gps.speaker.'+lang;
     let voices=[],until=0,serial=0,speech,testing=false,failed=false,shared=false;
     for (const [field,fallback] of [[output,'off'],[volume,85],[frequency,2]]) {
@@ -96,16 +97,57 @@ export function navigationVoice($,tr,prefs,note,host) {
             shared=value; until=0; serial++; cancel();
             if (enabled()) renew();
         },
-        reset() { cancel(); stages.clear(); },
+        reset() { cancel(); stages.clear(); repeat=activeRing=lastExit=undefined; },
+        reconcile(prior,next,remaining,passedFork=false) {
+            if (prior?.id!==next.id) {
+                cancel();
+                stages.clear();
+                repeat=activeRing=lastExit=undefined;
+                return;
+            }
+            // Returning to the same fork from another ring segment after
+            // passing it is a new lap. A recalculation alone is insufficient.
+            if (next.kind==='exit' && lastExit?.id===next.id && remaining[0]?.ring===next.ring &&
+                (passedFork || (lastExit.metres<35 && remaining.length>1 &&
+                    remaining.reduce((n,e)=>n+e.metres,0)>lastExit.metres+35))) {
+                cancel();
+                stages.delete(next.id);
+                repeat=next.id;
+                lastExit=undefined;
+            }
+        },
         cancel() { if (!testing) cancel(); },
         prompt({turn,metres},label,speed) {
-            if (speech || !enabled() || (shared && Date.now()>=until)) return;
+            if (turn.kind==='exit') lastExit={id:turn.id,metres};
+            if (!enabled() || (shared && Date.now()>=until)) return;
+            if (turn.ring!=null) {
+                if (activeRing!==turn.ring) {
+                    activeRing=turn.ring;
+                    stages.delete(turn.id);
+                }
+                if (repeat===turn.id && !speech) {
+                    repeat=undefined;
+                    play(tr('Продолжайте движение по кольцу','Continue around the roundabout'));
+                    return;
+                }
+                const threshold=turn.kind==='exit' ? Math.min(turn.limit,Math.max(12,speed*2/3.6)) :
+                    [0,Math.max(30,speed*4/3.6),150,500][Number(frequency.value)];
+                if (metres>threshold || stages.has(turn.id) || testing && speech) return;
+                stages.set(turn.id,0);
+                play(label);
+                return;
+            }
+            if (activeRing!=null) {
+                for (const key of stages.keys()) if (typeof key==='string' && /^(enter|exit)\//.test(key)) stages.delete(key);
+                activeRing=undefined;
+            }
+            if (speech) return;
             // Only the trigger distance changes with speed. Remember the stage
             // by route occurrence, even if matching briefly jumps to another turn.
             const finalDistance=Math.max(30,speed*4/3.6);
             const stage=[finalDistance,150,500].findIndex(d=>metres<=d);
-            if (stage<0 || stage>=Number(frequency.value) || stage>=(stages.get(turn.index)??Infinity)) return;
-            stages.set(turn.index,stage);
+            if (stage<0 || stage>=Number(frequency.value) || stage>=(stages.get(turn.id??turn.index)??Infinity)) return;
+            stages.set(turn.id??turn.index,stage);
             const distance=Math.round(metres/10)*10;
             play((stage>0?tr('Через '+distance+' метров. ','In '+distance+' metres. '):'')+label);
         }

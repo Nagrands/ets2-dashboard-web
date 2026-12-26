@@ -21,6 +21,18 @@ async function test(page,lang) {
     await page.locator('#welcome button').waitFor();
     const file=page.locator('#open-map input');
     const data=fixture();
+    const result=await page.evaluate(async lang=>{
+        const {itinerary,instructions,cue}=await import('/skins/route-advisor/guidance.js');
+        const {roadLookup}=await import('/skins/route-advisor/path.js');
+        const tr=(ru,en)=>lang==='en'?en:ru;
+        const nodes=new Map([[0,[0,100,0]],[1,[0,50,0]],[2,[50,0,0]],[3,[100,0,0]]]);
+        const path=[0,1,2].map(a=>({a,b:a+1,source:a,metres:70,seconds:6}));
+        Object.assign(path[1],{ring:1,shape:[[15,15,0]]});
+        const match=roadLookup(path,nodes)([15,15,0,0,0]);
+        const progress=itinerary(path,{nodes,adj:new Map(path.map(e=>[e.a,[e]])),depots:[]},[3]);
+        return [cue(progress().turn,instructions(tr),tr)[1],progress(1,match.fraction).metres];
+    },lang);
+    assert.deepEqual(result,[lang==='en'?'At the roundabout, take the first exit':'На кольце сверните на первый съезд',35]);
     data.names={cities:{hamburg:{ru:'Гамбург',en:'Hamburg'}},companies:{cargo:{ru:'Груз',en:'Cargo'}}};
     const destination=lang==='en'?'Hamburg · Cargo':'Гамбург · Груз';
     await file.setInputFiles({name:'network.local.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});

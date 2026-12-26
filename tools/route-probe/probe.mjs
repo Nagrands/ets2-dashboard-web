@@ -81,7 +81,7 @@ function collect(source,folder) {
         edges:route.path.length,worldMetres:Math.round(route.metres)} : {status:'NO_SAMPLE'};
     report.stage = 'output';
     progress(report.stage);
-    const data = JSON.stringify({format:3,...network,nodes:[...nodes],edges:graph.edges,
+    const data = JSON.stringify({format:3,geometryVersion:1,...network,nodes:[...nodes],edges:graph.edges,
         names:assets.names,depots:graph.depots,sample:route?.path.map(e=>[e.a,e.b])},
         (_, v) => typeof v === 'bigint' ? v.toString(16) : v);
     fs.writeFileSync('network.local.json', data);

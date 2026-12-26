@@ -132,3 +132,90 @@ for (const enabled of [false,true]) {
     assert.equal(fastest(network.adj,[1],[[5]]),null);
 }
 console.log('DLC interchanges OK');
+
+import {cue,instructions} from '../../html/skins/route-advisor/guidance.js';
+import {markCircles,ringLanes} from './geometry.mjs';
+// Four ports, rotated by 90 degrees in world coordinates. Drive on either side.
+for (const sign of [-1,1]) {
+    const polar=(i,r)=>[r*Math.cos(i*Math.PI/4),sign*r*Math.sin(i*Math.PI/4),0];
+    const ports=[0,2,4,6].map(i=>polar(i,40));
+    const world=([x,y])=>[500-y,100+x,2];
+    const nodes=new Map(ports.map((p,i)=>[i,world(p)]));
+    const inputs=[], outputs=new Map();
+    const lanes=Array.from({length:8},(_,i)=>({
+        points:[polar(i,20),polar(i+.5,20),polar(i+1,20)],length:16,next:[(i+1)%8]
+    }));
+    const roads=[];
+    for (let i=0;i<4;i++) {
+        nodes.set(i+4,world(polar(i*2,120)));
+        roads.push([i+4,i,0,false,'two',80]);
+        const point=polar(2*i,20);
+        inputs.push([lanes.length]);
+        lanes.push({points:[ports[i],point],length:20,next:[2*i]});
+        outputs.set(lanes.length,i);
+        lanes[(2*i+7)%8].next.push(lanes.length);
+        lanes.push({points:[point,ports[i]],length:20,next:[]});
+    }
+    const layout={ports,lanes,inputs,outputs,count:4,turns:[]};
+    const merge={points:[ports[0],polar(2,20)],length:30,next:[...lanes[1].next]};
+    assert.ok(ringLanes({lanes:[...lanes,merge],outputs}).has(lanes.length));
+    const net=buildGraph({nodes,roads,prefabs:[[100,[0,1,2,3],'circle',0]],companies:[]},
+        {looks,layouts:new Map([['circle',layout]])});
+    Object.assign(net,{nodes,roadCount:4});
+    const lookup=roadLookup(net.edges,nodes);
+    for (const n of [1,3]) {
+        const {path}=fastest(net.adj,[4],[[4+n]],null,nodes);
+        const progress=guidance(path,net,[4+n]);
+        assert.equal(progress().turn.number,n);
+        assert.equal(progress().metres,80);
+        assert.equal(progress(1).turn.kind,'exit');
+        assert.equal(progress(2).metres,n*32);
+        assert.equal(progress(2).after.kind,'arrive');
+        const mid=world(polar(.5,20));
+        const matched=lookup([...mid,0,0]);
+        assert.ok(matched.gap<.02);
+        assert.ok(Math.abs(matched.fraction-.5)<.01);
+        const exit=progress(1).turn;
+        const missed=net.adj.get(exit.branch).find(e=>e.ring!=null);
+        const lap=fastest(net.adj,[missed.b],[[4+n]],missed,nodes);
+        assert.equal(guidance([missed,...lap.path],net,[4+n])().turn.id,exit.id);
+        const branch=net.adj.get(exit.branch).find(e=>e.outlet!=null);
+        const atFork=net.adj.get(exit.branch);
+        atFork.push({...branch,source:999});
+        assert.equal(guidance(path,net,[4+n])().turn.number,n,'two lanes of one exit');
+        atFork.pop();
+        const outlet=branch.outlet;
+        delete branch.outlet;
+        const unknown=guidance(path,net,[4+n])().turn;
+        assert.equal(unknown.number,null);
+        const en=(_,english)=>english;
+        assert.equal(cue(unknown,instructions(en),en)[1],'Roundabout ahead');
+        branch.outlet=outlet;
+    }
+}
+// A circle made of individual one-way links, with an ordinary exit at each fork.
+{
+    const nodes=new Map(),edges=[],adj=new Map();
+    for (let i=0;i<8;i++) {
+        const edge={a:i,b:(i+1)%8,source:i,metres:16};
+        nodes.set(i,[20*Math.cos(i*Math.PI/4),20*Math.sin(i*Math.PI/4),0]);
+        edges.push(edge);
+        adj.set(i,[edge,{a:i,b:i+8,source:i+8,metres:200}]);
+    }
+    markCircles(edges,adj,nodes,8);
+    assert.ok(edges.every(e=>e.ring===0));
+}
+{
+    const nodes=new Map([[0,[0,0]],[1,[100,0]],[2,[10,1]],[3,[150,80]]]);
+    const incoming={a:0,b:1,source:0,metres:100,seconds:10};
+    const back={a:1,b:2,source:1,metres:90,seconds:9};
+    const forward={a:1,b:3,source:2,metres:100,seconds:10};
+    const detour={a:3,b:2,source:3,metres:170,seconds:17};
+    const adj=new Map([[1,[back,forward]],[3,[detour]]]);
+    const drive=()=>fastest(adj,[1],[[2]],incoming,nodes);
+    assert.equal(drive().path[0],forward);
+    detour.seconds=100;
+    assert.equal(drive().path[0],back);
+    assert.equal(drive().seconds,9);
+}
+console.log('Rotated circles, exits, missed turns and reversal costs OK');

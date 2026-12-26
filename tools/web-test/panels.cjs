@@ -220,22 +220,32 @@ async function check(page, lang) {
         await touch.waitForSelector('#empty');
         await touch.goto(origin+'/dashboard-host.html?skin=gauges');
         await touch.tap('#edit');
-        const cdp=await touch.context().newCDPSession(touch);
+        // Exercise tap-only editing independently of low-level CDP drag injection.
+        await touch.tap('[data-id=speed][data-size=L]');
+        await touch.locator('#inspector').getByRole('button',{name:'W',exact:true}).tap();
+        await touch.waitForSelector('[data-id=speed][data-size=W]');
+        await touch.tap('#cancel');
+        await touch.waitForSelector('#amber:not(.editing) [data-id=speed][data-size=L]');
+        await touch.close();
+        const swipe = await client(browser,375,812,true);
+        await swipe.goto(origin+'/dashboard-host.html?skin=gauges');
+        await swipe.tap('#edit');
+        const cdp=await swipe.context().newCDPSession(swipe);
         async function drag(selector,dx,dy) {
-            const box=await touch.locator(selector).boundingBox();
+            await swipe.locator(selector).waitFor();
+            const box=await swipe.locator(selector).boundingBox();
             const point={x:box.x+box.width/2,y:box.y+box.height/2};
             await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
             await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:point.x+dx,y:point.y+dy}]});
             await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         }
         await drag('[data-id=speed] .edge',-30,-20);
-        await touch.waitForSelector('[data-id=speed][data-size=W]');
-        // Separate the synthetic swipe and the next tap on Windows Chromium.
-        await touch.waitForTimeout(500);
-        await touch.tap('#cancel');
-        await touch.waitForSelector('#amber:not(.editing) #edit');
-        await touch.waitForSelector('[data-id=speed][data-size=L]');
-        await touch.close();
+        await swipe.waitForSelector('[data-id=speed][data-size=W]');
+        await cdp.detach();
+        await swipe.click('#cancel');
+        await swipe.waitForSelector('#amber:not(.editing) #edit');
+        await swipe.waitForSelector('[data-id=speed][data-size=L]');
+        await swipe.close();
         const phone = await client(browser,390,844);
         const tablet = await client(browser,960,540);
         await phone.addInitScript(() => {

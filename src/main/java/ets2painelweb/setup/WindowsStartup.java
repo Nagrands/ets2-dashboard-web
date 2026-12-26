@@ -30,14 +30,22 @@ public final class WindowsStartup {
         command = launcher == null ? null : "\"" + launcher + "\"";
     }
 
-    public static WindowsStartup currentUser() {
-        String path = System.getProperty("jpackage.app-path");
-        Path launcher = null;
-        if (Platform.isWindows() && path != null && !path.isBlank()) {
+    static Path currentLauncher() {
+        return Platform.isWindows() ? packagedLauncher(System.getProperty("jpackage.app-path")) : null;
+    }
+
+    static Path packagedLauncher(String path) {
+        if (path == null || path.isBlank()) return null;
+        try {
             Path exe = Path.of(path);
-            if (exe.isAbsolute() && Files.isRegularFile(exe) && EXE.equalsIgnoreCase(exe.getFileName().toString()))
-                launcher = exe;
+            return exe.isAbsolute() && EXE.equalsIgnoreCase(exe.getFileName().toString())
+                    && Files.isRegularFile(exe) ? exe : null;
+        } catch (java.nio.file.InvalidPathException | SecurityException e) {
+            return null;
         }
+    }
+
+    public static WindowsStartup currentUser() {
         return new WindowsStartup(new Registry() {
             public String read() {
                 return Advapi32Util.registryValueExists(HKEY_CURRENT_USER, RUN, VALUE)
@@ -53,7 +61,7 @@ public final class WindowsStartup {
             public void remove() {
                 Advapi32Util.registryDeleteValue(HKEY_CURRENT_USER, RUN, VALUE);
             }
-        }, launcher);
+        }, currentLauncher());
     }
 
     public Status status() {

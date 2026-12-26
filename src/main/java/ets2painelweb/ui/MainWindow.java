@@ -9,6 +9,7 @@ import ets2painelweb.Language;
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.config.PersistedSettings;
 import ets2painelweb.keys.GameKeyPressService;
+import ets2painelweb.setup.DesktopShortcut;
 import ets2painelweb.setup.GamePlugins;
 import ets2painelweb.setup.PluginInstaller.Game;
 import ets2painelweb.telemetry.RunningGameDetector;
@@ -41,6 +42,8 @@ public final class MainWindow extends JFrame {
     private final Runnable onExit;
     private final KeyEditor keyEditor;
     private final StartupPreferences startup;
+    private JButton shortcutButton;
+    private boolean creatingShortcut;
 
     private final JComboBox<Ipv4NetworkInterface> interfaces = new JComboBox<>();
     private final EventLog events = new EventLog(this::eventsChanged);
@@ -260,9 +263,12 @@ public final class MainWindow extends JFrame {
                 new JLabel(tr("Браузер может снизить частоту для своего устройства.",
                         "Each browser can set a lower refresh rate."))));
 
+        shortcutButton = button(tr("Создать ярлык", "Create shortcut"), this::createDesktopShortcut);
+        shortcutButton.setVisible(DesktopShortcut.available());
+        shortcutButton.setEnabled(!creatingShortcut);
         addSection(panel, card(tr("Приложение", "Application"),
                 actions(button(tr("Папка приложения", "Application folder"), this::openFolder),
-                        button(tr("Руководство", "User guide"), this::openGuide))));
+                        button(tr("Руководство", "User guide"), this::openGuide), shortcutButton)));
         startup.addTo(panel);
         return panel;
     }
@@ -503,6 +509,41 @@ public final class MainWindow extends JFrame {
 
     private void openGuide() {
         openFile(config.home().resolve(tr("README.md", "README.en.md")).toFile());
+    }
+
+    public void offerDesktopShortcut() {
+        if (isShowing() && DesktopShortcut.acceptOffer(() -> JOptionPane.showConfirmDialog(this,
+                tr("Создать ярлык ETS2 Dashboard Web на рабочем столе?",
+                        "Create an ETS2 Dashboard Web shortcut on your desktop?"),
+                getTitle(), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)) {
+            createDesktopShortcut();
+        }
+    }
+
+    private void createDesktopShortcut() {
+        if (creatingShortcut) return;
+        creatingShortcut = true;
+        shortcutButton.setEnabled(false);
+        java.util.concurrent.CompletableFuture.supplyAsync(DesktopShortcut::create).thenAcceptAsync(result -> {
+            creatingShortcut = false;
+            shortcutButton.setEnabled(true);
+            if (!isDisplayable()) return;
+            boolean warning = result == DesktopShortcut.Result.CONFLICT || result == DesktopShortcut.Result.FAILED;
+            JOptionPane.showMessageDialog(this, shortcutMessage(result), getTitle(),
+                    warning ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
+        }, SwingUtilities::invokeLater);
+    }
+
+    static String shortcutMessage(DesktopShortcut.Result result) {
+        return switch (result) {
+            case CREATED -> tr("Ярлык создан на рабочем столе.", "Desktop shortcut created.");
+            case UPDATED -> tr("Путь в ярлыке обновлён.", "Desktop shortcut path updated.");
+            case CURRENT -> tr("Ярлык уже ведёт к этому приложению.", "The shortcut already points to this app.");
+            case CONFLICT -> tr("На рабочем столе уже есть другой ярлык с таким именем. Он сохранён без изменений.",
+                    "Another shortcut with this name exists on the desktop. It was left unchanged.");
+            case FAILED -> tr("Не удалось создать ярлык. Проверьте путь к EXE и доступ к рабочему столу.",
+                    "Could not create the shortcut. Check the EXE path and desktop permissions.");
+        };
     }
 
     private void openFolder() {

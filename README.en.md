@@ -132,6 +132,10 @@ Under **Plugins**, the ETS2 and ATS cards compare each installed DLL with the bu
 
 **Logs** shows the last 300 session events, newest first. Click **Time** to reverse the order. Scroll away from the newest events to pause automatic scrolling and return to that edge to resume it. Search for text, an IP address or a command to update the level counts. **Copy** (Ctrl+C in the table) copies selected rows (Ctrl or Shift), or all matches if nothing is selected. Filtering retains only visible selections. **Export** saves all matches in display order as UTF-8 text. **Clear all** shows total and hidden counts and, after confirmation, clears the session history including recent events on **Overview**. The server file `ets2-dashboard-web.log` is kept.
 
+The first time each Windows user runs an EXE with this feature, including after an upgrade, the app offers to create a desktop shortcut. Declining or closing the prompt dismisses it permanently for that profile.
+
+Choose **Settings → Application → Create shortcut** to add or restore the shortcut. After moving the app, run the EXE from its new folder and click the same button to update the existing shortcut without creating a duplicate. Unrelated shortcuts with the same name are left unchanged.
+
 In **Settings**, both automatic options are off by default. In the packaged EXE, enable **Launch when I sign in to Windows** for the current user. After moving the app, run the new copy and enable startup again. Turn it off before deleting the application.
 
 New installations check GitHub for stable releases in the background at startup. Clear **Check for updates at startup** in Settings to opt out. Upgrading preserves your preference.

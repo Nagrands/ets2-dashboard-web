@@ -112,6 +112,7 @@ public final class App {
                     },
                     exit);
             window[0].setVisible(true);
+            SwingUtilities.invokeLater(window[0]::offerDesktopShortcut);
         });
     }
 

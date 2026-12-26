@@ -11,15 +11,18 @@
 </head>
 <body>
   <header>
-    <div class="brand"><img src="images/app-icon-32.png" alt="" width="32" height="32"> ETS2 Dashboard Web</div>
-    <select id="language"><option value="ru">Русский</option><option value="en">English</option></select>
-  </header>
-  <main>
-    <div class="connection">
+    <div class="bar">
+      <div class="brand"><img src="images/app-icon-32.png" alt="" width="32" height="32"><div><small>SIM TELEMETRY</small>ETS2 Dashboard Web</div></div>
       <span id="status" role="status"></span>
       <button id="server" type="button"></button>
+      <select id="language"><option value="ru">RU</option><option value="en">EN</option></select>
     </div>
-    <div class="heading"><h1></h1><button id="resume" hidden></button></div>
+  </header>
+  <main>
+    <div class="heading">
+      <div><small>EURO TRUCK SIMULATOR 2 · AMERICAN TRUCK SIMULATOR</small><h1></h1><p></p></div>
+      <button id="resume" hidden></button>
+    </div>
     <div class="tools" hidden>
       <div id="filters" role="group"></div>
       <div class="search">
@@ -29,7 +32,9 @@
     </div>
     <div id="empty" hidden><p role="status"></p><button id="reset"></button></div>
     <section hidden><h2 id="new-title"></h2><div class="collections" id="modern"></div></section>
-    <section hidden><h2 id="old-title"></h2><div class="collections" id="classic"></div></section>
+    <section hidden>
+      <div class="classic-heading"><h2 id="old-title"></h2><button id="all-brands"></button></div>
+      <div id="brands" hidden></div><div class="collections" id="classic"></div></section>
     <section hidden><h2 id="custom-title"></h2><div class="collections" id="custom"></div></section>
   </main>
   <footer>ETS2 Dashboard Web %SERVER_VERSION% · ETS2 Painel Web / ETS2 Telemetry Server · Funbit</footer>

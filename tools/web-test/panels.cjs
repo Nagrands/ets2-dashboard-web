@@ -16,8 +16,8 @@ const telemetry = JSON.parse(fs.readFileSync('Ets2TestTelemetry.json'));
 
 telemetry.truck.electricOn = true;
 
-async function client(browser, width, height) {
-    const page = await browser.newPage({ viewport: { width, height } });
+async function client(browser, width, height, hasTouch = false) {
+    const page = await browser.newPage({ hasTouch, viewport: { width, height } });
     page.setDefaultTimeout(5000);
     page.on('pageerror', error => errors.push(page.url() + ': ' + error.message));
     page.on('dialog', async dialog => { errors.push(dialog.message()); await dialog.dismiss(); });
@@ -99,8 +99,13 @@ async function check(page, lang) {
     const man = page.locator('#classic .collection').filter({hasText:'MAN'});
     assert.equal(await man.getAttribute('data-count'), '2');
     assert.equal(await page.locator('.credit').count(), skins.length);
+    assert.equal(await page.locator('#brands button:visible').count(), 3);
+    await page.locator('#brands button').first().click();
+    assert.equal(await search.inputValue(), 'DAF');
+    await search.clear();
     await man.click();
     await page.reload();
+    await page.click('#all-brands');
     await man.waitFor();
     assert.equal(await man.getAttribute('aria-expanded'), 'false');
     await page.click('[data-group=classic]');
@@ -113,7 +118,7 @@ async function check(page, lang) {
     await page.click('[data-group=modern]');
     await page.waitForSelector('#empty');
     await page.click('#reset');
-    assert.equal(await page.locator('.card:visible').count(), skins.length);
+    assert.equal(await page.locator('#modern .card:visible').count(), 5);
     assert.equal(await page.textContent('#favorite-count'), '0');
     await search.fill(lang === 'ru' ? 'ЦИФРОВАЯ' : 'Digital');
     await page.locator('#modern .tile:visible').filter({has:page.getByText(lang === 'ru' ? 'Цифровая' : 'Digital',{exact:true})}).locator('.star').click();
@@ -213,6 +218,27 @@ async function check(page, lang) {
 (async () => {
     const browser = await chromium.launch();
     try {
+        const desktop = await client(browser,1440,900);
+        const field = desktop.locator('#search');
+        assert.equal((await field.boundingBox()).width,44);
+        await field.hover();
+        assert.ok((await field.boundingBox()).width > 200);
+        await field.fill('Volvo');
+        await desktop.mouse.move(0,0);
+        await field.blur();
+        assert.equal(await desktop.locator('.card:visible').count(),2);
+        await field.clear();
+        await desktop.locator('[data-group=favorites]').focus();
+        await desktop.keyboard.press('Tab');
+        assert.ok(await field.evaluate(input => input === document.activeElement && input.clientWidth > 200));
+        await desktop.close();
+        const touch = await client(browser,375,812,true);
+        await touch.tap('#search');
+        assert.ok(await touch.locator('#search').evaluate(input => input === document.activeElement && input.clientWidth > 200));
+        await touch.fill('#search','MAN');
+        await touch.tap('[data-group=modern]');
+        await touch.waitForSelector('#empty');
+        await touch.close();
         const phone = await client(browser,390,844);
         const tablet = await client(browser,960,540);
         await phone.addInitScript(() => {

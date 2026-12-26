@@ -7,6 +7,9 @@ const statusLine = find('#status');
 const dialog = find('dialog');
 bindLanguage();
 find('h1').textContent = tr('Приборные панели', 'Dashboards');
+find('.heading p').textContent = tr('Выберите интерфейс для второго экрана или планшета.', 'Choose a dashboard for your second screen or tablet.');
+find('#all-brands').textContent = tr('Все марки →', 'All brands →');
+find('#all-brands').onclick = () => filters.querySelector('[data-group=classic]').click();
 find('#new-title').textContent = tr('Современные', 'Modern');
 find('#old-title').textContent = tr('Классические', 'Classic');
 find('#custom-title').textContent = tr('Пользовательские', 'Custom');
@@ -92,10 +95,14 @@ function filterPanels() {
         grid.hidden = !count || (!query && collapsed.has(key));
         header.setAttribute('aria-expanded', !grid.hidden);
     }
+    const overview = category === 'all' && !query && find('#brands').childElementCount > 0;
+    find('#brands').hidden = !overview;
+    find('#all-brands').hidden = !overview;
+    find('#classic').hidden = overview;
     for (const group of document.querySelectorAll('.collections')) {
         const count = group.querySelectorAll('.tile:not([hidden])').length;
         group.parentElement.hidden = !count;
-        group.previousElementSibling.dataset.count = count;
+        group.parentElement.querySelector('h2').dataset.count = count;
     }
     find('#empty').hidden = cards.some(card => !card.tile.hidden);
     find('#empty p').textContent = category === 'favorites' && !query
@@ -107,7 +114,7 @@ function filterPanels() {
 function setupFilters() {
     filters.setAttribute('aria-label', tr('Фильтр панелей', 'Filter dashboards'));
     const groups = {
-        all: tr('Все', 'All'), modern: find('#new-title').textContent,
+        all: tr('Все панели', 'All dashboards'), modern: find('#new-title').textContent,
         classic: find('#old-title').textContent, custom: find('#custom-title').textContent,
         favorites: tr('Избранное', 'Favorites')
     };
@@ -119,7 +126,7 @@ function setupFilters() {
         if (group === 'favorites') {
             button.title = label;
             button.setAttribute('aria-label', label);
-            button.textContent = '★ ';
+            button.textContent = label + ' ';
             const count = document.createElement('span');
             count.id = 'favorite-count';
             button.append(count);
@@ -127,7 +134,7 @@ function setupFilters() {
         button.onclick = () => { category = group; filterPanels(); };
         filters.append(button);
     }
-    search.placeholder = tr('Поиск по названию', 'Search by name');
+    search.placeholder = tr('Найти панель…', 'Find a dashboard…');
     search.setAttribute('aria-label', search.placeholder);
     search.oninput = filterPanels;
     find('#reset').textContent = tr('Показать все панели', 'Show all dashboards');
@@ -142,7 +149,12 @@ function setupFilters() {
 }
 
 function showPanels(skins) {
-    for (const skin of skins) {
+    const badges = new Map([
+        ['digital', tr('Цифровая', 'Digital')], ['gauges', tr('Шкалы', 'Gauges')],
+        ['controls', tr('Управление', 'Controls')], ['premium-digital', tr('Настраиваемая', 'Customizable')],
+        ['route-advisor', tr('Навигация', 'Navigation')]
+    ]);
+    for (const skin of [...skins].sort((a,b) => (a.order ?? Infinity) - (b.order ?? Infinity))) {
         const card = document.createElement('button');
         card.className = 'card';
         const img = new Image();
@@ -156,15 +168,18 @@ function showPanels(skins) {
         credit.className = 'credit';
         const author = skin.credits?.[language] || skin.author;
         const description = skin.descriptions?.[language];
-        card.append(img, title);
+        const info = document.createElement('span');
+        info.className = 'info';
+        info.append(title);
+        card.append(img, info);
         if (description && description !== author) {
             const summary = document.createElement('small');
             summary.textContent = description;
-            card.append(summary);
+            info.append(summary);
         }
         if (author) {
-            credit.textContent = tr('Автор · ', 'Author · ') + author;
-            card.append(credit);
+            credit.textContent = author;
+            info.append(credit);
         }
         card.onclick = () => DashboardPrefs.open(skin.name);
         const group = ['modern','classic'].includes(skin.category) ? skin.category : 'custom';
@@ -181,20 +196,56 @@ function showPanels(skins) {
             filterPanels();
             if (tile.hidden) filters.querySelector('[aria-pressed=true]').focus();
         };
+        if (badges.has(skin.name)) {
+            tile.dataset.skin = skin.name;
+            const badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.setAttribute('aria-hidden', 'true');
+            badge.textContent = badges.get(skin.name);
+            tile.append(badge);
+        }
         tile.append(card, star);
         collection(group, skin).append(tile);
         cards.push({ tile, group, star, name: skin.name, keywords: normalize(title.textContent + ' ' + skin.name + ' ' + (skin.brand || '')) });
         if (skin.name === DashboardPrefs.read('panel')) {
             const resume = find('#resume');
             resume.hidden = false;
-            resume.textContent = tr('Открыть снова · ', 'Resume · ') + title.textContent;
+            const caption = document.createElement('span');
+            const last = document.createElement('small');
+            last.textContent = tr('Последняя панель', 'Last dashboard');
+            caption.append(last, title.textContent);
+            const action = document.createElement('b');
+            action.textContent = tr('Продолжить', 'Resume');
+            resume.append(img.cloneNode(), caption, action);
             resume.onclick = card.onclick;
         }
     }
     const rank = {brand:0, universal:1, unknown:1, template:2};
     const sorted = [...collections.values()].sort((a,b) =>
         rank[a.kind] - rank[b.kind] || a.label.localeCompare(b.label, language));
-    for (const {group, header, grid} of sorted) find('#' + group).append(header, grid);
+    for (const {group, header, grid, kind} of sorted) {
+        if (group === 'modern' && kind === 'universal') {
+            header.classList.add('universal');
+            grid.classList.add('featured');
+        }
+        find('#' + group).append(header, grid);
+    }
+    for (const brand of ['DAF', 'Scania', 'Volvo']) {
+        const entry = sorted.find(item => item.group === 'classic' && item.label === brand);
+        if (!entry) continue;
+        const shortcut = document.createElement('button');
+        const caption = document.createElement('span');
+        const hint = document.createElement('small');
+        hint.textContent = tr('Панели по марке', 'Dashboards by brand');
+        caption.append(brand, hint);
+        shortcut.append(entry.grid.querySelector('img').cloneNode(), caption);
+        shortcut.onclick = () => {
+            search.value = brand;
+            filters.querySelector('[data-group=classic]').click();
+            entry.header.focus();
+        };
+        find('#brands').append(shortcut);
+    }
 }
 
 async function checkGame() {

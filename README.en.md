@@ -16,7 +16,7 @@ The dashboard opens right in the browser (no app to install) and adapts to the s
 
 Russian is the default. Choose **English** in the top bar and independently under **Язык → English** in Windows. Each browser remembers the last panel and language for this address. Use **Resume** to open the last panel again. The Windows application saves its language and theme to `config/settings.json`.
 
-Choose a category or search by dashboard name, for example **MAN TGX**. Tap ☆ on a card to save it to your favorites. The ★ filter shows only saved dashboards. Favorites are local to this browser, address and port. On supported browsers, use the button next to the language selector on an open dashboard to enter or exit fullscreen.
+Choose a category or open All brands. Hover over the magnifying glass, tap it or focus it with Tab to search by dashboard name or brand, for example **MAN TGX**. Tap ☆ on a card to save it to your favorites. The Favorites filter shows only saved dashboards. Favorites are local to this browser, address and port. On supported browsers, use the button next to the language selector on an open dashboard to enter or exit fullscreen.
 
 The browser and Windows app group dashboards by category and truck brand. Select a brand row to collapse or expand it. All groups start expanded. Each browser and the Windows app remember their own choices. Search temporarily expands matching groups until you clear the query.
 

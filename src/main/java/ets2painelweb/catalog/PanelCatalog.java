@@ -10,6 +10,13 @@ import static ets2painelweb.Language.tr;
 
 public final class PanelCatalog {
     private static final ObjectMapper JSON = new ObjectMapper();
+    public static String canonicalId(String id) {
+        return switch (id) {
+            case "digital", "gauges", "controls" -> "premium-digital";
+            default -> id;
+        };
+    }
+
     private PanelCatalog() {}
 
     public static List<PanelDefinition> read(Path html) {
@@ -25,6 +32,7 @@ public final class PanelCatalog {
                     if (!(node instanceof ObjectNode config) || !node.path("name").isTextual()
                             || !dir.getFileName().toString().equals(node.path("name").asText()))
                         throw new IOException(tr("Имя панели не совпадает с папкой", "Dashboard ID must match its folder"));
+                    if (!canonicalId(config.path("name").asText()).equals(config.path("name").asText())) continue;
                     panels.add(new PanelDefinition(config));
                 } catch (IOException e) {
                     LoggerFactory.getLogger(PanelCatalog.class).warn("{}: {}", file, e.getMessage());

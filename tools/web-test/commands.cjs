@@ -11,7 +11,7 @@ module.exports = async function commands(page,origin) {
         if (body.op==='down') active=active[body.id]?{}:{[body.id]:4000};
         return route.fulfill({json:{revision,active,actions:body.revision===revision?undefined:actions}});
     });
-    for (const skin of ['controls','default']) {
+    for (const skin of ['default']) {
         await page.goto(origin+'/dashboard-host.html?skin='+skin);
         const timer=page.locator('[data-command="custom-test"]');
         const hold=page.locator('[data-command="wiperup"]');
@@ -31,22 +31,33 @@ module.exports = async function commands(page,origin) {
         assert.deepEqual(active,{});
     }
     const openAmber=async pages=>{
-        await page.evaluate(pages=>localStorage.setItem('ets2.amber.layout.v1',JSON.stringify({pages,muted:[]})),pages);
+        await page.evaluate(pages=>{localStorage.removeItem('ets2.premium.layout.v2');localStorage.setItem('ets2.amber.layout.v1',JSON.stringify({pages,muted:[]}));},pages);
         await page.goto(origin+'/dashboard-host.html?skin=premium-digital');
         await page.waitForFunction(()=>window.Amber?.commands['custom-test']);
-        return page.evaluate(()=>JSON.parse(localStorage.getItem('ets2.amber.layout.v1')).pages);
+        return page.evaluate(()=>JSON.parse(localStorage.getItem('ets2.premium.layout.v2')).pages.slice(1));
     };
     const custom={name:'Local',wide:[['speed','S']],tall:[['speed','L']]};
     assert.deepEqual(await openAmber([custom]),[custom]);
     const pages=await openAmber([custom,{name:'',preset:2,wide:[['wiperup','S']],tall:[['wiperup','M']]}]);
     assert.deepEqual(pages[0],custom);
-    assert.deepEqual(pages[1].wide.slice(0,2),[['wiperup','S'],['custom-test','L']]);
+    assert.deepEqual(pages[1].wide.slice(0,2),[['wiperup','S']]);
     await page.locator('#pages button').last().click();
-    await page.waitForSelector('[data-command="custom-test"]');
-    await page.goto(origin+'/dashboard-host.html?skin=controls');
-    await page.waitForSelector('[data-command="custom-test"]');
-    actions=[];
+    await page.click('#edit');
+    await page.locator('#inspector button').first().click();
+    await page.locator('#sheet section button').filter({hasText:'custom-test'}).click();
+    await page.click('#save');
+    await page.click('[data-command="custom-test"]');
+    await page.waitForSelector('.command-time');
+    await page.click('[data-command="custom-test"]');
+    actions=[action("custom-8")];
     revision++;
-    await page.waitForSelector('html.no-commands',{state:'attached'});
+    await page.waitForSelector('[data-id=custom-test].missing');
+    assert.ok(await page.locator('[data-id=custom-test]').isDisabled());
+    await page.click('#edit');
+    await page.click('[data-id=custom-test]');
+    await page.getByRole('button',{name:'Заменить'}).click();
+    await page.locator('#sheet section button').first().click();
+    await page.click('#save');
+    await page.waitForSelector('[data-command=custom-8]');
     await page.unroute(endpoint);
 };

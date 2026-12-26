@@ -69,7 +69,7 @@ Amber.instruments = function (ctx) {
         };
     }
     function scale(el,size) {
-        const count = {S:12,M:22,L:28,XL:48}[size];
+        const count = {S:12,M:22,L:28,W:25,XL:48}[size];
         el.innerHTML = '<div class="ticks"></div><small></small>';
         const ticks = el.firstChild;
         for (let i=0; i<count; i++) {
@@ -98,11 +98,14 @@ Amber.instruments = function (ctx) {
         el.innerHTML = '<small></small><strong></strong><div class="track" hidden><i></i></div><span></span><em></em>';
         const [label,value,track,detail,extra] = el.children;
         text(label,labels[id]);
+        const view=el.dataset.view;
         let previousLevel;
         function level(v) {
+            if (view==='number') v=null;
             if (v === previousLevel) return;
             previousLevel = v;
-            track.hidden = v == null;
+            track.hidden = v == null || view==='dial';
+            if (view==='dial') el.style.setProperty('--arc',(v || 0)*270+'deg');
             if (v != null) track.firstChild.style.transform = 'scaleX(' + v + ')';
         }
         return data => {
@@ -121,7 +124,7 @@ Amber.instruments = function (ctx) {
                 case 'fuel': {
                     const amount = fuel(t);
                     main = percent(amount);
-                    if (size !== 'S') level(amount);
+                    if (size !== 'S' && view==='default') level(amount);
                     if (large && amount != null) {
                         sub = number(ctx.vol(t.fuel)) + ' / ' + number(ctx.vol(t.fuelCapacity),u.vol);
                         if (range(t) != null) note = '≈ ' + number(range(t),u.dist);
@@ -138,7 +141,7 @@ Amber.instruments = function (ctx) {
                         if (large) {
                             sub = [job.sourceCity,job.destinationCity].filter(Boolean).join(' → ');
                             if (x.arrival) note = tr('Прибытие ','Arrival ') + x.arrival;
-                            if (full) {
+                            if (full && view==='default') {
                                 note = [x.eta, note, x.progress == null ? '' : '≈ ' + percent(x.progress)].filter(Boolean).join(' · ');
                                 level(x.progress);
                             }
@@ -153,13 +156,41 @@ Amber.instruments = function (ctx) {
                 case 'cruise': if (t.cruiseControlOn) main = number(ctx.dist(t.cruiseControlSpeed),u.speed); break;
                 case 'rest': main = x.rest; break;
                 case 'due': if (job.destinationCity) main = x.jobLeft; break;
-                case 'cargo': main = Cluster.cargoName(data) || '—'; break;
+                case 'cargo':
+                    main = Cluster.cargoName(data) || '—';
+                    if (view==='detail') {
+                        sub=job.destinationCompany || '';
+                        note=job.destinationCity || '';
+                    }
+                    break;
                 case 'lights':
                     main = (t.blinkerLeftOn ? '◀' : '◁') + ' ' +
                         (t.lightsBeamHighOn ? tr('Дальний','High') : t.lightsBeamLowOn ? tr('Ближний','Low') : '·') +
                         ' ' + (t.blinkerRightOn ? '▶' : '▷');
                     break;
             } else level(null);
+            if (game.connected && (view==='dial' || view==='bar')) {
+                const ratios = {speed:t.speed/160,rpm:t.engineRpm/(t.engineRpmMax || 2500),
+                    coolant:t.waterTemperature/130,oil:t.oilPressure/120,air:t.airPressure/180,
+                    battery:t.batteryVoltage/32};
+                const v=id==='fuel'?fuel(t):id==='adblue'?(t.adblueCapacity>0?ctx.adblueFrac(t):null):ratios[id];
+                level(Number.isFinite(v)?Cluster.clamp(v,0,1):null);
+                note=id==='speed'?note:'';
+                if (id==='fuel') sub='';
+            }
+            if (id==='route' && game.connected && nav?.estimatedDistance>0) {
+                if (view==='line' || view==='detail') {
+                    sub=[job.sourceCity,job.destinationCity].filter(Boolean).join(' → ');
+                    note=[x.eta,x.arrival].filter(Boolean).join(' · ');
+                    level(null);
+                } else if (view==='progress') {
+                    level(x.progress);
+                    sub=x.progress==null?'':'≈ '+percent(x.progress);
+                    note='';
+                }
+            }
+            if (id==='lights' && view==='icon' && game.connected)
+                main=(t.blinkerLeftOn?'◀':'◁')+(t.lightsBeamHighOn?' ☀ ':t.lightsBeamLowOn?' ◐ ':' · ')+(t.blinkerRightOn?'▶':'▷');
             if (id === 'speed') el.classList.toggle('over',!!note);
             text(value,main);
             text(detail,sub);

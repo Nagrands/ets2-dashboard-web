@@ -29,7 +29,7 @@ const assert = require('node:assert/strict');
         const before = http;
         await page.waitForTimeout(400);
         assert.equal(http, before);
-        assert(await page.locator('#velocity').textContent());
+        assert(await page.locator('#amber [data-id=speed] strong').textContent());
         // Deliver several updates between paints. The next frame must start no
         // further behind than the preceding snapshot, even at matching rates.
         const speed = await page.evaluate(() => {

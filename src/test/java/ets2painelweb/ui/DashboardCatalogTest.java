@@ -23,6 +23,7 @@ class DashboardCatalogTest {
     @Test void linksAndButtonsFollowTheSelectedAdapter(@TempDir Path home) throws Exception {
         var panels = PanelCatalog.read(Path.of("html"));
         assertTrue(panels.stream().anyMatch(panel -> panel.id().equals("premium-digital")));
+        assertTrue(panels.stream().noneMatch(panel -> List.of("digital","controls","gauges").contains(panel.id())));
         var loaded = new CountDownLatch(2 * panels.size());
         SwingUtilities.invokeAndWait(() -> {
             String original = Language.tr("ru", "en");

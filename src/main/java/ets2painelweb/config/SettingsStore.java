@@ -1,5 +1,7 @@
 package ets2painelweb.config;
 
+import ets2painelweb.catalog.PanelCatalog;
+
 import java.io.IOException;
 import java.nio.file.*;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -36,7 +38,7 @@ final class SettingsStore {
                 } else if ((key.equals("favorites") || key.equals("collapsedGroups")) && value.isArray()) {
                     var items = valid.putArray(key);
                     for (var item : value) {
-                        if (item.isTextual() && !item.asText().isBlank()) items.add(item);
+                        if (item.isTextual() && !item.asText().isBlank()) items.add(key.equals("favorites") ? PanelCatalog.canonicalId(item.asText()) : item.asText());
                         else preserveOriginal = true;
                     }
                 } else if (validField(key, value)) {

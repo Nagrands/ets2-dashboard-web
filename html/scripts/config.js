@@ -84,7 +84,7 @@
                 };
 
                 Configuration.prototype.getSkinConfiguration = function () {
-                    var skinName = Configuration.getParameter('skin');
+                    var skinName = canonicalPanel(Configuration.getParameter('skin'));
                     if (skinName) {
                         for (var i = 0; i < this.skins.length; i++) {
                             if (this.skins[i].name == skinName)
@@ -109,7 +109,7 @@
                         dataType: 'json',
                         timeout: 3000
                     }).done(function (json) {
-                        _this.skins = json.skins;
+                        _this.skins = json.skins.filter(s => canonicalPanel(s.name) === s.name);
                         if (done)
                             done();
                     }).fail(function () {
@@ -164,3 +164,7 @@
     })(Funbit.Ets || (Funbit.Ets = {}));
     var Ets = Funbit.Ets;
 })(Funbit || (Funbit = {}));
+
+function canonicalPanel(name) {
+    return ['digital','gauges','controls'].includes(name) ? 'premium-digital' : name;
+}

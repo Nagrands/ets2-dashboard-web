@@ -18,24 +18,36 @@
         }
     }, {root:viewport,threshold:.75});
 
-    function rebuild(items,editing,selected) {
+    let screen = 0, entries = [];
+    function rebuild(items,editing,selected,styles,reset) {
+        entries = items;
+        if (reset) screen = 0;
         observer.disconnect();
         speedVisible = false;
         grid.replaceChildren();
         root.classList.toggle('separate-range',items.some(([id]) => id === 'range'));
         renderers = items.map(([id,size]) => {
-            const action = Amber.commands[id];
+            const action = !Object.hasOwn(Amber.labels,id);
+            const missing = action && !Object.hasOwn(Amber.commands,id);
+            const style = styles?.[id] || {};
             const el = document.createElement(editing || action ? 'button' : 'article');
             el.dataset.id = id;
             el.dataset.size = size;
             el.className = 'widget' + (selected === id ? ' selected' : '');
-            el.ariaLabel = action || Amber.labels[id];
+            el.ariaLabel = missing ? id : Amber.commands[id] || Amber.labels[id];
+            el.dataset.view = style.view || 'default';
+            if (/^#[0-9a-f]{6}$/i.test(style.color)) el.style.setProperty('--gold',style.color);
             const [columns,rows] = Amber.sizes[size];
             el.style.gridColumn = 'span ' + columns;
             el.style.gridRow = 'span ' + rows;
-            const update = instrument(el,id,size);
+            const update = missing ? () => {} : instrument(el,id,size);
+            if (missing) {
+                el.textContent = id + ' · ' + tr('Недоступно','Unavailable');
+                el.classList.add('missing');
+                el.disabled = !editing;
+            }
             if (editing) editor.bind(el,id);
-            else if (action) {
+            else if (action && !missing) {
                 Amber.bindCommand?.(el,id);
                 el.disabled = true;
                 let origin, moved;
@@ -56,7 +68,7 @@
             grid.append(el);
             if (id === 'speed') observer.observe(el);
             return data => {
-                if (action && !editing && el.disabled !== !data.game.connected) el.disabled = !data.game.connected;
+                if (action && !missing && !editing && el.disabled !== !data.game.connected) el.disabled = !data.game.connected;
                 update(data);
             };
         });
@@ -65,28 +77,40 @@
         fit();
     }
 
-    // Fit whole rows where possible, then allow vertical scrolling at a readable minimum.
     const resize = new ResizeObserver(fit);
+    const flip = document.createElement('button');
+    flip.id = 'screen';
+    root.querySelector('header').insertBefore(flip,root.querySelector('#edit'));
+    flip.onclick = () => { screen++; fit(); };
     function fit() {
-        const columns = viewport.clientWidth >= 700 ? 8 : 4;
-        const height = viewport.clientHeight;
-        let row = 0, col = 0;
-        const used = [];
-        for (const tile of grid.children) {
-            const [width,depth] = Amber.sizes[tile.dataset.size];
-            while (col + width > columns || used.slice(col,col+width).some(end => end > row)) {
-                if (++col >= columns) { col = 0; row++; }
-            }
-            for (let i=0; i<width; ++i) used[col+i] = row + depth;
-            col += width;
+        const editing = editor.editing();
+        const {cols,screens} = Amber.pack(entries,viewport.clientWidth,viewport.clientHeight);
+        const selected = grid.querySelector('.selected');
+        if (editing && selected && !selected.hidden) {
+            const target = screens.findIndex(list => list.some(slot => slot.id===selected.dataset.id));
+            if (target>=0 && selected.dataset.placed!=='yes') screen=target;
         }
-        const rows = Math.max(1,...used);
-        grid.style.setProperty('--cols',columns);
-        grid.style.setProperty('--row',Math.max(52,Math.min(190,Math.floor((height+6)/rows)-6)) + 'px');
+        screen %= screens.length;
+        flip.hidden = screens.length===1;
+        flip.textContent = (screen+1)+'/'+screens.length+' ›';
+        flip.ariaLabel = tr('Следующий экран','Next screen')+' '+flip.textContent;
+        const slots = new Map(screens[screen].map(slot => [slot.id,slot]));
+        let rows = 1;
+        for (const el of grid.children) {
+            const slot = slots.get(el.dataset.id);
+            el.hidden = !slot;
+            el.dataset.placed='yes';
+            if (!slot) continue;
+            el.style.gridColumn = (slot.x+1)+' / span '+slot.w;
+            el.style.gridRow = (slot.y+1)+' / span '+slot.h;
+            rows = Math.max(rows,slot.y+slot.h);
+        }
+        grid.style.setProperty('--cols',cols);
+        grid.style.setProperty('--row',Math.max(1,Math.floor((viewport.clientHeight+6)/rows)-6)+'px');
     }
     function renderWarnings() {
         const list = warnings(latest,editor.muted(),speedVisible);
-        const key = JSON.stringify(list);
+        const key = JSON.stringify(list) + !!editor.compact();
         if (key === previousAlert) return;
         previousAlert = key;
         bar.hidden = !list.length;
@@ -100,6 +124,8 @@
             bar.dataset.id = first.id;
             bar.innerHTML = icon(first.id) + '<span></span><b></b><small></small>';
         }
+        bar.children[1].hidden=!!editor.compact();
+        bar.ariaLabel=first.label+' '+first.value;
         text(bar.children[1],first.label);
         text(bar.children[2],first.value);
         text(bar.children[3],list.length > 1 ? '+' + (list.length-1) : '');

@@ -59,7 +59,7 @@ h2{font-size:1.25rem;margin-bottom:12px}
 .star::before{content:'☆'}
 .star[aria-pressed=true]::before{content:'★';color:#ffbf69}
 .badge{left:8px;pointer-events:none;padding:5px 9px;font-size:.65rem;font-weight:700;text-transform:uppercase}
-[data-skin=premium-digital] .badge{color:#ffd590;background:#291c12ed;border-color:#845a2a}
+[data-skin=premium-digital] .badge{color:#a9c8ff;background:#15263aed;border-color:#426189}
 [data-skin=route-advisor] .badge{color:var(--accent);background:#123433ed}
 .collection{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-weight:650;overflow-wrap:anywhere;margin:10px 0}
 .collection::before{content:'›'}

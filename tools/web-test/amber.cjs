@@ -11,7 +11,7 @@ module.exports = async function checkAmber(page, origin, telemetry, actions, lan
     await page.route(endpoint,respond);
     const start = page.viewportSize();
     const url = origin + '/dashboard-host.html?skin=premium-digital';
-    const layout = () => page.evaluate(() => JSON.parse(localStorage.getItem('ets2.amber.layout.v1')));
+    const layout = () => page.evaluate(() => JSON.parse(localStorage.getItem('ets2.premium.layout.v2')));
     const tile = id => page.locator('#grid [data-id=' + id + ']');
     const tab = i => page.locator('#pages button').nth(i).click();
     const wait = (selector,part) => page.waitForFunction(([s,t]) =>
@@ -21,10 +21,20 @@ module.exports = async function checkAmber(page, origin, telemetry, actions, lan
     await page.goto(url);
     await ready();
     assert.equal(await layout(),null);
+    assert.equal(await tile('rpm').getAttribute('data-view'),'dial');
+    await page.click('#edit');
+    await tile('speed').click();
+    await page.getByRole('button',{name:lang==='ru'?'Шкала':'Dial',exact:true}).click();
+    assert.equal(await tile('speed').getAttribute('data-view'),'dial');
+    await page.click('#inspector button:has-text("↶")');
+    assert.equal(await tile('speed').getAttribute('data-view'),'default');
+    await page.click('#inspector button:has-text("↷")');
+    assert.equal(await tile('speed').getAttribute('data-view'),'dial');
+    await page.click('#cancel');
     assert.equal(await page.isVisible('#alert-bar'),false);
     for (const [width,height] of [[320,568],[390,844],[844,390],[1920,1080],[960,540]]) {
         await page.setViewportSize({width,height});
-        await page.waitForFunction(() => document.querySelector('[data-id=route]')?.dataset.size === 'XL');
+        await page.waitForFunction(() => document.querySelector('[data-id=route]')?.dataset.size === 'M');
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const overflow = await page.evaluate(() => {
             const grid = document.querySelector('#grid');
@@ -32,8 +42,28 @@ module.exports = async function checkAmber(page, origin, telemetry, actions, lan
                 grid.getBoundingClientRect().top < 44;
         });
         assert.equal(overflow,false,lang + ' ' + width);
+        assert.equal(await page.locator('#grid .command:visible').count(),8);
+        const strip = await tile('route').boundingBox();
+        assert.ok((await tile('startstop').boundingBox()).y >= strip.y+strip.height);
         if (process.env.AMBER_SHOTS) await page.screenshot({path:process.env.AMBER_SHOTS+'/'+lang+width+'.png'});
     }
+    await page.setViewportSize({width:580,height:390});
+    await page.waitForSelector('#screen');
+    const seen=[];
+    const total=Number((await page.textContent('#screen')).split('/')[1].split(' ')[0]);
+    for (let n=0;n<total;n++) {
+        seen.push(...await page.locator('#grid .widget:visible').evaluateAll(nodes=>nodes.map(el=>el.dataset.id)));
+        await page.click('#screen');
+    }
+    assert.equal(new Set(seen).size,15);
+    assert.equal(seen.length,15);
+    await page.setViewportSize({width:960,height:540});
+    await page.waitForSelector('#screen',{state:'hidden'});
+    assert.equal(await layout(),null);
+    const legacy = await page.evaluate(()=>Amber.legacy());
+    await page.evaluate(value=>localStorage.setItem('ets2.premium.layout.v2',JSON.stringify(value)),legacy);
+    await page.reload();
+    await ready();
     await wait(route,'00:10 (+1)');
     await wait(route,'≈ 0%');
     sample.navigation.estimatedDistance = 300000;
@@ -133,6 +163,8 @@ module.exports = async function checkAmber(page, origin, telemetry, actions, lan
         }
         await page.setViewportSize(landscape);
         await page.waitForSelector('[data-id=scale][data-size=XL]');
+        await page.setViewportSize({width:1440,height:900});
+        await tile("rpm").waitFor();
         await tile('rpm').click();
         await page.locator('#inspector div:last-child button').nth(2).click();
         await page.locator('#sheet section button').first().click();
@@ -168,7 +200,7 @@ module.exports = async function checkAmber(page, origin, telemetry, actions, lan
     const mixed = {name:'Mixed',wide:[['engine','L'],['speed','XL']],tall:[['speed','M'],['engine','S']]};
     for (const pages of [[commands,mixed],[commands]]) {
         const config = {muted:[], pages};
-        await page.evaluate(value => localStorage.setItem('ets2.amber.layout.v1', JSON.stringify(value)), config);
+        await page.evaluate(value => localStorage.setItem('ets2.premium.layout.v2', JSON.stringify(value)), config);
         await page.reload();
         await tile('engine').waitFor();
         await controls.click();
@@ -186,9 +218,9 @@ module.exports = async function checkAmber(page, origin, telemetry, actions, lan
         await page.goto(origin+'/dashboard-host.html?skin=man-tgx');
         await page.waitForSelector('.cl-ready');
         assert.equal(await page.isVisible('#cl-controls'),false);
-        await page.selectOption('#panel','digital');
-        await page.waitForSelector('#deck');
-        assert.equal(await page.isVisible('#switches'),false);
+        await page.selectOption('#panel','premium-digital');
+        await page.waitForSelector('#amber');
+        assert.equal(await page.isVisible('#amber .command'),false);
         await controls.click();
         await page.goto(url);
         await tile('engine').waitFor();
@@ -197,7 +229,7 @@ module.exports = async function checkAmber(page, origin, telemetry, actions, lan
     }
     assert.equal(actions.length,actionsBeforeToggle);
     await page.setViewportSize(start);
-    await page.evaluate(() => localStorage.setItem('ets2.amber.layout.v1','{broken'));
+    await page.evaluate(() => localStorage.setItem('ets2.premium.layout.v2','{broken'));
     await page.reload();
     await page.waitForSelector('[data-id=rpm]');
     await page.goto(url+'&private');

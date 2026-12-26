@@ -22,7 +22,7 @@ class SettingsStoreTest {
     @Test void rejectedDraftCannotLeakIntoNextWrite(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("settings.json");
         var settings = PersistedSettings.load(file);
-        assertTrue(settings.update(s -> s.favorites.add("digital")));
+        assertTrue(settings.update(s -> s.favorites.add("premium-digital")));
         var original = Files.move(file, dir.resolve("original"));
         Files.createDirectory(file);
         assertFalse(settings.update(s -> {
@@ -30,7 +30,7 @@ class SettingsStoreTest {
             s.favorites.clear();
         }));
         assertEquals(30, settings.telemetryHz);
-        assertTrue(settings.favorites.contains("digital"));
+        assertTrue(settings.favorites.contains("premium-digital"));
         Files.delete(file);
         Files.move(original, file);
         assertTrue(settings.update(s -> s.theme = "light"));
@@ -57,7 +57,7 @@ class SettingsStoreTest {
         var settings = PersistedSettings.load(file);
         assertEquals(30, settings.telemetryHz);
         assertEquals("dark", settings.theme);
-        assertEquals(java.util.Set.of("digital", "gauges"), settings.favorites);
+        assertEquals(java.util.Set.of("premium-digital"), settings.favorites);
         assertEquals(raw, Files.readString(file));
         assertTrue(settings.update(s -> s.theme = "light"));
         assertTrue(settings.update(s -> s.telemetryHz = 60));

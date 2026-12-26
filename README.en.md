@@ -20,23 +20,27 @@ Choose a category or open All brands. Hover over the magnifying glass, tap it or
 
 The browser and Windows app group dashboards by category and truck brand. Select a brand row to collapse or expand it. All groups start expanded. Each browser and the Windows app remember their own choices. Search temporarily expands matching groups until you clear the query.
 
-Use the arrow tab at the screen edge to hide or restore truck controls across all dashboards in this browser at the current address and port. In Amber, pages containing only controls temporarily disappear. Mixed pages keep their instruments. The editor always shows the full layout.
+Use the arrow tab at the screen edge to hide or restore truck controls across all dashboards in this browser at the current address and port. In Premium Digital, pages containing only controls temporarily disappear. Mixed pages keep their instruments. The editor always shows the full layout.
 
-Digital, Twin gauges and Touch controls show the job route, cargo, time until delivery is due (hours and minutes), coolant temperature and air pressure. The speed limit appears on the left when available. Your speed turns red above the limit. The row below shows warnings for low air or oil pressure, overheating, low voltage, low fuel and low AdBlue. ATS uses mph, °F and psi.
+Premium Digital replaces Digital, Twin gauges and Touch controls. Old links open Premium Digital. Favorites merge separately in Windows and each browser. ATS uses mph, °F and psi.
 
 Choose a dashboard under **Modern** or open an original skin under **Classic**. Switch panels from the top bar. On dashboards with a combined Ignition button, tap for Q or hold for 700 ms for E.
 
-![Digital dashboard](html/skins/digital/dashboard.en.jpg)
+### Premium Digital
 
-### Premium Digital · Amber
+![Premium Digital dashboard](html/skins/premium-digital/dashboard.en.jpg)
 
-![Amber dashboard](html/skins/premium-digital/dashboard.en.jpg)
+The main page combines speed, RPM, fuel, route and eight controls. Your customized pages follow it.
 
-Open Instruments, Trip or Controls. Select **Edit**, then tap a widget. Pick a size from S to XL, drag the dotted handle or use the arrows. Use the plus sign next to the tabs to create a page and **＋ Widget** to add instruments or buttons. Use **Page** to rename, duplicate, move or delete a page or restore the default set.
+Choose the widget color and display in the editor. Drag the lower right corner to resize. Use Undo and Redo before saving. If space runs out, shrink a widget or create a page. On smaller screens use “1/2 ›” to cycle through temporary sections. The original layout returns when space permits.
+
+New Windows commands appear in the widget library. To reassign a disabled button after a command is removed, select it in the editor and choose Replace.
+
+ Select **Edit**, then tap a widget. Pick a size from S to XL, drag the dotted handle or use the arrows. Use the plus sign next to the tabs to create a page and **＋ Widget** to add instruments or buttons. Use **Page** to rename, duplicate, move or delete a page or restore the default set.
 
 Each page shares its widgets across both orientations. Rotate your device to customize their order and sizes. **Done** saves the entire draft in this browser. **Cancel** or a reload discards unsaved edits. Commands are disabled during editing. In driving mode, each of the eight buttons, including separate ignition and engine controls, takes a single tap.
 
-Use **Alerts** to configure warnings independently of visible widgets. Tap the warning with a counter to see all active messages. The XL route estimate starts at the first known distance. This browser remembers it for the current job. Detours can lower the percentage. Matching a job by route, freight and deadline is approximate.
+Use **Alerts** to configure warnings independently of visible widgets. Tap the warning with a counter to see all active messages. The route progress estimate starts at the first known distance. This browser remembers it for the current job. Detours can lower the percentage. Matching a job by route, freight and deadline is approximate.
 
 ---
 
@@ -150,7 +154,7 @@ The default ETS2/ATS keys come preconfigured:
 | Wiper − (slower / off) | `wiperdown` | C | `0x2E` |
 | Trailer (couple / uncouple) | `trailer` | T | `0x14` |
 | Start/Stop (quick tap) | `startstop` | Q | `0x10` |
-| Engine (tap in Amber, hold on a combined button) | `engine` | E | `0x12` |
+| Engine (tap in Premium Digital, hold on a combined button) | `engine` | E | `0x12` |
 | OK | `ok` | Enter | `0x1C` |
 
 If you've never changed these controls in the game, there's nothing to configure.
@@ -163,7 +167,7 @@ In **Controls**, click **+ Add** or an existing binding. Choose a name, built-in
 
 Choose Press, Hold, Timer (milliseconds) or Toggle. Tap again on any dashboard to cancel a timer or turn off a toggle. Conflicting presses are rejected. The server releases keys when the game loses focus under default settings or the last working panel disconnects. Detection takes up to 2.5 seconds after the last heartbeat.
 
-Swipe or use the dots to change button pages. An empty list hides controls. Amber preserves its local layout. If you deleted the controls page, add buttons from the widget library.
+Swipe or use the dots to change button pages. An empty list hides controls. Premium Digital preserves its local layout. If you deleted the controls page, add buttons from the widget library.
 
 **Export** saves the draft to a separate JSON file. Import can replace the list, add missing commands or update matches and add new ones. Restore selected defaults or all missing defaults. **Reset** replaces the draft with eight factory commands after confirmation. **Revert** restores saved bindings.
 

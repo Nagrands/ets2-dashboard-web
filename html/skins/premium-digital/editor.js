@@ -10,7 +10,6 @@ Amber.editor = function (root, rebuild) {
     // A saved layout can refer to commands whose catalogue has not arrived yet.
     const known = id => Object.hasOwn(labels,id) || Object.hasOwn(commands,id);
     Amber.syncCommands = (actions,label,mark) => {
-        const previous = Array.isArray(config.commandIds) ? config.commandIds : Object.keys(commands);
         for (const id of Object.keys(commands)) delete commands[id];
         Amber.bindCommand = (el,id) => {
             const a = actions.find(item => item.name===id);
@@ -26,21 +25,48 @@ Amber.editor = function (root, rebuild) {
             if (Object.hasOwn(labels,a.name) || a.name in Object.prototype) continue;
             commands[a.name]=names[a.name]=label(a);
         }
-        for (const state of [config,draft].filter(Boolean)) {
-            const controls = state.pages.find(p => p.preset===2);
-            for (const p of state.pages) for (const orientation of ['wide','tall']) {
-                p[orientation]=p[orientation].filter(([id])=>known(id));
-                if (p===controls) for (const id of Object.keys(commands)) {
-                    if (!previous.includes(id) && !p[orientation].some(([key])=>key===id))
-                        p[orientation].push([id,'L']);
-                }
-            }
-            state.commandIds=Object.keys(commands);
-        }
-        if (!known(selected)) selected=null;
-        Amber.save(config);
         refresh();
     };
+    const undo = [], redo = [];
+    let snapshot;
+    function remember() {
+        if (!draft) return;
+        const json = JSON.stringify(draft);
+        if (snapshot && snapshot.json!==json) {
+            undo.push(snapshot);
+            if (undo.length>60) undo.shift();
+            redo.length=0;
+        }
+        snapshot={json,index};
+    }
+    function restore(from,to) {
+        to.push(snapshot);
+        snapshot=from.pop();
+        draft=JSON.parse(snapshot.json);
+        index=snapshot.index;
+        selected=null;
+        refresh(true);
+    }
+    function fits(list) {
+        const area = find('#workspace');
+        return Amber.pack(list,area.clientWidth,area.clientHeight-12).screens.length===1;
+    }
+    function full() {
+        open(tr('Нет места','No room'));
+        section.textContent=tr('Уменьшите элементы или создайте страницу.','Reduce widget sizes or create a page.');
+        button(section,tr('Новая страница','New page'),()=>namePage(true));
+    }
+    function resizeWidget(id,size) {
+        const list=items(), entry=list.find(item=>item[0]===id);
+        const old=entry[1];
+        entry[1]=size;
+        if (Object.keys(sizes).indexOf(size)>Object.keys(sizes).indexOf(old) && !fits(list)) {
+            entry[1]=old;
+            return full();
+        }
+        selected=id;
+        refresh();
+    }
     const current = () => draft || config;
     const page = () => current().pages[index];
     const items = () => page()[orientation.matches ? 'tall' : 'wide'];
@@ -63,6 +89,7 @@ Amber.editor = function (root, rebuild) {
     sheet.querySelector('button').ariaLabel = tr('Закрыть','Close');
 
     function refresh(reset = false) {
+        remember();
         if (reset) find('#viewport').scrollTop = 0;
         const pages = find('#pages'), pager = find('#pager');
         pages.replaceChildren();
@@ -70,7 +97,7 @@ Amber.editor = function (root, rebuild) {
         const all = current().pages;
         const hidden = !draft && document.documentElement.classList.contains('controls-hidden');
         const visible = all.map((p,i) => i).filter(i => (draft || all[i].preset!==2 || all[i].wide.length) && (!hidden || !all[i].wide.length ||
-            all[i].wide.some(([id]) => !commands[id])));
+            all[i].wide.some(([id]) => Object.hasOwn(labels,id))));
         if (visible.length && !visible.includes(index)) {
             index = visible.reduce((a,b) => Math.abs(a-index) <= Math.abs(b-index) ? a : b);
         }
@@ -88,7 +115,7 @@ Amber.editor = function (root, rebuild) {
         find('#edit').hidden = !!draft;
         find('#save').hidden = find('#cancel').hidden = inspector.hidden = !draft;
         controlTab.hidden = !!draft;
-        rebuild(items().filter(([id]) => known(id) && !(hidden && commands[id])),!!draft,selected);
+        rebuild(items().filter(([id]) => !(hidden && !Object.hasOwn(labels,id))),!!draft,selected,page().styles,reset);
         if (!visible.length) find('#grid').textContent = tr('Управление свёрнуто', 'Controls hidden');
         if (draft) inspect();
     }
@@ -152,6 +179,16 @@ Amber.editor = function (root, rebuild) {
     }
     function alertSettings() {
         open(tr('Предупреждения','Warnings'));
+        const compact = document.createElement('input');
+        compact.type='checkbox';
+        compact.checked=!!draft.compactAlerts;
+        compact.onchange=()=>{
+            draft.compactAlerts=compact.checked;
+            remember();
+            inspect();
+        };
+        const toggle=document.createElement('label');
+        toggle.append(compact,tr('Значки без подписей','Icons without labels'));
         for (const [id,label] of Object.entries(alerts)) {
             const row = document.createElement('label');
             const check = document.createElement('input');
@@ -160,10 +197,12 @@ Amber.editor = function (root, rebuild) {
             check.onchange = () => {
                 draft.muted = draft.muted.filter(x => x !== id);
                 if (!check.checked) draft.muted.push(id);
+                remember(); inspect();
             };
             row.append(check,label);
             section.append(row);
         }
+        section.append(toggle);
     }
     function add() {
         open(tr('Добавить виджет','Add widget'));
@@ -174,7 +213,9 @@ Amber.editor = function (root, rebuild) {
             for (const [id,label] of Object.entries(entries)) {
                 const present = items().some(([key]) => key === id);
                 button(section,label,() => {
-                    for (const layout of [page().wide,page().tall]) layout.push([id,'M']);
+                    const size=Object.hasOwn(labels,id)?'M':'S';
+                    if (!fits([...items(),[id,size]])) return full();
+                    for (const layout of [page().wide,page().tall]) layout.push([id,size]);
                     selected = id;
                     close();
                     refresh();
@@ -183,7 +224,12 @@ Amber.editor = function (root, rebuild) {
             }
         }
     }
-    function transfer(target) {
+    function transfer(target,remove=false) {
+        if (target && !fits([...target[orientation.matches?'tall':'wide'],items().find(a=>a[0]===selected)])) return full();
+        if (page().styles?.[selected]) {
+            if (target) (target.styles ||= {})[selected]=page().styles[selected];
+            if (target || remove) delete page().styles[selected];
+        }
         for (const key of ['wide','tall']) {
             const list = page()[key];
             const [entry] = list.splice(list.findIndex(([id]) => id === selected),1);
@@ -208,8 +254,10 @@ Amber.editor = function (root, rebuild) {
         button(tools,tr('＋ Виджет','＋ Widget'),add);
         button(tools,tr('Страница','Page'),manage);
         button(tools,tr('Сигналы','Alerts'),alertSettings);
+        button(tools,tr('↶ Назад','↶ Undo'),()=>restore(undo,redo)).disabled=!undo.length;
+        button(tools,tr('↷ Вперёд','↷ Redo'),()=>restore(redo,undo)).disabled=!redo.length;
         const title = document.createElement('strong');
-        title.textContent = selected ? names[selected] : tr('Выберите прибор','Select a widget');
+        title.textContent = selected ? names[selected] || selected : tr('Выберите прибор','Select a widget');
         const mode = document.createElement('small');
         mode.textContent = orientation.matches ? tr('Портретная','Portrait') : tr('Альбомная','Landscape');
         title.append(mode);
@@ -219,10 +267,9 @@ Amber.editor = function (root, rebuild) {
         inspector.append(row,actions);
         const pos = items().findIndex(([id]) => id === selected);
         const entry = items()[pos];
+        if (!entry) return;
         for (const size of Object.keys(sizes)) button(row,size,() => {
-            entry[1] = size;
-            refresh();
-            find('.selected').scrollIntoView({block:'nearest'});
+            resizeWidget(selected,size);
         },entry[1] === size);
         button(actions,'↑',() => reorder(pos,pos-1)).disabled = pos === 0;
         button(actions,'↓',() => reorder(pos,pos+1)).disabled = pos === items().length-1;
@@ -235,6 +282,39 @@ Amber.editor = function (root, rebuild) {
             }
         });
         button(actions,tr('Скрыть','Hide'),() => transfer(null));
+        button(actions,tr('Удалить','Delete'),() => transfer(null,true));
+        if (!known(selected)) {
+            button(actions,tr('Заменить','Replace'),()=>{
+                open(tr('Выберите команду','Choose command'));
+                for (const [id,label] of Object.entries(commands)) {
+                    if (items().some(a=>a[0]===id)) continue;
+                    button(section,label,()=>{
+                        for (const list of [page().wide,page().tall]) list.find(a=>a[0]===selected)[0]=id;
+                        if (page().styles?.[selected]) {
+                            page().styles[id]=page().styles[selected];
+                            delete page().styles[selected];
+                        }
+                        selected=id; close(); refresh();
+                    });
+                }
+            });
+        }
+        const formats = document.createElement('div');
+        inspector.insertBefore(formats,actions);
+        const style = page().styles?.[selected] || {};
+        function change(patch) {
+            (page().styles ||= {})[selected]={...style,...patch};
+            refresh();
+        }
+        const views = Amber.views(selected);
+        for (const [view,label] of Object.entries(views))
+            button(formats,label,()=>change({view}),view===(style.view || Object.keys(views)[0]));
+        const color=document.createElement('input');
+        color.type='color';
+        color.ariaLabel=tr('Цвет','Color');
+        color.value=style.color || getComputedStyle(find('.selected')).getPropertyValue('--gold').trim();
+        color.onchange=()=>change({color:color.value});
+        formats.append(color);
     }
     // Only the handle captures touches. The rest of the tile can scroll naturally.
     function bind(el,id) {
@@ -248,6 +328,19 @@ Amber.editor = function (root, rebuild) {
         handle.className = 'handle';
         handle.textContent = '⠿';
         el.append(handle);
+        const edge=document.createElement('span');
+        edge.className='edge';
+        edge.textContent='◢';
+        el.append(edge);
+        edge.onpointerdown=e=>{
+            edge.setPointerCapture(e.pointerId);
+            edge.onpointerup=end=>{
+                const delta=end.clientX-e.clientX+end.clientY-e.clientY;
+                const keys=Object.keys(sizes);
+                const next=keys[keys.indexOf(el.dataset.size)+Math.sign(delta)];
+                if (next && Math.abs(delta)>12) resizeWidget(id,next);
+            };
+        };
         handle.onpointerdown = e => {
             if (!e.isPrimary || e.button !== 0) return;
             handle.setPointerCapture(e.pointerId);
@@ -276,6 +369,7 @@ Amber.editor = function (root, rebuild) {
     cancel.textContent = tr('Отмена','Cancel');
     save.textContent = tr('Готово','Done');
     edit.onclick = () => {
+        undo.length=redo.length=0; snapshot=null;
         draft = structuredClone(config);
         original = index;
         selected = null;
@@ -295,5 +389,5 @@ Amber.editor = function (root, rebuild) {
         if (!draft) refresh(true);
     });
     orientation.addEventListener('change',() => refresh(true));
-    return {refresh,bind,muted:() => current().muted,open,section,editing:() => !!draft};
+    return {refresh,bind,compact:()=>current().compactAlerts,muted:() => current().muted,open,section,editing:() => !!draft};
 };

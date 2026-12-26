@@ -5,9 +5,9 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const skins = fs.readdirSync('html/skins')
     .map(name => 'html/skins/' + name + '/config.json')
-    .filter(file => fs.existsSync(file))
+    .filter(file => fs.existsSync(file) && !/skins\/(digital|gauges|controls)\//.test(file))
     .map(file => JSON.parse(fs.readFileSync(file)).config);
-const modern = ['digital', 'gauges', 'controls'];
+
 const amber = 'premium-digital';
 const origin = 'http://127.0.0.1:25555';
 const errors = [];
@@ -45,8 +45,8 @@ async function client(browser, width, height, hasTouch = false) {
     });
     await page.goto(origin);
     await page.waitForSelector('#modern .card');
-    assert.equal(await page.locator('#modern .card').count(), 5);
-    assert.equal(await page.locator('#classic .card').count(), skins.length - 5);
+    assert.equal(await page.locator('#modern .card').count(), 2);
+    assert.equal(await page.locator('#classic .card').count(), skins.length - 2);
     assert.equal(await page.locator('#language').inputValue(), 'ru');
     return page;
 }
@@ -64,29 +64,14 @@ async function checkTrip(page, lang) {
     const respond = route => route.fulfill({ json: sample });
     await page.route(endpoint, respond);
     await page.goto(origin + '/dashboard-host.html?skin=controls');
-    await page.waitForSelector('#deck.overspeed');
-    assert.equal(await page.textContent('#speed-limit'), '25');
-    assert.equal(await page.textContent('#coolant'), '128 °F');
-    assert.equal(await page.textContent('#air'), '140 psi');
-    assert.equal(await page.locator('#level').evaluate(m => m.value), 0);
-    assert.equal(await page.textContent('#freight'), sample.cargo.cargo);
-    assert.equal(await page.locator('#freight b').count(), 0);
-    const warnings = await page.textContent('#warnings');
-    assert.match(warnings, ru ? /Критически низкое/ : /Critical air/);
-    assert.match(warnings, ru ? /Мало топлива/ : /Low fuel/);
-    assert.match(warnings, ru ? /Превышение скорости/ : /Speeding/);
-    sample.game.connected = false;
-    await page.waitForSelector('#trip', {state:'hidden'});
-    assert.equal(await page.textContent('#warnings'), '');
-    sample.game.connected = true;
-    sample.navigation.speedLimit = 0;
-    sample.job.destinationCity = '';
-    sample.truck.airPressureEmergencyOn = false;
-    sample.truck.fuelWarningOn = false;
-    await page.waitForSelector('#trip');
-    assert.equal(await page.isVisible('#speed-limit'), false);
-    assert.equal(await page.textContent('#cities'), ru ? 'Без заказа' : 'No active job');
-    assert.equal(await page.textContent('#warnings'), '');
+    await page.waitForSelector('#amber [data-id=speed].over');
+    assert.equal(await page.textContent('[data-id=limit] strong'), '25');
+    assert.equal(await page.textContent('[data-id=fuel] strong'), '—');
+    await page.click('#alert-bar');
+    assert.match(await page.textContent('#sheet section'),ru ? /топлива/i : /fuel/i);
+    await page.keyboard.press('Escape');
+    sample.game.connected=false;
+    await page.waitForFunction(()=>document.querySelector('[data-id=speed] strong').textContent==='—');
     await page.unroute(endpoint, respond);
 }
 
@@ -118,14 +103,14 @@ async function check(page, lang) {
     await page.click('[data-group=modern]');
     await page.waitForSelector('#empty');
     await page.click('#reset');
-    assert.equal(await page.locator('#modern .card:visible').count(), 5);
+    assert.equal(await page.locator('#modern .card:visible').count(), 2);
     assert.equal(await page.textContent('#favorite-count'), '0');
-    await search.fill(lang === 'ru' ? 'ЦИФРОВАЯ' : 'Digital');
-    await page.locator('#modern .tile:visible').filter({has:page.getByText(lang === 'ru' ? 'Цифровая' : 'Digital',{exact:true})}).locator('.star').click();
+    await search.fill('Premium');
+    await page.locator('#modern .tile:visible').filter({has:page.getByText('Premium Digital',{exact:true})}).locator('.star').click();
     await page.reload();
     await page.click('[data-group=favorites]');
     assert.equal(await page.textContent('#favorite-count'), '1');
-    assert.equal(await page.locator('.card:visible strong').innerText(), lang === 'ru' ? 'Цифровая' : 'Digital');
+    assert.equal(await page.locator('.card:visible strong').innerText(), 'Premium Digital');
     await page.click('.tile:visible .star');
     await page.waitForSelector('#empty');
     await page.click('#reset');
@@ -141,8 +126,8 @@ async function check(page, lang) {
             assert.deepEqual(errors,[]);
             continue;
         }
-        const isModern = modern.includes(name);
-        await page.waitForSelector(name === amber ? '#amber [data-id=speed]' : isModern ? '#deck #velocity' : '.cl-ready #cl-root svg');
+
+        await page.waitForSelector(name === amber ? '#amber [data-id=speed]' : '.cl-ready #cl-root svg');
         await page.waitForFunction(() => document.querySelector('#k-status.ok'));
         await page.waitForFunction(() => document.querySelector('#amber [data-id=speed] strong, #velocity, #c-speed, #c-speedVal, #c-gearText, #c-gearNum')?.textContent.match(/[1-9]/));
         assert.equal(await page.locator('#panel').inputValue(), name);
@@ -162,21 +147,7 @@ async function check(page, lang) {
         const body = await page.locator('body').innerText();
         assert.match(body, lang === 'ru' ? /Кнопки готовы/ : /Controls ready/);
         assert.doesNotMatch(body, /Câmbio|LIMPADOR|Botões|FREIO|Autonomia|COMBUSTÍVEL|CARRETA/);
-        if (isModern) {
-            assert.equal(await page.textContent('#velocity'), '54');
-            assert.equal(await page.textContent('#cities'), 'Linz → Salzburg');
-            assert.equal(await page.textContent('#due'), '6:25');
-            assert.equal(await page.textContent('#speed-limit'), '90');
-            assert.equal(await page.textContent('#coolant'), '53 °C');
-            assert.equal(await page.textContent('#warnings'), '');
-            const bounds = await page.locator('#velocity').boundingBox();
-            assert.ok(bounds.y > 44 && bounds.y + bounds.height < page.viewportSize().height);
-            await Promise.all([
-                page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/api/keys/hazard')),
-                page.click('#k-hazard')
-            ]);
-        }
-        if (name === 'digital' && await page.evaluate(() => document.fullscreenEnabled)) {
+        if (name === amber && await page.evaluate(() => document.fullscreenEnabled)) {
             await page.click('#fullscreen');
             await page.waitForFunction(() => document.fullscreenElement !== null);
             await page.click('#fullscreen');
@@ -192,25 +163,25 @@ async function check(page, lang) {
         await tab.click();
         assert.equal(await tab.getAttribute('aria-expanded'), 'false');
         if (name === amber) {
-            assert.equal(await page.locator('#pages button').count(), 2);
+            assert.equal(await page.locator('#pages button').count(), 1);
             assert.equal(await page.locator('#grid button').count(), 0);
             await page.click('#edit');
-            assert.equal(await page.locator('#pages button').count(), 4);
+            assert.equal(await page.locator('#pages button').count(), 2);
             await page.click('#cancel');
         } else {
-            assert.equal(await page.locator(isModern ? '#switches' : '#cl-controls').isVisible(), false);
-            if (!isModern) assert.equal(await page.evaluate(() => Cluster.layoutInfo.mode), 'solo');
+            assert.equal(await page.locator('#cl-controls').isVisible(), false);
+            assert.equal(await page.evaluate(() => Cluster.layoutInfo.mode), 'solo');
         }
         await tab.click();
         assert.equal(await tab.getAttribute('aria-expanded'), 'true');
-        if (name === amber) assert.equal(await page.locator('#pages button').count(), 3);
-        else assert.ok(await page.locator(isModern ? '#switches' : '#cl-controls').isVisible());
+        if (name === amber) assert.equal(await page.locator('#pages button').count(), 1);
+        else assert.ok(await page.locator('#cl-controls').isVisible());
         assert.equal(actions.length, count);
         if (process.env.PREVIEWS && process.env.PREVIEWS !== 'route-advisor' && (process.env.PREVIEWS !== amber || name === amber)) {
             await page.setViewportSize({width:960,height:540});
             await page.evaluate(() => document.fonts.ready);
             await page.waitForTimeout(650);
-            await page.locator(isModern ? '#deck' : '.dashboard').screenshot({path:'html/skins/'+name+'/dashboard'+(lang==='en'?'.en':'')+'.jpg',quality:90});
+            await page.locator('.dashboard').screenshot({path:'html/skins/'+name+'/dashboard'+(lang==='en'?'.en':'')+'.jpg',quality:90});
         }
         assert.deepEqual(errors, []);
     }
@@ -231,6 +202,15 @@ async function check(page, lang) {
         await desktop.locator('[data-group=favorites]').focus();
         await desktop.keyboard.press('Tab');
         assert.ok(await field.evaluate(input => input === document.activeElement && input.clientWidth > 200));
+        await desktop.evaluate(()=>{
+            localStorage.setItem('ets2.favorites',JSON.stringify(['gauges','digital','controls']));
+            localStorage.setItem('ets2.panel','digital');
+        });
+        await desktop.reload();
+        await desktop.click('[data-group=favorites]');
+        assert.equal(await desktop.locator('.card:visible').count(),1);
+        await desktop.click('#resume');
+        await desktop.waitForSelector('#amber');
         await desktop.close();
         const touch = await client(browser,375,812,true);
         await touch.tap('#search');
@@ -238,6 +218,20 @@ async function check(page, lang) {
         await touch.fill('#search','MAN');
         await touch.tap('[data-group=modern]');
         await touch.waitForSelector('#empty');
+        await touch.goto(origin+'/dashboard-host.html?skin=gauges');
+        await touch.tap('#edit');
+        const cdp=await touch.context().newCDPSession(touch);
+        async function drag(selector,dx,dy) {
+            const box=await touch.locator(selector).boundingBox();
+            const point={x:box.x+box.width/2,y:box.y+box.height/2};
+            await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+            await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:point.x+dx,y:point.y+dy}]});
+            await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        }
+        await drag('[data-id=speed] .edge',-30,-20);
+        await touch.waitForSelector('[data-id=speed][data-size=W]');
+        await touch.tap('#cancel');
+        await touch.waitForSelector('[data-id=speed][data-size=L]');
         await touch.close();
         const phone = await client(browser,390,844);
         const tablet = await client(browser,960,540);
@@ -276,17 +270,18 @@ async function check(page, lang) {
         await phone.unroute('**/config.json*');
         await checkTrip(phone, 'ru');
         await checkTrip(tablet, 'en');
-        assert.deepEqual(actions, Array(6).fill('hazard'));
+        assert.deepEqual(actions, []);
         for (const [page,lang] of [[phone,'ru'],[tablet,'en']]) {
             await require('./amber.cjs')(page,origin,telemetry,actions,lang);
         }
         for (const [page, name, lang] of [[phone,'controls','ru'], [tablet,'gauges','en']]) {
             await page.goto(origin + '/dashboard-host.html?skin=digital');
-            await page.selectOption('#panel', name);
-            await page.waitForSelector('#deck.' + name);
+            await page.waitForSelector('#amber');
+            await page.goto(origin + '/dashboard-host.html?skin=' + name);
+            await page.waitForSelector('#amber');
             await page.click('#toolbar a');
             await page.click('#resume');
-            await page.waitForSelector('#deck.' + name);
+            await page.waitForSelector('#amber');
             assert.equal(await page.locator('#language').inputValue(),lang);
         }
         await require("./commands.cjs")(phone,origin);

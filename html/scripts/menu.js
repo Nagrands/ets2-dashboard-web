@@ -39,7 +39,7 @@ function readSet(key) {
         return new Set(Array.isArray(saved) ? saved : []);
     } catch { return new Set(); }
 }
-const favorites = readSet('favorites');
+const favorites = new Set([...readSet('favorites')].map(canonicalPanel));
 const collapsed = readSet('collapsedGroups');
 const collections = new Map();
 
@@ -150,8 +150,7 @@ function setupFilters() {
 
 function showPanels(skins) {
     const badges = new Map([
-        ['digital', tr('Цифровая', 'Digital')], ['gauges', tr('Шкалы', 'Gauges')],
-        ['controls', tr('Управление', 'Controls')], ['premium-digital', tr('Настраиваемая', 'Customizable')],
+        ['premium-digital', tr('Настраиваемая', 'Customizable')],
         ['route-advisor', tr('Навигация', 'Navigation')]
     ]);
     for (const skin of [...skins].sort((a,b) => (a.order ?? Infinity) - (b.order ?? Infinity))) {
@@ -207,7 +206,7 @@ function showPanels(skins) {
         tile.append(card, star);
         collection(group, skin).append(tile);
         cards.push({ tile, group, star, name: skin.name, keywords: normalize(title.textContent + ' ' + skin.name + ' ' + (skin.brand || '')) });
-        if (skin.name === DashboardPrefs.read('panel')) {
+        if (skin.name === canonicalPanel(DashboardPrefs.read('panel'))) {
             const resume = find('#resume');
             resume.hidden = false;
             const caption = document.createElement('span');

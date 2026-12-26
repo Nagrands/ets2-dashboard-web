@@ -69,9 +69,13 @@ class KeyEditorTest {
         assertEquals(service.whitelist().all(), KeyActionWhitelist.read(path).all());
     }
 
+    private static java.util.stream.Stream<java.awt.Component> descendants(Container parent) {
+        return Arrays.stream(parent.getComponents()).flatMap(c -> c instanceof JPanel p
+                ? descendants(p) : java.util.stream.Stream.of(c));
+    }
+
     private static JButton button(JPanel panel, String text) {
-        return Arrays.stream(panel.getComponents()).filter(JPanel.class::isInstance)
-                .flatMap(row -> Arrays.stream(((Container) row).getComponents()))
+        return descendants(panel)
                 .filter(JButton.class::isInstance).map(JButton.class::cast)
                 .filter(b -> text.equals(b.getText())).findFirst().orElseThrow();
     }

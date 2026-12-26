@@ -129,24 +129,35 @@ public final class WebServer implements AutoCloseable {
         app.get("/<path>", this::staticFile);
     }
 
+    public record Connections(int devices, int sessions) {}
+    private record Peer(java.net.SocketAddress address, TelemetryClient client) {}
+    private final ConcurrentHashMap<String, Peer> clients = new ConcurrentHashMap<>();
+
+    public Connections connections() {
+        var peers = java.util.List.copyOf(clients.values());
+        long devices = peers.stream().map(Peer::address)
+                .filter(java.net.InetSocketAddress.class::isInstance)
+                .map(a -> ((java.net.InetSocketAddress) a).getAddress()).distinct().count();
+        return new Connections((int) devices, peers.size());
+    }
+
     private void registerTelemetry() {
         app.get(TELEMETRY_PATH, this::telemetry);
         app.post(TELEMETRY_PATH, this::telemetry);
         app.ws(WS_PATH, ws -> {
-            var clients = new ConcurrentHashMap<String, TelemetryClient>();
             ws.onConnect(ctx -> {
                 var session = ctx.session;
                 session.setIdleTimeout(java.time.Duration.ofSeconds(30));
-                clients.put(ctx.sessionId(), new TelemetryClient(sampler,
-                        (json, callback) -> session.getRemote().sendString(json, callback), session::close));
+                clients.put(ctx.sessionId(), new Peer(session.getRemoteAddress(), new TelemetryClient(sampler,
+                        (json, callback) -> session.getRemote().sendString(json, callback), session::close)));
             });
             ws.onClose(ctx -> {
-                var client = clients.remove(ctx.sessionId());
-                if (client != null) client.disconnect();
+                var peer = clients.remove(ctx.sessionId());
+                if (peer != null) peer.client().disconnect();
             });
             ws.onMessage(ctx -> {
-                var client = clients.get(ctx.sessionId());
-                if (client != null) client.request();
+                var peer = clients.get(ctx.sessionId());
+                if (peer != null) peer.client().request();
             });
         });
     }

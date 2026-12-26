@@ -15,68 +15,71 @@ import static ets2painelweb.ui.WindowComponents.*;
 final class DashboardQrPanel extends JPanel {
     private final JButton address;
     private final JLabel adapter = label(" ", 14, false);
-    private final JButton preview = button("", () -> showLargeCode(this, url()));
-    private static final int SIZE = 80;
+    final JButton qrButton;
+    private ImageIcon currentCode;
+
+    ImageIcon currentCode() { return currentCode; }
+
+    private final JLabel devices = label("", 13, true);
+    private final JLabel sessions = label("", 13, false);
+
+    void updateCounts(ets2painelweb.web.WebServer.Connections counts) {
+        devices.setText(tr("Устройства ≈ ", "Devices ≈ ") + counts.devices());
+        sessions.setText(tr("Сеансы · ", "Sessions · ") + counts.sessions());
+    }
 
     DashboardQrPanel(Runnable open, Runnable copy) {
-        super(new BorderLayout(12, 8));
+        super(new BorderLayout(16, 0));
         setOpaque(false);
-        String qr = tr("Увеличить QR-код", "Enlarge QR code");
-        preview.setToolTipText(qr);
-        preview.getAccessibleContext().setAccessibleName(qr);
-        preview.setPreferredSize(new Dimension(SIZE, SIZE));
-        preview.setBorder(BorderFactory.createEmptyBorder());
-        preview.setContentAreaFilled(false);
-        add(preview, BorderLayout.EAST);
-
-        JPanel details = new JPanel(new GridLayout(3, 1));
-        details.setOpaque(false);
-        JLabel caption = label(tr("Адрес приборной панели", "Dashboard address"), 14, false);
-        caption.setForeground(mutedColor());
-        details.add(caption);
+        JPanel details = new JPanel(new BorderLayout(0, 5));
         address = button(" ", open);
-        address.setFont(caption.getFont().deriveFont(15f));
+        address.setFont(address.getFont().deriveFont(Font.BOLD, 15f));
         address.setIcon(DashboardIcon.OPEN);
         address.setHorizontalTextPosition(SwingConstants.LEFT);
         address.setHorizontalAlignment(SwingConstants.LEFT);
-        address.setContentAreaFilled(false);
-        address.setForeground(UIManager.getColor("Label.foreground"));
-        address.setBorder(BorderFactory.createEmptyBorder());
+        address.setBackground(UIManager.getColor("Panel.background"));
         address.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        details.add(address);
+        address.setPreferredSize(new Dimension(1, 34));
+        details.add(address, BorderLayout.NORTH);
+        adapter.setFont(adapter.getFont().deriveFont(12f));
         adapter.putClientProperty("html.disable", true);
-        adapter.setPreferredSize(new Dimension(1, adapter.getPreferredSize().height));
+        adapter.setPreferredSize(new Dimension(1, 18));
         details.add(adapter);
-        add(details, BorderLayout.CENTER);
-
-        JPanel buttons = new JPanel(new BorderLayout(8, 0));
-        buttons.setOpaque(false);
         JButton launch = primaryButton(tr("Открыть панель", "Open dashboard"), open);
         launch.setIcon(DashboardIcon.OPEN);
-        launch.putClientProperty("JButton.buttonType", null);
-        launch.setFont(launch.getFont().deriveFont(Font.PLAIN, 15f));
-        launch.setPreferredSize(new Dimension(190, 38));
-        buttons.add(launch, BorderLayout.CENTER);
-        JButton duplicate = button("", copy);
+        JButton duplicate = button(tr("Копировать", "Copy"), copy);
         duplicate.setIcon(DashboardIcon.COPY);
-        duplicate.setPreferredSize(new Dimension(40, 38));
-        duplicate.setToolTipText(tr("Копировать адрес", "Copy address"));
-        duplicate.getAccessibleContext().setAccessibleName(duplicate.getToolTipText());
-        buttons.add(duplicate, BorderLayout.EAST);
-        add(buttons, BorderLayout.SOUTH);
-    }
+        qrButton = button(tr("QR-код", "QR code"), () -> JOptionPane.showMessageDialog(this,
+                new Object[]{currentCode, address.getText()}, tr("QR-код панели", "Dashboard QR code"),
+                JOptionPane.PLAIN_MESSAGE));
+        qrButton.setEnabled(false);
+        JPanel buttons = actions(launch, duplicate, qrButton);
+        ((FlowLayout) buttons.getLayout()).setHgap(4);
+        details.add(buttons, BorderLayout.SOUTH);
+        add(details);
 
-    private String url() { return address.getText(); }
+        JPanel stats = new JPanel(new GridLayout(3, 1));
+        stats.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, borderColor()),
+                BorderFactory.createEmptyBorder(0, 16, 0, 10)));
+        JLabel heading = label(tr("ПОДКЛЮЧЕНО", "CONNECTED"), 11, true);
+        heading.setForeground(mutedColor());
+        stats.add(heading);
+        stats.add(devices);
+        stats.add(sessions);
+        sessions.setIcon(DashboardIcon.DOT);
+        sessions.setForeground(successColor());
+        updateCounts(new ets2painelweb.web.WebServer.Connections(0, 0));
+        add(stats, BorderLayout.EAST);
+    }
 
     void updateAddress(Ipv4NetworkInterface network, String url) {
         address.setText(url);
-        ImageIcon icon = network.localOnly() ? null : code(url, SIZE);
-        preview.setIcon(icon);
-        preview.setVisible(icon != null);
-        adapter.setForeground(icon == null ? warningColor() : mutedColor());
+        currentCode = network.localOnly() ? null : code(url, 300);
+        qrButton.setEnabled(currentCode != null);
+        adapter.setForeground(currentCode == null ? warningColor() : mutedColor());
         adapter.setText(network.localOnly() ? tr("Только этот ПК. Выберите адаптер в разделе «Сеть».",
                 "This PC only. Select an adapter under Network.")
-                : icon == null ? tr("QR-код недоступен. Откройте адрес вручную.", "QR code unavailable. Open the address manually.")
+                : currentCode == null ? tr("QR-код недоступен. Откройте адрес вручную.", "QR code unavailable. Open the address manually.")
                 : network.name() + tr(" · Локальная сеть", " · Local network"));
         adapter.setToolTipText(adapter.getText());
     }

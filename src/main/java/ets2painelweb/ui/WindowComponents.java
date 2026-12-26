@@ -26,7 +26,18 @@ final class WindowComponents {
 
     static JScrollPane scrollPage(JPanel panel) {
         // A scrollable viewport prevents the content becoming inaccessible at small sizes/HiDPI.
-        JPanel wrapper = new JPanel(new BorderLayout());
+        JPanel wrapper = new JPanel(new BorderLayout()) {
+            @Override public Dimension getPreferredSize() {
+                if (!(getParent() instanceof JViewport viewport) || viewport.getWidth() <= 0)
+                    return super.getPreferredSize();
+                Insets insets = panel.getInsets();
+                for (Component component : panel.getComponents()) {
+                    if (component instanceof CardPair pair && pair.arrange(viewport.getWidth() - insets.left - insets.right))
+                        panel.invalidate();
+                }
+                return new Dimension(viewport.getWidth(), panel.getPreferredSize().height);
+            }
+        };
         wrapper.add(panel, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(wrapper);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -39,6 +50,38 @@ final class WindowComponents {
         content.setMaximumSize(new Dimension(Integer.MAX_VALUE, content.getPreferredSize().height));
         page.add(content);
         page.add(Box.createVerticalStrut(12));
+    }
+
+    /** Use two columns only when both cards have room for their actions. */
+    static void pair(JPanel page, int threshold, JPanel first, JPanel second) {
+        var pair = new CardPair(threshold);
+        pair.add(first);
+        pair.add(second);
+        pair.setAlignmentX(Component.LEFT_ALIGNMENT);
+        page.add(pair);
+        page.add(Box.createVerticalStrut(12));
+    }
+
+    private static final class CardPair extends JPanel {
+        private final int threshold;
+
+        CardPair(int threshold) {
+            super(new GridLayout(1, 2, 12, 12));
+            this.threshold = threshold;
+        }
+
+        boolean arrange(int width) {
+            GridLayout grid = (GridLayout) getLayout();
+            int rows = width >= threshold ? 1 : 2;
+            if (grid.getRows() == rows) return false;
+            grid.setRows(rows);
+            invalidate();
+            return true;
+        }
+
+        @Override public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
     }
 
     static JPanel card(String title, JComponent... contents) {
@@ -57,7 +100,9 @@ final class WindowComponents {
     }
 
     static JPanel framed(JPanel box) {
-        box.setBorder(new EmptyBorder(13, 14, 13, 14) {
+        surface(box, new Color(ThemeManager.isDark() ? 0x14202b : 0xffffff));
+        box.setOpaque(false);
+        box.setBorder(new EmptyBorder(10, 15, 10, 15) {
             @Override public void paintBorder(Component c, Graphics graphics, int x, int y, int width, int height) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -66,7 +111,24 @@ final class WindowComponents {
                 g.dispose();
             }
         });
-        return box;
+        JPanel shell = new JPanel(new BorderLayout()) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(box.getBackground());
+                g.fillRoundRect(0, 0, getWidth(), getHeight(), 22, 22);
+                g.dispose();
+            }
+        };
+        shell.setOpaque(false);
+        shell.add(box);
+        return shell;
+    }
+
+    static void surface(JPanel panel, Color color) {
+        panel.setBackground(color);
+        for (Component child : panel.getComponents())
+            if (child instanceof JPanel p) surface(p, color);
     }
 
     static JPanel actions(JButton... buttons) {
@@ -93,8 +155,8 @@ final class WindowComponents {
         b.setFont(b.getFont().deriveFont(Font.BOLD));
         b.putClientProperty("JButton.buttonType", "roundRect");
         if (UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf) {
-            b.setBackground(new Color(37, 99, 235));
-            b.setForeground(Color.WHITE);
+            b.setBackground(new Color(0x64dfcc));
+            b.setForeground(new Color(0x08251f));
         }
         return b;
     }
@@ -106,15 +168,15 @@ final class WindowComponents {
     }
 
     static Color mutedColor() {
-        return ThemeManager.isDark() ? new Color(0xa6aec9) : new Color(0x526179);
+        return ThemeManager.isDark() ? new Color(0x9eb2c1) : new Color(0x526179);
     }
 
     static Color borderColor() {
-        return ThemeManager.isDark() ? new Color(0x444859) : new Color(211, 216, 225);
+        return ThemeManager.isDark() ? new Color(0x30414e) : new Color(211, 216, 225);
     }
 
     static Color successColor() {
-        return ThemeManager.isDark() ? new Color(0xa6e3a1) : new Color(0, 115, 64);
+        return ThemeManager.isDark() ? new Color(0x81e2bd) : new Color(0, 115, 64);
     }
 
     static Color warningColor() {

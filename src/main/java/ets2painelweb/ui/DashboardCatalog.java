@@ -20,7 +20,7 @@ import static ets2painelweb.ui.WindowComponents.*;
 
 /** Direct links to all panels using the same skin IDs as the web menu. */
 final class DashboardCatalog {
-    private record Entry(String id, JTextArea address, JButton qr, String key, JPanel card) {}
+    private record Entry(String id, String keywords, JTextArea address, JButton qr, String key, JPanel card) {}
     private record Section(String category, String label, JToggleButton button) {}
     private final Map<String, Section> sections = new LinkedHashMap<>();
     private final Map<String, JLabel> headings = new LinkedHashMap<>();
@@ -60,6 +60,14 @@ final class DashboardCatalog {
         }
         addFilter("favorites", tr("Избранное", "Favorites"));
         filters.setOpaque(false);
+        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { filter(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { filter(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { filter(); }
+        });
+        String prompt = tr("Поиск по названию или марке", "Search by name or brand");
+        search.getAccessibleContext().setAccessibleName(prompt);
+        addSection(page, card(prompt, search));
         addSection(page, filters);
         for (String category : List.of("modern", "classic", "custom")) {
             panels.stream().filter(panel -> panel.category().equals(category))
@@ -146,12 +154,16 @@ final class DashboardCatalog {
         return new Section(panel.category(), title, button);
     }
 
+    private final JTextField search = new JTextField();
+
     private void filter() {
+        String query = search.getText().strip().toLowerCase(java.util.Locale.ROOT);
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (var entry : entries) {
             String category = sections.get(entry.key()).category();
             boolean matches = selected.equals("all") || selected.equals(category)
                     || (selected.equals("favorites") && settings.favorites.contains(entry.id()));
+            matches &= entry.keywords().contains(query);
             if (matches) {
                 counts.merge(category, 1, Integer::sum);
                 counts.merge(entry.key(), 1, Integer::sum);
@@ -272,7 +284,7 @@ final class DashboardCatalog {
         tile.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
         tile.setAlignmentX(Component.LEFT_ALIGNMENT);
         page.add(tile);
-        entries.add(new Entry(id, address, qr, key, tile));
+        entries.add(new Entry(id, (id + " " + title + " " + panel.brand()).toLowerCase(java.util.Locale.ROOT), address, qr, key, tile));
     }
 
     void updateAddress(Ipv4NetworkInterface network, String baseUrl) {

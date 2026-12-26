@@ -53,6 +53,27 @@ class WebServerTest {
         server = new WebServer(config.htmlDir(), new TelemetryJsonSource(config), keys, "9.9.9");
     }
 
+    @Test void countsSessionsByAddress() {
+        JavalinTest.test(server.javalinForTests(), (s, c) -> {
+            var http = java.net.http.HttpClient.newHttpClient();
+            var uri = java.net.URI.create("ws://127.0.0.1:" + s.port() + WebServer.WS_PATH);
+            var listener = new java.net.http.WebSocket.Listener() {};
+            var first = http.newWebSocketBuilder().buildAsync(uri, listener).join();
+            var second = http.newWebSocketBuilder().buildAsync(uri, listener).join();
+            awaitCounts(1, 2);
+            first.sendClose(1000, "").join();
+            awaitCounts(1, 1);
+            second.sendClose(1000, "").join();
+            awaitCounts(0, 0);
+        });
+    }
+
+    private void awaitCounts(int devices, int sessions) throws InterruptedException {
+        var expected = new WebServer.Connections(devices, sessions);
+        for (int i = 0; i < 100 && !server.connections().equals(expected); i++) Thread.sleep(20);
+        assertEquals(expected, server.connections());
+    }
+
     @Test
     void indexComVersao() {
         JavalinTest.test(server.javalinForTests(), (s, c) -> {

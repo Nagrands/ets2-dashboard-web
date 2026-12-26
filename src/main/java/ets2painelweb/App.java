@@ -102,7 +102,7 @@ public final class App {
                     finally { System.exit(0); }
                 });
             };
-            window[0] = new MainWindow(config, settings, telemetry, keys, runtime.maps(),
+            window[0] = new MainWindow(config, settings, telemetry, keys, runtime.maps(), runtime::connections,
                     () -> setup.installMissing(window[0], true),
                     () -> {
                         int answer = JOptionPane.showConfirmDialog(window[0],

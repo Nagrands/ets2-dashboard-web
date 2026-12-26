@@ -28,13 +28,14 @@ final class MapsPanel {
         this.maps = maps;
         this.settings = settings;
         progress.setStringPainted(true);
+        state.setIcon(DashboardIcon.MAPS);
         details.setEditable(false);
         details.setFont(state.getFont().deriveFont(java.awt.Font.PLAIN,14f));
         details.setLineWrap(true);
         details.setWrapStyleWord(true);
         rebuild = primaryButton(tr("Пересобрать карту","Rebuild map"),this::request);
         automatic = button(tr("Автоопределение","Detect automatically"),()->select(null));
-        addSection(page,card("Euro Truck Simulator 2",state,progress,actions(rebuild,
+        addSection(page,card(tr("Подготовка карты ETS2", "ETS2 map preparation"),state,progress,actions(rebuild,
                 button(tr("Папка карты","Map folder"),()->{
                     var directory = maps.snapshot().folder();
                     open.accept((Files.isDirectory(directory) ? directory : directory.getParent().getParent()).toFile());
@@ -75,6 +76,11 @@ final class MapsPanel {
         maps.rebuild(settings.ets2GamePath, settings.routeMapPath);
         previous = null;
         refresh();
+    }
+
+    void updateOverview(OverviewPanel overview) {
+        overview.map.update(state.getText(), progress.getValue(), progress.isIndeterminate(),
+                progress.getValue() > 0 || !progress.getString().isBlank() ? progress.getValue() + "%" : "");
     }
 
     void refresh() {

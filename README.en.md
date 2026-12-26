@@ -112,15 +112,19 @@ To prevent anyone from pressing keys on your PC improperly, the server:
 2. Open **`ets2-dashboard-web.exe`**. You don't need to install Java; it's bundled.
 3. The wizard checks Steam folders, ETS2 and ATS plugins and the firewall rule. Use **Folder…** if necessary. Select the games and local subnet access (TCP port 25555 by default). Close the game before replacing a DLL. The wizard skips up-to-date plugins and requests administrator permission at most once per attempt. Review each result and select **Retry…** if needed. Reopen the wizard under **Plugins** at any time.
 4. The program window shows the **dashboard address**, for example `http://192.168.0.10:25555/`. Under **Network**, select the adapter connected to the same network as your phone. If you see `127.0.0.1`, the address only works on this PC. Connect the PC to the network and click **Refresh list**.
-5. Scan the QR code on **Overview** with your phone camera or open the address in your browser. Click the code itself to enlarge it. Choose a dashboard on your phone.
+5. Click **QR code** on **Overview** and scan it with your phone camera or open the address in your browser. Choose a dashboard on your phone.
    - Tip: use "Add to Home Screen" to open the dashboard full screen, like an app.
 6. Start the game. Once you're on the road, the dashboard lights up.
 
 Use **•••** in the header to open the Server, Language and Help menus. The footer shows network status, port and version.
 
-The Windows application has seven sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Modern, Classic and Custom dashboards with independent Windows favorites), **Network** (network adapter, refresh, dashboard and API addresses), **Controls** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (search, filters and export), and **Settings** (theme, language, performance, startup and updates).
+The Windows application has eight sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Modern, Classic and Custom dashboards with independent Windows favorites), **Maps** (ETS2 map progress, folder selection, rebuild and DLC report), **Network** (network adapter, refresh, dashboard and API addresses), **Controls** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (search, filters and export), and **Settings** (theme, language, performance, startup and updates).
 
-Under **Panels**, open a dashboard on the PC, copy its direct link or scan its QR code. Links update when you switch network adapters.
+At smaller sizes, navigation labels collapse to icons with tooltips and cards stack vertically. The minimum window size is 800 × 560.
+
+**Overview** estimates devices by unique IP address and counts each telemetry WebSocket as one session. At startup a background check validates dashboard configurations and checks for statically referenced files. See **Logs** for errors. The check does not execute JavaScript or cover dynamically generated paths.
+
+Under **Panels**, search by name, ID or brand, open a dashboard on the PC, copy its direct link or scan its QR code. Links update when you switch network adapters.
 
 Under **Network**, click **Check** to request the panel list from the selected address on this PC and look for the Windows firewall rule for the server port. This does not change firewall settings. Check access from your phone separately.
 

@@ -71,13 +71,12 @@ enum DashboardIcon implements Icon {
                 p.closePath(); g.draw(p);
             }
             case GAME -> {
-                g.drawRoundRect(1, 4, 14, 9, 6, 6);
-                path(g, 3, 8, 7, 8); path(g, 5, 6, 5, 10);
-                path(g, 10, 9, 10.1, 9); path(g, 12, 7, 12.1, 7);
+                g.drawRoundRect(1, 2, 14, 9, 2, 2);
+                path(g, 8, 11, 8, 15);
+                path(g, 4, 15, 12, 15);
             }
             case SIGNAL -> {
-                g.drawRoundRect(1, 2, 14, 12, 4, 4);
-                path(g, 1, 8, 4, 8, 6, 10, 10, 6, 12, 8, 15, 8);
+                for (int i = 0; i < 4; i++) path(g, 2 + i * 4, 14, 2 + i * 4, 11 - i * 3);
             }
             case COPY -> {
                 g.drawRoundRect(2, 5, 9, 9, 3, 3);

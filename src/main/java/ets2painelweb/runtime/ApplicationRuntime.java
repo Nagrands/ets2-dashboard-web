@@ -24,6 +24,8 @@ public final class ApplicationRuntime implements AutoCloseable {
         broadcast = new TelemetryBroadcaster(config, source);
     }
 
+    public WebServer.Connections connections() { return web.connections(); }
+
     public ets2painelweb.web.MapControl maps() { return web.maps(); }
 
     public synchronized void start(int port) { start(port, null); }

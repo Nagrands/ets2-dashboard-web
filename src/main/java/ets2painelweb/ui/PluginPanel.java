@@ -29,6 +29,7 @@ final class PluginPanel {
     }
 
     JPanel panel() {
+        status.setIcon(DashboardIcon.DOT);
         return card(game.steamFolderName, status, path, actions(
                 button(tr("Выбрать папку…", "Choose folder…"), () -> install(true)), install, remove));
     }

@@ -31,18 +31,44 @@ final class DesktopShell {
 
     static JPanel build(Image icon, JMenuBar menu, JComponent content, JLabel online,
                         int port, Page selected, Consumer<Page> navigate) {
-        JPanel root = new JPanel(new BorderLayout());
-        root.add(header(icon, menu), BorderLayout.NORTH);
-        root.add(sidebar(selected, navigate), BorderLayout.WEST);
+        JPanel nav = sidebar(selected, navigate);
+        JPanel root = new JPanel(new BorderLayout()) {
+            @Override public void doLayout() {
+                boolean compact = getWidth() < 920 || getHeight() < 620;
+                int width = compact ? 64 : 184;
+                if (nav.getPreferredSize().width != width) {
+                    nav.setPreferredSize(new Dimension(width, 0));
+                    for (Component child : nav.getComponents()) {
+                        if (child instanceof JToggleButton b) {
+                            b.setText(compact ? null : b.getToolTipText());
+                            b.setHorizontalAlignment(compact ? SwingConstants.CENTER : SwingConstants.LEFT);
+                        } else if (child instanceof JLabel) child.setVisible(!compact);
+                    }
+                }
+                super.doLayout();
+            }
+        };
+        JPanel header = header(icon, menu);
+        root.add(header, BorderLayout.NORTH);
+        root.add(nav, BorderLayout.WEST);
+        root.addPropertyChangeListener("currentPage", e -> {
+            for (Component child : nav.getComponents())
+                if (child instanceof JToggleButton b && b.getClientProperty("page") == e.getNewValue())
+                    b.setSelected(true);
+        });
+        Color chrome = new Color(ThemeManager.isDark() ? 0x101a24 : 0xe9f0f4);
+        surface(nav, chrome);
+        surface(header, chrome);
         root.add(content, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout());
         footer.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, borderColor()),
-                new EmptyBorder(15, 17, 15, 17)));
+                new EmptyBorder(9, 17, 9, 17)));
         online.setIcon(DashboardIcon.DOT);
         footer.add(online, BorderLayout.WEST);
         JLabel version = label("TCP " + port + " · v" + AppConfig.version(), 14, false);
         version.setForeground(mutedColor());
         footer.add(version, BorderLayout.EAST);
+        surface(footer, chrome);
         root.add(footer, BorderLayout.SOUTH);
         return root;
     }
@@ -50,12 +76,12 @@ final class DesktopShell {
     private static JPanel header(Image icon, JMenuBar menu) {
         JPanel header = new JPanel(new BorderLayout(10, 0));
         header.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()),
-                new EmptyBorder(14, 17, 14, 12)));
-        if (icon != null) header.add(new JLabel(new ImageIcon(icon.getScaledInstance(44, 44, Image.SCALE_SMOOTH))), BorderLayout.WEST);
+                new EmptyBorder(7, 17, 7, 12)));
+        if (icon != null) header.add(new JLabel(new ImageIcon(icon.getScaledInstance(36, 36, Image.SCALE_SMOOTH))), BorderLayout.WEST);
         JPanel brand = new JPanel(new GridLayout(2, 1));
         brand.putClientProperty(COMPONENT_TITLE_BAR_CAPTION, true);
         brand.add(label("ETS2 Dashboard Web", 16, true));
-        JLabel version = label(tr("Версия ", "Version ") + AppConfig.version(), 14, false);
+        JLabel version = label(tr("СЕРВЕР ТЕЛЕМЕТРИИ", "TELEMETRY SERVER"), 10, true);
         version.setForeground(mutedColor());
         brand.add(version);
         header.add(brand, BorderLayout.CENTER);
@@ -73,11 +99,19 @@ final class DesktopShell {
     private static JPanel sidebar(Page selected, Consumer<Page> navigate) {
         JPanel nav = new JPanel();
         nav.setLayout(new BoxLayout(nav, BoxLayout.Y_AXIS));
-        nav.setBorder(new EmptyBorder(16, 16, 0, 0));
+        nav.setBorder(new EmptyBorder(10, 9, 10, 9));
         nav.setPreferredSize(new Dimension(166, 0));
         ButtonGroup group = new ButtonGroup();
         for (Page page : Page.values()) {
+            if (page == Page.OVERVIEW || page == Page.NETWORK) {
+                JLabel groupName = label(page == Page.OVERVIEW ? tr("РАБОЧАЯ ОБЛАСТЬ", "WORKSPACE")
+                        : tr("КОНФИГУРАЦИЯ", "CONFIGURATION"), 10, true);
+                groupName.setForeground(mutedColor());
+                groupName.setBorder(new EmptyBorder(10, 8, 8, 0));
+                nav.add(groupName);
+            }
             if (page == Page.SETTINGS) {
+                nav.add(Box.createVerticalGlue());
                 nav.add(Box.createVerticalStrut(10));
                 JSeparator line = new JSeparator();
                 line.setForeground(borderColor());
@@ -92,9 +126,13 @@ final class DesktopShell {
                         Graphics2D g = (Graphics2D) graphics.create();
                         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                         boolean dark = ThemeManager.isDark();
-                        g.setColor(isSelected() ? new Color(dark ? 0x292b3b : 0xdae6fc)
-                                : new Color(dark ? 0x3c4053 : 0xe6ecf6));
+                        g.setColor(isSelected() ? new Color(dark ? 0x173731 : 0xcdf3ed)
+                                : new Color(dark ? 0x20323d : 0xdce9ee));
                         g.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
+                        if (isSelected()) {
+                            g.setColor(getForeground());
+                            g.fillRoundRect(0, 9, 3, getHeight()-18, 3, 3);
+                        }
                         if (hasFocus()) {
                             g.setColor(mutedColor());
                             g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
@@ -104,6 +142,10 @@ final class DesktopShell {
                     super.paintComponent(graphics);
                 }
             };
+            button.setToolTipText(pageName(page));
+            button.getAccessibleContext().setAccessibleName(pageName(page));
+            button.addItemListener(e -> button.setForeground(button.isSelected()
+                    ? new Color(ThemeManager.isDark() ? 0x64dfcc : 0x006459) : UIManager.getColor("Label.foreground")));
             button.setContentAreaFilled(false);
             button.setRolloverEnabled(true);
             button.setOpaque(false);
@@ -112,10 +154,11 @@ final class DesktopShell {
             button.setIconTextGap(9);
             button.setBorder(new EmptyBorder(0, 10, 0, 6));
             button.setFocusPainted(true);
-            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-            button.setPreferredSize(new Dimension(150, 42));
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+            button.setPreferredSize(new Dimension(150, 40));
             button.setAlignmentX(Component.LEFT_ALIGNMENT);
             button.setSelected(selected == page);
+            button.putClientProperty("page", page);
             button.addActionListener(e -> navigate.accept(page));
             group.add(button);
             nav.add(button);

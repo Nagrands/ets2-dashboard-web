@@ -59,7 +59,7 @@ final class LogPanel {
         controls.add(search, BorderLayout.CENTER);
         controls.add(levels, BorderLayout.EAST);
         header.add(controls, BorderLayout.SOUTH);
-        panel.add(header, BorderLayout.NORTH);
+        panel.add(framed(header), BorderLayout.NORTH);
 
         list = new JList<>();
         list.setCellRenderer(new DefaultListCellRenderer() {
@@ -84,7 +84,7 @@ final class LogPanel {
         copy = button(tr("Копировать", "Copy"), () -> clipboard.accept(text()));
         export = button(tr("Экспорт…", "Export…"), this::export);
         clear = button(tr("Очистить всё…", "Clear all…"), this::confirmClear);
-        panel.add(actions(copy, export, clear, button(tr("Папка приложения", "App folder"), openFolder)), BorderLayout.SOUTH);
+        panel.add(framed(actions(copy, export, clear, button(tr("Папка приложения", "App folder"), openFolder))), BorderLayout.SOUTH);
         refresh();
         return panel;
     }

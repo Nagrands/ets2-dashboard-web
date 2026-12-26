@@ -30,13 +30,19 @@ public final class ThemeManager {
             };
             if (installed && UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf) {
                 UIDefaults defaults = UIManager.getLookAndFeelDefaults();
-                defaults.put("Button.arc", 15);
+                defaults.put("Button.arc", 10);
+                var accent = new javax.swing.plaf.ColorUIResource(isDark() ? 0x62dfcc : 0x00766b);
+                defaults.put("Component.focusColor", accent);
+                defaults.put("ProgressBar.foreground", accent);
+                defaults.put("ProgressBar.arc", 8);
+                defaults.put("ToggleButton.selectedBackground",
+                        new javax.swing.plaf.ColorUIResource(isDark() ? 0x193a37 : 0xd7f4ef));
                 defaults.put("Component.arc", 12);
                 defaults.put("TextComponent.arc", 10);
                 defaults.put("Button.focusWidth", 1);
                 if (isDark()) {
-                    var background = new javax.swing.plaf.ColorUIResource(0x333646);
-                    var foreground = new javax.swing.plaf.ColorUIResource(0xcdd6f4);
+                    var background = new javax.swing.plaf.ColorUIResource(0x0b1117);
+                    var foreground = new javax.swing.plaf.ColorUIResource(0xf1f6fa);
                     for (String key : new String[]{"Panel.background", "Viewport.background", "ScrollPane.background",
                             "MenuBar.background", "TitlePane.background", "RootPane.background"})
                         defaults.put(key, background);
@@ -45,7 +51,7 @@ public final class ThemeManager {
                         defaults.put(key, foreground);
                     for (String key : new String[]{"TextField.background", "List.background", "Button.background",
                             "TextArea.background", "ComboBox.background"})
-                        defaults.put(key, new javax.swing.plaf.ColorUIResource(0x292c3c));
+                        defaults.put(key, new javax.swing.plaf.ColorUIResource(0x1b2b36));
                 }
             }
             return installed;

@@ -51,6 +51,8 @@ public final class MainWindow extends JFrame {
     private JLabel online;
     private JTextField networkUrlField, apiUrlField;
     private OverviewPanel overview;
+    private final java.util.function.Supplier<WebServer.Connections> connections;
+    private ets2painelweb.catalog.PanelHealth health;
     private final PreviewCache previewCache = new PreviewCache();
     private DashboardCatalog catalog;
     private NetworkDiagnostics diagnostics;
@@ -65,9 +67,11 @@ public final class MainWindow extends JFrame {
     private boolean trayHintShown;
 
     public MainWindow(AppConfig config, PersistedSettings settings, TelemetryJsonSource telemetry,
-                      GameKeyPressService keys, ets2painelweb.web.MapControl maps, Runnable onReinstall, Runnable onUninstall, Runnable onExit) {
+                      GameKeyPressService keys, ets2painelweb.web.MapControl maps,
+                      java.util.function.Supplier<WebServer.Connections> connections, Runnable onReinstall, Runnable onUninstall, Runnable onExit) {
         super("ETS2 Dashboard Web " + AppConfig.version());
         this.maps = maps;
+        this.connections = connections;
         this.config = config;
         this.settings = settings;
         this.telemetry = telemetry;
@@ -100,6 +104,15 @@ public final class MainWindow extends JFrame {
         setupTray(icon);
         statusTimer = new Timer(1000, e -> updateStatus());
         statusTimer.start();
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> ets2painelweb.catalog.PanelHealth.scan(config.htmlDir()))
+                .whenCompleteAsync((result, error) -> {
+                    if (disposed) return;
+                    health = error == null ? result : ets2painelweb.catalog.PanelHealth.failed();
+                    overview.health(health);
+                    for (var problem : health.problems()) events.add(EventLog.Level.ERROR, problem::message);
+                    if (health.problems().isEmpty()) events.add(EventLog.Level.SUCCESS,
+                            () -> tr("Проверка файлов панелей завершена", "Dashboard files checked"));
+                }, SwingUtilities::invokeLater);
         updateStatus();
         events.add(EventLog.Level.SUCCESS, () -> tr("Сервер запущен на порту ", "Server started on port ") + config.port());
         if (settings.checkUpdatesOnStartup) startup.checkNow();
@@ -112,10 +125,12 @@ public final class MainWindow extends JFrame {
         boolean integrated = UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf
                 && com.formdev.flatlaf.ui.FlatNativeWindowBorder.isSupported();
         getRootPane().putClientProperty(FULL_WINDOW_CONTENT, integrated);
-        getRootPane().putClientProperty(TITLE_BAR_HEIGHT, integrated ? 72 : null);
+        getRootPane().putClientProperty(TITLE_BAR_HEIGHT, integrated ? 54 : null);
         online = label(" ", 14, false);
         pages = new JPanel(new CardLayout());
         overview = new OverviewPanel(() -> open(dashboardUrl), () -> copy(dashboardUrl), config.keysAnyWindow());
+        overview.openLog.addActionListener(e -> showPage(Page.LOGS));
+        if (health != null) overview.health(health);
         pages.add(scrollPage(overview.page), Page.OVERVIEW.name());
         if (catalog != null) catalog.dispose();
         catalog = new DashboardCatalog(config.htmlDir(), settings, this::open, this::copy, previewCache);
@@ -138,6 +153,7 @@ public final class MainWindow extends JFrame {
 
     private void showPage(Page page) {
         currentPage = page;
+        ((JComponent) getContentPane()).putClientProperty("currentPage", page);
         if (page == Page.MAPS) mapsPanel.refresh();
         if (page == Page.PLUGINS) refreshPlugins();
         ((CardLayout) pages.getLayout()).show(pages, page.name());
@@ -154,13 +170,14 @@ public final class MainWindow extends JFrame {
                 new JLabel(tr("Выбор меняет адрес подключения, а не привязку сервера.",
                         "Selection changes the connection address, not the server binding."))));
         diagnostics = new NetworkDiagnostics(config.port(), events);
-        addSection(panel, diagnostics.panel());
-        addSection(panel, card(tr("Адрес приборной панели", "Dashboard URL"), networkUrlField,
+
+        pair(panel, 740, card(tr("Адрес приборной панели", "Dashboard URL"), networkUrlField,
                 actions(primaryButton(tr("Открыть", "Open"), () -> open(dashboardUrl)),
-                        button(tr("Копировать", "Copy"), () -> copy(dashboardUrl)))));
-        addSection(panel, card(tr("API телеметрии (JSON)", "Telemetry API (JSON)"), apiUrlField,
+                        button(tr("Копировать", "Copy"), () -> copy(dashboardUrl)))),
+                card(tr("API телеметрии (JSON)", "Telemetry API (JSON)"), apiUrlField,
                 actions(button(tr("Открыть JSON", "Open JSON"), () -> open(apiUrl)),
                         button(tr("Копировать", "Copy"), () -> copy(apiUrl)))));
+        addSection(panel, diagnostics.panel());
         return panel;
     }
 
@@ -181,10 +198,10 @@ public final class MainWindow extends JFrame {
         GamePlugins plugins = new GamePlugins(config.pluginDll(), settings);
         ets2Plugin = new PluginPanel(plugins, Game.ETS2, events);
         atsPlugin = new PluginPanel(plugins, Game.ATS, events);
-        addSection(panel, ets2Plugin.panel());
-        addSection(panel, atsPlugin.panel());
-        addSection(panel, actions(button(tr("Проверить снова", "Check again"), this::refreshPlugins)));
+        pair(panel, 1050, ets2Plugin.panel(), atsPlugin.panel());
+
         addSection(panel, card(tr("Обе игры и брандмауэр", "Both games and firewall"),
+                actions(button(tr("Проверить снова", "Check again"), this::refreshPlugins)),
                 actions(button(tr("Мастер установки…", "Setup wizard…"), onReinstall),
                         button(tr("Удалить плагины и правило…", "Remove plugins and rule…"), onUninstall))));
         return panel;
@@ -218,10 +235,10 @@ public final class MainWindow extends JFrame {
             languages.add(choice);
             languageChoices.add(choice);
         }
-        addSection(panel, card(tr("Оформление", "Appearance"), themeChoices,
+        pair(panel, 890, card(tr("Оформление", "Appearance"), themeChoices,
                 new JLabel(tr("Системная тема использует стандартное оформление ОС.",
-                        "System uses the operating system's native look and feel."))));
-        addSection(panel, card(tr("Язык", "Language"), languageChoices));
+                        "System uses the operating system's native look and feel."))),
+                card(tr("Язык окна Windows", "Windows app language"), languageChoices));
         int[] rates = {20, 30, 60};
         JComboBox<String> performance = new JComboBox<>(new String[]{
                 tr("Экономичный · 20 Гц", "Economy · 20 Hz"),
@@ -237,10 +254,11 @@ public final class MainWindow extends JFrame {
         addSection(panel, card(tr("Производительность", "Performance"), performance,
                 new JLabel(tr("Браузер может снизить частоту для своего устройства.",
                         "Each browser can set a lower refresh rate."))));
-        startup.addTo(panel);
+
         addSection(panel, card(tr("Приложение", "Application"),
                 actions(button(tr("Папка приложения", "Application folder"), this::openFolder),
                         button(tr("Руководство", "User guide"), this::openGuide))));
+        startup.addTo(panel);
         return panel;
     }
 
@@ -345,7 +363,7 @@ public final class MainWindow extends JFrame {
         dashboardUrl = next;
         apiUrl = base + WebServer.TELEMETRY_PATH;
         diagnostics.reset(dashboardUrl, n.localOnly());
-        online.setText(n.localOnly() ? tr("Только этот ПК", "This PC only") : tr("В сети", "Online"));
+        online.setText(n.localOnly() ? tr("Только этот ПК", "This PC only") : tr("В сети    │    Локальная сеть", "Online    │    Local network"));
         online.setForeground(n.localOnly() ? warningColor() : successColor());
         overview.connection.updateAddress(n, dashboardUrl);
         catalog.updateAddress(n, dashboardUrl);
@@ -358,7 +376,11 @@ public final class MainWindow extends JFrame {
     private boolean disposed;
 
     private void updateStatus() {
-        if (currentPage == Page.MAPS) mapsPanel.refresh();
+        if (currentPage == Page.MAPS || currentPage == Page.OVERVIEW) {
+            mapsPanel.refresh();
+            mapsPanel.updateOverview(overview);
+            overview.connection.updateCounts(connections.get());
+        }
         if (readingStatus || disposed) return;
         readingStatus = true;
         java.util.concurrent.CompletableFuture.supplyAsync(telemetry::status)

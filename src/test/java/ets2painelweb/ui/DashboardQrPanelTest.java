@@ -24,7 +24,7 @@ class DashboardQrPanelTest {
         }
     }
 
-    @Test void switchingAdaptersReplacesTheCodeAndHidesItForLoopback() throws Exception {
+    @Test void switchingAdaptersReplacesTheCodeAndDisablesItForLoopback() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             String language = Language.tr("ru", "en");
             LookAndFeel original = UIManager.getLookAndFeel();
@@ -34,16 +34,16 @@ class DashboardQrPanelTest {
                     for (String lang : new String[]{"ru", "en"}) {
                         Language.select(lang);
                         DashboardQrPanel panel = new DashboardQrPanel(() -> {}, () -> {});
-                        JButton preview = (JButton) ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.EAST);
+                        JButton preview = panel.qrButton;
                         for (String ip : new String[]{"192.168.0.10", "10.0.0.3", "127.0.0.1", "192.168.0.11"}) {
                             String url = "http://" + ip + ":25560/";
                             panel.updateAddress(new Ipv4NetworkInterface(ip, "Ethernet", ip), url);
                             if (ip.equals("127.0.0.1")) {
-                                assertFalse(preview.isVisible());
-                                assertNull(preview.getIcon());
+                                assertFalse(preview.isEnabled());
+                                assertNull(panel.currentCode());
                             } else {
-                                assertTrue(preview.isVisible());
-                                assertEquals(url, assertDoesNotThrow(() -> decode((ImageIcon) preview.getIcon())));
+                                assertTrue(preview.isEnabled());
+                                assertEquals(url, assertDoesNotThrow(() -> decode(panel.currentCode())));
                             }
                         }
                     }

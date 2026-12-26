@@ -51,15 +51,15 @@ final class KeyEditor {
                         draft = KeyActionWhitelist.defaults(); refresh();
                     }
                 }));
-        addSection(page, toolbar);
+
         extra = actions(button(tr("+ Добавить","+ Add"), () -> edit(null)),
                 button(tr("Восстановить…","Restore…"),this::restore),
                 button(tr("Вернуть недостающие","Restore missing"),() -> {
                     draft = draft.merge(KeyActionWhitelist.defaults(),false); refresh();
                 }));
-        addSection(page,extra);
+
         status = new JLabel(" ");
-        addSection(page, status);
+        addSection(page, card(tr("Назначения клавиш", "Key bindings"), toolbar, extra, status));
         rows = new JPanel(new GridLayout(0, 1, 0, 6));
         rows.setOpaque(false);
         rows.setAlignmentX(Component.LEFT_ALIGNMENT);

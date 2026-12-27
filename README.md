@@ -186,6 +186,7 @@ Windows 10 / 11 · ZIP · [Что нового](https://github.com/Nagrands/ets2
 На Windows x64 для сборки установите JDK 21, Git и Node.js 22 с npm. Для загрузки исходников RouteProbe и зависимостей нужен интернет. Запустите `build.bat`. Maven Wrapper скачает Maven и зависимости, выполнит тесты и подготовит JAR. Затем jpackage соберёт `dist/ets2-dashboard-web/` и скрипт создаст `download/ets2-dashboard-web-windows-x64.zip`.
 
 - Тесты сервера запускаются командой `mvnw.cmd test`. На macOS и Linux используйте `sh ./mvnw test`.
+- На macOS с JDK 21 или новее дважды щёлкните [mac-preview.command](mac-preview.command) в Finder для запуска окна с тестовой телеметрией. Откройте файл повторно для остановки. В Терминале из корня проекта доступны `./mac-preview.command start`, `./mac-preview.command status` и `./mac-preview.command stop`. Скрипт при необходимости собирает JAR, при каждом запуске сбрасывает тестовые настройки в `target/mac-preview` и запускает сервер на http://127.0.0.1:25555/.
 - Для запуска без упаковки выполните `mvnw.cmd package`, затем `java -jar target/ets2-dashboard-web.jar --dados-teste` в корне проекта.
 - Для проверки браузерного интерфейса установите Node.js, выполните `npm ci --prefix tools/web-test`, затем `npm --prefix tools/web-test run browser` и `node tools/web-test/panels.cjs`. Тест подменяет телеметрию и обработчик кнопок. Для проверки реальной передачи клавиш запустите игру на Windows.
 

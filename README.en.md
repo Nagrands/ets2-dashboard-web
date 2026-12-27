@@ -346,6 +346,7 @@ build.bat
 Produces `dist\ets2-dashboard-web\` with `ets2-dashboard-web.exe`, the bundled Java (only the modules in use), `html\`, `config\` and `plugins\`. That folder can be copied to another PC. Finally, the same content is zipped into `download\ets2-dashboard-web-windows-x64.zip`. GitHub Actions verifies the ZIP before uploading the application as a build artifact.
 
 - Build and run the tests only: `mvnw.cmd test`
+- On macOS with JDK 21 or later, double-click [mac-preview.command](mac-preview.command) in Finder to start the desktop UI with test telemetry. Open it again to stop. From the project root, run `./mac-preview.command start`, `./mac-preview.command status` or `./mac-preview.command stop`. The script builds the JAR when needed, resets preview settings in `target/mac-preview` on each launch and starts the server at http://127.0.0.1:25555/.
 - Run without packaging: `mvnw.cmd package`, then `java -jar target\ets2-dashboard-web.jar` (from the project folder)
 
 ### Code structure

@@ -52,6 +52,8 @@ public final class DesktopShortcut {
     // Pass paths as data. IShellLinkW keeps Unicode paths intact regardless of the Windows ANSI code page.
     private static final String SCRIPT = """
             $ErrorActionPreference = 'Stop'
+            $ProgressPreference = 'SilentlyContinue'
+            trap { [Console]::WriteLine($_.Exception.Message); exit 20 }
             $desktop = $env:ETS_SHORTCUT_FOLDER
             if (!$desktop) { $desktop = [Environment]::GetFolderPath('DesktopDirectory') }
             if (!$desktop) { exit 1 }
@@ -95,7 +97,7 @@ public final class DesktopShortcut {
                         ((IPersistFile)link).Load(path, 0);
                         var result = new Shortcut();
                         var buffer = new StringBuilder(32768);
-                        link.GetPath(buffer, buffer.Capacity, IntPtr.Zero, 4);
+                        link.GetPath(buffer, buffer.Capacity, IntPtr.Zero, 0);
                         result.TargetPath = buffer.ToString();
                         link.GetDescription(buffer, buffer.Capacity);
                         result.Description = buffer.ToString();
@@ -130,16 +132,21 @@ public final class DesktopShortcut {
             try {
                 [Shortcut]::Write($temp, $exe, $marker)
                 $check = [Shortcut]::Read($temp)
-                if ($check.TargetPath -ine $exe -or $check.Description -cne $marker) { exit 1 }
+                if ($check.TargetPath -ine $exe) {
+                    [Console]::WriteLine("Target mismatch: $($check.TargetPath) vs $exe")
+                    exit 21
+                }
+                if ($check.Description -cne $marker) { exit 22 }
                 if ($exists) {
                     [IO.File]::Replace($temp, $link, [System.Management.Automation.Language.NullString]::Value)
-                    exit 11
+                } else {
+                    [IO.File]::Move($temp, $link)
                 }
-                [IO.File]::Move($temp, $link)
-                exit 10
             } finally {
-                [IO.File]::Delete($temp)
+                if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
             }
+            if ($exists) { exit 11 }
+            exit 10
             """;
 
     static Result create(Path exe, Path folder) {
@@ -150,7 +157,8 @@ public final class DesktopShortcut {
             ProcessBuilder builder = new ProcessBuilder(powershell.toString(), "-NoProfile", "-NonInteractive",
                     "-WindowStyle", "Hidden", "-EncodedCommand",
                     Base64.getEncoder().encodeToString(SCRIPT.getBytes(StandardCharsets.UTF_16LE)))
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(folder == null ? ProcessBuilder.Redirect.DISCARD : ProcessBuilder.Redirect.INHERIT);
+                    .redirectErrorStream(true);
+            if (folder == null) builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
             builder.environment().put("ETS_SHORTCUT_EXE", exe.toString());
             builder.environment().put("ETS_SHORTCUT_FOLDER", folder == null ? "" : folder.toString());
             Process process = builder.start();
@@ -161,7 +169,13 @@ public final class DesktopShortcut {
                     case 11 -> Result.UPDATED;
                     case 12 -> Result.CURRENT;
                     case 13 -> Result.CONFLICT;
-                    default -> Result.FAILED;
+                    default -> {
+                        if (folder != null) {
+                            String details = new String(process.getInputStream().readNBytes(4096), StandardCharsets.UTF_8);
+                            System.err.println("Shortcut exit " + process.exitValue() + " " + details);
+                        }
+                        yield Result.FAILED;
+                    }
                 };
             } finally {
                 if (process.isAlive()) process.destroyForcibly();

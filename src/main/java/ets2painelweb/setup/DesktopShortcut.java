@@ -132,10 +132,7 @@ public final class DesktopShortcut {
             try {
                 [Shortcut]::Write($temp, $exe, $marker)
                 $check = [Shortcut]::Read($temp)
-                if ($check.TargetPath -ine $exe) {
-                    [Console]::WriteLine("Target mismatch: $($check.TargetPath) vs $exe")
-                    exit 21
-                }
+                if ($check.TargetPath -ine $exe) { exit 21 }
                 if ($check.Description -cne $marker) { exit 22 }
                 if ($exists) {
                     [IO.File]::Replace($temp, $link, [System.Management.Automation.Language.NullString]::Value)
@@ -159,8 +156,10 @@ public final class DesktopShortcut {
                     Base64.getEncoder().encodeToString(SCRIPT.getBytes(StandardCharsets.UTF_16LE)))
                     .redirectErrorStream(true);
             if (folder == null) builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
-            builder.environment().put("ETS_SHORTCUT_EXE", exe.toString());
-            builder.environment().put("ETS_SHORTCUT_FOLDER", folder == null ? "" : folder.toString());
+            // Shell links expand 8.3 aliases (e.g. RUNNER~1) when read back.
+            // Compare against the same long path even when TEMP uses a short name.
+            builder.environment().put("ETS_SHORTCUT_EXE", exe.toRealPath().toString());
+            builder.environment().put("ETS_SHORTCUT_FOLDER", folder == null ? "" : folder.toRealPath().toString());
             Process process = builder.start();
             try {
                 if (!process.waitFor(20, TimeUnit.SECONDS)) return Result.FAILED;

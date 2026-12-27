@@ -86,7 +86,7 @@ final class DesktopShell {
                 if (b.getClientProperty("page") == e.getNewValue())
                     b.setSelected(true);
         });
-        Color chrome = new Color(ThemeManager.isDark() ? 0x101a24 : 0xe9f0f4);
+        Color chrome = new Color(ThemeManager.isDark() ? 0x171a21 : 0xffffff);
         surface(nav, chrome);
         surface(header, chrome);
         root.add(content, BorderLayout.CENTER);
@@ -160,16 +160,14 @@ final class DesktopShell {
                     if (isSelected() || getModel().isRollover() || hasFocus()) {
                         Graphics2D g = (Graphics2D) graphics.create();
                         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                        boolean dark = ThemeManager.isDark();
-                        g.setColor(isSelected() ? new Color(dark ? 0x173731 : 0xcdf3ed)
-                                : new Color(dark ? 0x20323d : 0xdce9ee));
+                        g.setColor(isSelected() ? ThemeManager.selected() : ThemeManager.hover());
                         g.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
                         if (isSelected()) {
                             g.setColor(getForeground());
                             g.fillRoundRect(0, 9, 3, getHeight()-18, 3, 3);
                         }
                         if (hasFocus()) {
-                            g.setColor(mutedColor());
+                            g.setColor(ThemeManager.blue());
                             g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
                         }
                         g.dispose();
@@ -180,7 +178,7 @@ final class DesktopShell {
             button.setToolTipText(pageName(page));
             button.getAccessibleContext().setAccessibleName(pageName(page));
             button.addItemListener(e -> button.setForeground(button.isSelected()
-                    ? new Color(ThemeManager.isDark() ? 0x64dfcc : 0x006459) : UIManager.getColor("Label.foreground")));
+                    ? ThemeManager.link() : UIManager.getColor("Label.foreground")));
             button.setContentAreaFilled(false);
             button.setRolloverEnabled(true);
             button.setOpaque(false);

@@ -14,6 +14,7 @@ final class OverviewPanel {
     private final KeyActionWhitelist labels = KeyActionWhitelist.defaults();
     final JPanel page = new JPanel();
     final DashboardQrPanel connection;
+    final JLabel badge;
     private final JLabel game = label(" ", 16, true);
     private final JLabel gameDetail = label(" ", 15, false);
     private final JLabel telemetry = label(" ", 16, true);
@@ -32,7 +33,7 @@ final class OverviewPanel {
         JPanel heading = new JPanel(new BorderLayout());
         heading.add(label(tr("Обзор", "Overview"), 28, true));
         title.add(heading);
-        JLabel badge = new JLabel(tr("Сервер работает", "Server running")) {
+        badge = new JLabel() {
             @Override protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -44,7 +45,7 @@ final class OverviewPanel {
             }
         };
         badge.setIcon(DashboardIcon.DOT);
-        badge.setForeground(successColor());
+        badge.setVisible(false);
         badge.setBorder(new EmptyBorder(3, 10, 3, 10));
         JPanel badgeSlot = new JPanel(new GridBagLayout());
         badgeSlot.add(badge);
@@ -61,7 +62,7 @@ final class OverviewPanel {
         JPanel indicators = new JPanel(new GridLayout(2, 1, 0, 12));
         indicators.add(indicator(tr("Игра", "Game"), DashboardIcon.GAME, game, gameDetail));
         indicators.add(indicator(tr("Телеметрия", "Telemetry"), DashboardIcon.SIGNAL, telemetry, telemetryDetail));
-        pair(page, 850, .61, card(tr("Подключение устройства", "Connect a device"), connection), framed(indicators));
+        pair(page, 850, .61, card(tr("Подключение устройств", "Device connection"), connection), framed(indicators));
 
         JPanel readiness = new JPanel(new GridLayout(1, 2, 24, 0));
         readiness.add(map);
@@ -88,11 +89,19 @@ final class OverviewPanel {
         header.add(label(tr("Последние события", "Recent events"), 18, true));
         openLog.setHorizontalTextPosition(SwingConstants.LEFT);
         openLog.setContentAreaFilled(false);
-        openLog.setForeground(successColor());
+        openLog.setForeground(accent());
         header.add(openLog, BorderLayout.EAST);
         recent.add(header, BorderLayout.NORTH);
         recent.add(rows);
         addSection(page, framed(recent));
+    }
+
+    void updateAddress(Ipv4NetworkInterface network, String url) {
+        connection.updateAddress(network, url);
+        badge.setVisible(true);
+        badge.setText(url.isEmpty() ? tr("Сервер недоступен", "Server unavailable")
+                : tr("Сервер работает", "Server running"));
+        badge.setForeground(url.isEmpty() ? connection.notice.getForeground() : successColor());
     }
 
     void health(ets2painelweb.catalog.PanelHealth result) {
@@ -115,7 +124,6 @@ final class OverviewPanel {
             JLabel title = label(name, 17, true);
             title.setIcon(icon);
             header.add(title);
-            value.setForeground(successColor());
             header.add(value, BorderLayout.EAST);
             add(header, BorderLayout.NORTH);
             detail.setPreferredSize(new Dimension(1, 20));
@@ -123,7 +131,6 @@ final class OverviewPanel {
             add(detail);
             bar.setPreferredSize(new Dimension(1, 6));
             bar.setBorderPainted(false);
-            bar.setForeground(successColor());
             add(bar, BorderLayout.SOUTH);
         }
 
@@ -133,6 +140,9 @@ final class OverviewPanel {
             value.setText(count);
             bar.setIndeterminate(busy);
             bar.setValue(percent);
+            boolean complete = !busy && percent == 100;
+            value.setForeground(complete ? successColor() : accent());
+            bar.setForeground(complete ? successColor() : ThemeManager.blue());
         }
     }
 
@@ -141,8 +151,8 @@ final class OverviewPanel {
         heading.setForeground(mutedColor());
         JLabel symbol = new JLabel(icon, SwingConstants.CENTER);
         symbol.setOpaque(true);
-        symbol.setForeground(new Color(ThemeManager.isDark() ? 0x64dfcc : 0x006459));
-        symbol.setBackground(new Color(ThemeManager.isDark() ? 0x12322f : 0xd7f4ef));
+        symbol.setForeground(ThemeManager.link());
+        symbol.setBackground(ThemeManager.selected());
         symbol.setPreferredSize(new Dimension(42, 42));
         JPanel fields = new JPanel(new BorderLayout());
         fields.add(heading, BorderLayout.NORTH);

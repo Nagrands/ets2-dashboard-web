@@ -140,7 +140,7 @@ final class WindowComponents {
     }
 
     static JPanel framed(JPanel box) {
-        surface(box, new Color(ThemeManager.isDark() ? 0x14202b : 0xffffff));
+        surface(box, ThemeManager.card());
         box.setOpaque(false);
         box.setBorder(new EmptyBorder(14, 18, 14, 18) {
             @Override public void paintBorder(Component c, Graphics graphics, int x, int y, int width, int height) {
@@ -245,13 +245,13 @@ final class WindowComponents {
     }
 
     static Color accent() {
-        return new Color(ThemeManager.isDark() ? 0x64dfcc : 0x00766b);
+        return ThemeManager.link();
     }
 
     static void primary(JButton b, boolean active) {
         b.putClientProperty("JButton.buttonType", active ? null : "borderless");
-        b.setBackground(active ? accent() : UIManager.getColor("Button.background"));
-        b.setForeground(active ? (ThemeManager.isDark() ? new Color(0x08251f) : Color.WHITE) : accent());
+        b.setBackground(active ? ThemeManager.blue() : UIManager.getColor("Button.background"));
+        b.setForeground(active ? (ThemeManager.isDark() ? new Color(0x080f20) : Color.WHITE) : accent());
     }
 
     static JPanel stack(JComponent... children) {
@@ -315,17 +315,17 @@ final class WindowComponents {
     static JTextField readOnlyField() {
         JTextField field = new JTextField(22);
         field.setEditable(false);
-        field.setBackground(new Color(ThemeManager.isDark() ? 0x0b121b : 0xf1f5f8));
+        field.setBackground(ThemeManager.canvas());
         field.setMargin(new Insets(7, 10, 7, 10));
         return field;
     }
 
     static Color mutedColor() {
-        return ThemeManager.isDark() ? new Color(0x9eb2c1) : new Color(0x526179);
+        return ThemeManager.isDark() ? new Color(0x9ca6b7) : new Color(0x606b7d);
     }
 
     static Color borderColor() {
-        return ThemeManager.isDark() ? new Color(0x30414e) : new Color(211, 216, 225);
+        return ThemeManager.isDark() ? new Color(0x2c323e) : new Color(0xe1e5eb);
     }
 
     static Color successColor() {

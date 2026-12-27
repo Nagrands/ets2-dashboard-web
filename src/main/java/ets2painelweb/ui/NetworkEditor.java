@@ -41,7 +41,7 @@ final class NetworkEditor {
     JPanel panel(boolean override) {
         preview.setOpaque(true);
         preview.setForeground(accent());
-        preview.setBackground(new java.awt.Color(ThemeManager.isDark() ? 0x173731 : 0xd9f4ed));
+        preview.setBackground(ThemeManager.selected());
         preview.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
         pending.setForeground(warningColor());
         JPanel fields = new JPanel(new java.awt.GridLayout(1, 2, 10, 0));

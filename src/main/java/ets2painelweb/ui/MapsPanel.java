@@ -44,7 +44,7 @@ final class MapsPanel {
         tags.getHorizontalScrollBar().setUnitIncrement(32);
         state.setIcon(DashboardIcon.MAPS);
         details.setEditable(false);
-        details.setBackground(new java.awt.Color(ThemeManager.isDark() ? 0x14202b : 0xffffff));
+        details.setBackground(ThemeManager.card());
         details.setFont(state.getFont().deriveFont(java.awt.Font.PLAIN,14f));
         details.setLineWrap(true);
         details.setWrapStyleWord(true);

@@ -42,16 +42,16 @@ final class LogTable extends JTable {
         setGridColor(borderColor());
         setShowHorizontalLines(true);
         if (ThemeManager.isDark()) {
-            setBackground(new Color(0x14202b));
-            setForeground(new Color(0xe4edf2));
-            setSelectionBackground(new Color(0x1b4a47));
+            setBackground(ThemeManager.card());
+            setForeground(new Color(0xf1f4f9));
+            setSelectionBackground(ThemeManager.selected());
             setSelectionForeground(Color.WHITE);
         }
         JLabel heading = new JLabel();
         heading.setFont(getFont().deriveFont(Font.BOLD));
         heading.setOpaque(true);
         heading.setForeground(mutedColor());
-        heading.setBackground(ThemeManager.isDark() ? new Color(0x192a36) : new Color(0xeaf0f6));
+        heading.setBackground(ThemeManager.hover());
         getTableHeader().setDefaultRenderer((table, value, selected, focus, row, column) -> {
             heading.setText(value.toString());
             heading.setHorizontalTextPosition(SwingConstants.LEFT);
@@ -98,7 +98,7 @@ final class LogTable extends JTable {
             case SUCCESS -> successColor();
             case WARNING -> warningColor();
             case ERROR -> ThemeManager.isDark() ? new Color(0xff9a9a) : new Color(0xae2030);
-            case INFO -> ThemeManager.isDark() ? new Color(0xa6c8e3) : new Color(0x285e89);
+            case INFO -> ThemeManager.link();
         };
     }
 

@@ -31,6 +31,20 @@ public final class ThemeManager {
         return LIGHT.equals(theme) ? theme : DARK;
     }
 
+    private static void colors(UIDefaults defaults, Color color, String... keys) {
+        var resource = new javax.swing.plaf.ColorUIResource(color);
+        for (String key : keys) defaults.put(key, resource);
+    }
+
+    private static Color tone(int dark, int light) { return new Color(isDark() ? dark : light); }
+
+    static Color canvas() { return tone(0x111318, 0xf3f5f8); }
+    static Color card() { return tone(0x1c2029, 0xffffff); }
+    static Color blue() { return tone(0x528bff, 0x2563eb); }
+    static Color link() { return tone(0x91b7ff, 0x1d4ed8); }
+    static Color selected() { return tone(0x203455, 0xe2ecff); }
+    static Color hover() { return tone(0x292f3c, 0xeff3fa); }
+
     public static boolean apply(String theme) {
         try {
             boolean installed = switch (normalize(theme)) {
@@ -42,12 +56,9 @@ public final class ThemeManager {
                 defaults.put("defaultFont", new javax.swing.plaf.FontUIResource(REGULAR));
                 defaults.put("ToggleButton.margin", new javax.swing.plaf.InsetsUIResource(3, 9, 3, 9));
                 defaults.put("TextField.margin", new javax.swing.plaf.InsetsUIResource(7, 10, 7, 10));
-                defaults.put("ToggleButton.background", new javax.swing.plaf.ColorUIResource(isDark() ? 0x101b27 : 0xf1f5f8));
-                defaults.put("TextField.inactiveBackground", new javax.swing.plaf.ColorUIResource(isDark() ? 0x0b121b : 0xf1f5f8));
-                defaults.put("TextArea.inactiveBackground", new javax.swing.plaf.ColorUIResource(isDark() ? 0x14202b : 0xffffff));
                 defaults.put("Button.margin", new javax.swing.plaf.InsetsUIResource(3, 9, 3, 9));
                 defaults.put("ComboBox.padding", new javax.swing.plaf.InsetsUIResource(6, 9, 6, 9));
-                defaults.put("Button.arc", 12);
+                defaults.put("Button.arc", 10);
                 defaults.put("Button.font", new javax.swing.plaf.FontUIResource(font(true, 14)));
                 defaults.put("ToggleButton.font", new javax.swing.plaf.FontUIResource(font(true, 14)));
                 defaults.put("TitlePane.iconifyIcon", DashboardIcon.MINIMIZE.titleButton());
@@ -55,31 +66,29 @@ public final class ThemeManager {
                 defaults.put("TitlePane.restoreIcon", DashboardIcon.RESTORE.titleButton());
                 defaults.put("TitlePane.closeIcon", DashboardIcon.CLOSE.titleButton());
                 defaults.put("Button.minimumWidth", 36);
-                defaults.put("ToggleButton.arc", 12);
-                defaults.put("Table.selectionBackground", new javax.swing.plaf.ColorUIResource(isDark() ? 0x173731 : 0xd9f4ed));
-                defaults.put("Table.selectionForeground", defaults.getColor("Label.foreground"));
-                var accent = new javax.swing.plaf.ColorUIResource(isDark() ? 0x62dfcc : 0x00766b);
-                defaults.put("Component.focusColor", accent);
-                defaults.put("ProgressBar.foreground", accent);
+                defaults.put("ToggleButton.arc", 10);
                 defaults.put("ProgressBar.arc", 8);
-                defaults.put("ToggleButton.selectedBackground",
-                        new javax.swing.plaf.ColorUIResource(isDark() ? 0x193a37 : 0xd7f4ef));
-                defaults.put("Component.arc", 12);
+                defaults.put("Component.arc", 10);
                 defaults.put("TextComponent.arc", 10);
                 defaults.put("Button.focusWidth", 1);
-                if (isDark()) {
-                    var background = new javax.swing.plaf.ColorUIResource(0x0b1117);
-                    var foreground = new javax.swing.plaf.ColorUIResource(0xf1f6fa);
-                    for (String key : new String[]{"Panel.background", "Viewport.background", "ScrollPane.background",
-                            "MenuBar.background", "TitlePane.background", "RootPane.background"})
-                        defaults.put(key, background);
-                    for (String key : new String[]{"Label.foreground", "Button.foreground", "ToggleButton.foreground",
-                            "CheckBox.foreground", "RadioButton.foreground", "TextField.foreground", "List.foreground"})
-                        defaults.put(key, foreground);
-                    for (String key : new String[]{"TextField.background", "List.background", "Button.background",
-                            "TextArea.background", "ComboBox.background"})
-                        defaults.put(key, new javax.swing.plaf.ColorUIResource(0x1b2b36));
-                }
+                colors(defaults, canvas(), "Panel.background", "Viewport.background", "ScrollPane.background",
+                        "MenuBar.background", "TitlePane.background", "RootPane.background",
+                        "TextField.inactiveBackground", "ToggleButton.background");
+                colors(defaults, card(), "TextArea.inactiveBackground", "Table.background", "List.background");
+                colors(defaults, tone(0x252a35, 0xffffff), "TextField.background", "Button.background",
+                        "TextArea.background", "ComboBox.background");
+                colors(defaults, tone(0xf1f4f9, 0x18202d), "Label.foreground", "Button.foreground",
+                        "ToggleButton.foreground", "CheckBox.foreground", "RadioButton.foreground",
+                        "TextField.foreground", "List.foreground", "Table.foreground", "TextArea.foreground",
+                        "ComboBox.foreground", "Table.selectionForeground", "List.selectionForeground",
+                        "ToggleButton.selectedForeground");
+                colors(defaults, selected(), "Table.selectionBackground", "List.selectionBackground",
+                        "ToggleButton.selectedBackground");
+                colors(defaults, hover(), "Button.hoverBackground", "ToggleButton.hoverBackground");
+                colors(defaults, tone(0x303e59, 0xd5e4ff), "Button.pressedBackground", "ToggleButton.pressedBackground");
+                colors(defaults, blue(), "Component.focusColor", "Component.focusedBorderColor",
+                        "Button.focusedBorderColor", "ProgressBar.foreground", "CheckBox.icon.selectedBackground",
+                        "CheckBox.icon.selectedBorderColor", "RadioButton.icon.centerColor");
             }
             return installed;
         } catch (Exception e) {

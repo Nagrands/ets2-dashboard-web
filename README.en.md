@@ -122,6 +122,8 @@ The Windows application has eight sections: **Overview** (game and telemetry sta
 
 The Windows app includes Inter. Choose Dark or Light in Settings. Existing System preferences switch to Dark. Use the button to the right of Settings to collapse the sidebar to icons with tooltips. Click the button above the gear to expand it. The app includes Lucide icons. The app remembers your choice after restart. Cards stack in narrow windows. The minimum window size is 800 × 560.
 
+In **Overview**, click the address to open the dashboard on the PC or use the copy icon beside it. **QR code** is available for a network address. With no sessions, the status reads **Waiting for a connection**. If you see **This PC only**, check the adapter under **Network**.
+
 **Overview** estimates devices by unique IP address and counts each telemetry WebSocket as one session. At startup a background check validates dashboard configurations and checks for statically referenced files. See **Logs** for errors. The check does not execute JavaScript or cover dynamically generated paths.
 
 In **Controls**, click a binding to edit it. Drag a command name or use the arrows to reorder commands, then click **Save**. **More** contains import, export, restore and reset.

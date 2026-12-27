@@ -5,6 +5,7 @@ import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
 import ets2painelweb.Language;
+import ets2painelweb.web.WebServer.Connections;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.*;
@@ -38,6 +39,15 @@ class DashboardQrPanelTest {
                         for (String ip : new String[]{"192.168.0.10", "10.0.0.3", "127.0.0.1", "192.168.0.11"}) {
                             String url = "http://" + ip + ":25560/";
                             panel.updateAddress(new Ipv4NetworkInterface(ip, "Ethernet", ip), url);
+                            assertEquals(ip.equals("127.0.0.1"), panel.notice.isVisible());
+                            panel.updateCounts(new Connections(2, 3));
+                            assertTrue(panel.status.isVisible());
+                            assertEquals(Language.tr("Устройства ≈ 2  ·  Сеансы 3", "Devices ≈ 2  ·  Sessions 3"),
+                                    panel.status.getText());
+                            panel.updateCounts(new Connections(0, 0));
+                            assertEquals(preview.isEnabled(), panel.status.isVisible());
+                            assertEquals(Language.tr("Ожидание подключения", "Waiting for a connection"),
+                                    panel.status.getText());
                             if (ip.equals("127.0.0.1")) {
                                 assertFalse(preview.isEnabled());
                                 assertNull(panel.currentCode());
@@ -46,6 +56,10 @@ class DashboardQrPanelTest {
                                 assertEquals(url, assertDoesNotThrow(() -> decode(panel.currentCode())));
                             }
                         }
+                        panel.updateAddress(new Ipv4NetworkInterface("lan", "Ethernet", "10.0.0.3"), "");
+                        assertFalse(preview.isEnabled());
+                        assertFalse(panel.status.isVisible());
+                        assertEquals(Language.tr("Сервер недоступен", "Server unavailable"), panel.notice.getText());
                     }
                 }
             } finally {

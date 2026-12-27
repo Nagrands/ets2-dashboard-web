@@ -57,8 +57,14 @@ class DesktopShellTest {
                         view.updateEvents(log);
                         assertTrue(components(root, JLabel.class).anyMatch(l -> l.getText() != null
                                 && l.getText().endsWith("[H]") && l.getToolTipText().contains("hazard")));
-                        view.connection.updateAddress(new Ipv4NetworkInterface("lan", "Ethernet", "10.0.0.2"),
-                                "http://10.0.0.2:25555/");
+                        var lan = new Ipv4NetworkInterface("lan", "Ethernet", "10.0.0.2");
+                        view.updateAddress(lan, "");
+                        assertEquals(Language.tr("Сервер недоступен", "Server unavailable"), view.badge.getText());
+                        view.updateAddress(lan, "http://10.0.0.2:25555/");
+                        assertEquals(Language.tr("Сервер работает", "Server running"), view.badge.getText());
+                        root.setSize(1366, 768);
+                        layout(root);
+                        assertTrue(view.connection.status.getWidth() >= view.connection.status.getPreferredSize().width);
                         for (Status status : Status.values()) {
                             view.updateStatus(status, "ETS2");
                             root.setSize(800, 560);

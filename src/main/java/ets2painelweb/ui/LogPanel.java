@@ -56,7 +56,7 @@ final class LogPanel {
         count = label("", 13, true);
         count.setOpaque(true);
         count.setForeground(mutedColor());
-        count.setBackground(ThemeManager.isDark() ? new Color(0x182530) : new Color(0xeaf0f6));
+        count.setBackground(ThemeManager.hover());
         count.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(borderColor(), 1, true),
                 new EmptyBorder(7, 16, 7, 16)));
         JPanel summary = new JPanel(new GridBagLayout());
@@ -181,7 +181,7 @@ final class LogPanel {
     private void addFilter(EventLog.Level level) {
         var chip = new JToggleButton();
         chip.setMargin(new Insets(6, 3, 6, 3));
-        if (ThemeManager.isDark()) chip.setBackground(new Color(0x14212b));
+        chip.setBackground(ThemeManager.card());
         chip.setForeground(level == null ? successColor() : LogTable.ink(level));
         chip.addActionListener(e -> {
             filter = level;

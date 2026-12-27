@@ -94,7 +94,7 @@ enum DashboardIcon implements Icon {
                     boolean dark = ThemeManager.isDark();
                     Color fill = DashboardIcon.this == CLOSE
                             ? new Color(dark ? 0x952936 : 0xffc7cf)
-                            : new Color(dark ? 0x2b4053 : 0xcddfe9);
+                            : new Color(dark ? 0x30394b : 0xdce6fa);
                     Graphics2D g = (Graphics2D) graphics.create();
                     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     g.setColor(model.isPressed() ? fill.darker() : fill);

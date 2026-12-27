@@ -372,7 +372,7 @@ public final class MainWindow extends JFrame {
             online.setForeground(warningColor());
         }
         ((JComponent) getContentPane()).putClientProperty("tcpPort", config.port());
-        overview.connection.updateAddress(n, dashboardUrl);
+        overview.updateAddress(n, dashboardUrl);
         catalog.updateAddress(n, dashboardUrl);
         networkUrlField.setText(dashboardUrl);
         apiUrlField.setText(apiUrl);

@@ -6,6 +6,7 @@ import static ets2painelweb.Language.tr;
 import static ets2painelweb.ui.WindowComponents.*;
 
 import ets2painelweb.Language;
+import ets2painelweb.runtime.ApplicationRuntime;
 import ets2painelweb.config.AppConfig;
 import ets2painelweb.config.PersistedSettings;
 import ets2painelweb.keys.GameKeyPressService;
@@ -69,12 +70,19 @@ public final class MainWindow extends JFrame {
     private TrayIcon trayIcon;
     private boolean trayHintShown;
 
+    private final ApplicationRuntime runtime;
+    private NetworkEditor editor;
+    private boolean changing, commandPort;
+    private TrayMenu popup;
+
     public MainWindow(AppConfig config, PersistedSettings settings, TelemetryJsonSource telemetry,
-                      GameKeyPressService keys, ets2painelweb.web.MapControl maps,
-                      java.util.function.Supplier<WebServer.Connections> connections, Runnable onReinstall, Runnable onUninstall, Runnable onExit) {
+                      GameKeyPressService keys, ApplicationRuntime runtime, boolean commandPort, String failure,
+                      Runnable onReinstall, Runnable onUninstall, Runnable onExit) {
         super("ETS2 Dashboard Web " + AppConfig.version());
-        this.maps = maps;
-        this.connections = connections;
+        this.runtime = runtime;
+        this.commandPort = commandPort;
+        this.maps = runtime.maps();
+        this.connections = runtime::connections;
         this.config = config;
         this.settings = settings;
         this.telemetry = telemetry;
@@ -119,7 +127,8 @@ public final class MainWindow extends JFrame {
                             () -> tr("Проверка файлов панелей завершена", "Dashboard files checked"));
                 }, SwingUtilities::invokeLater);
         updateStatus();
-        events.add(EventLog.Level.SUCCESS, () -> tr("Сервер запущен на порту ", "Server started on port ") + config.port());
+        if (failure != null) recovery(failure);
+        else reportStart();
         startup.checkOnStartup(this::showUpdate);
         if (config.keysAnyWindow())
             events.add(EventLog.Level.WARNING, () -> tr("Внимание: KeysAnyWindow=true. Клавиши отправляются в ЛЮБОЕ активное окно.",
@@ -172,13 +181,11 @@ public final class MainWindow extends JFrame {
                 "Server addresses and the network interface used for connection."));
         networkUrlField = readOnlyField();
         apiUrlField = readOnlyField();
-        addSection(panel, card(tr("Сетевой интерфейс", "Network interface"),
-                interfaces, actions(button(tr("Обновить список", "Refresh list"), this::refreshInterfaces)),
-                new JLabel(tr("HTTP-порт: ", "HTTP port: ") + config.port()),
-                new JLabel(tr("Выбор меняет адрес подключения, а не привязку сервера.",
-                        "Selection changes the connection address, not the server binding."))));
+        editor = new NetworkEditor(interfaces, () -> applyNetwork(false), this::resetNetwork, this::refreshInterfaces);
+        resetNetwork();
+        editor.busy(changing);
+        addSection(panel, editor.panel(commandPort));
         diagnostics = new NetworkDiagnostics(config.port(), events);
-
         pair(panel, 740, card(tr("Адрес приборной панели", "Dashboard URL"), networkUrlField,
                 actions(primaryButton(tr("Открыть", "Open"), () -> open(dashboardUrl)),
                         button(tr("Копировать", "Copy"), () -> copy(dashboardUrl)))),
@@ -338,6 +345,7 @@ public final class MainWindow extends JFrame {
         } finally {
             refreshingInterfaces = false;
         }
+        editor.reload(list);
         onInterfaceChanged();
     }
 
@@ -366,21 +374,32 @@ public final class MainWindow extends JFrame {
     private void onInterfaceChanged() {
         Ipv4NetworkInterface n = (Ipv4NetworkInterface) interfaces.getSelectedItem();
         if (n == null) return;
+        editor.update();
+        if (!settings.bindIp.isEmpty()) {
+            String host = settings.bindIp;
+            n = Ipv4NetworkInterface.listActiveLocalNetworkFirst().stream().filter(i -> i.ip().equals(host))
+                    .findFirst().orElse(new Ipv4NetworkInterface("", host, host));
+        }
         activeInterface = n;
         String base = "http://" + n.ip() + ":" + config.port();
-        String next = base + "/";
-        if (!dashboardUrl.isEmpty() && !dashboardUrl.equals(next))
+        String next = ready() ? base + "/" : "";
+        if (!next.isEmpty() && !dashboardUrl.isEmpty() && !dashboardUrl.equals(next))
             events.add(EventLog.Level.INFO, () -> tr("Адрес панели: ", "Dashboard address: ") + next);
         dashboardUrl = next;
-        apiUrl = base + WebServer.TELEMETRY_PATH;
-        diagnostics.reset(dashboardUrl, n.localOnly());
+        apiUrl = next.isEmpty() ? "" : base + WebServer.TELEMETRY_PATH;
+        diagnostics.reset(dashboardUrl, n.localOnly(), config.port());
         online.setText(n.localOnly() ? tr("Только этот ПК", "This PC only") : tr("В сети    │    Локальная сеть", "Online    │    Local network"));
         online.setForeground(n.localOnly() ? warningColor() : successColor());
+        if (next.isEmpty()) {
+            online.setText(serverState());
+            online.setForeground(warningColor());
+        }
+        ((JComponent) getContentPane()).putClientProperty("tcpPort", config.port());
         overview.connection.updateAddress(n, dashboardUrl);
         catalog.updateAddress(n, dashboardUrl);
         networkUrlField.setText(dashboardUrl);
         apiUrlField.setText(apiUrl);
-        if (trayIcon != null) trayIcon.setToolTip("ETS2 Dashboard Web - " + base);
+        if (trayIcon != null) trayIcon.setToolTip("ETS2 Dashboard Web - " + (next.isEmpty() ? serverState() : base));
     }
 
     private boolean readingStatus;
@@ -417,6 +436,7 @@ public final class MainWindow extends JFrame {
     }
 
     private void copy(String text) {
+        if (text.isEmpty()) return;
         try {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
         } catch (RuntimeException ex) {
@@ -437,21 +457,125 @@ public final class MainWindow extends JFrame {
                 text -> trayIcon.displayMessage("ETS2 Dashboard Web", text, TrayIcon.MessageType.INFO));
     }
 
+    private boolean ready() { return !changing && runtime.running(); }
+
+    private String serverState() {
+        if (changing) return tr("Перезапуск…", "Restarting…");
+        return runtime.running() ? tr("Сервер запущен", "Server running") : tr("Сервер остановлен", "Server stopped");
+    }
+
+    private void navigate(Page page) {
+        restore();
+        showPage(page);
+    }
+
+    private void showTrayMenu() {
+        if (disposed || trayIcon == null) return;
+        if (popup != null && popup.isVisible()) { popup.dispose(); return; }
+        popup = new TrayMenu(serverState(), dashboardUrl.replace("http://", "").replace("/", ""), ready());
+        popup.action(tr("Открыть приложение", "Open application"), DashboardIcon.OVERVIEW, true, this::restore);
+        popup.action(tr("Открыть панель в браузере", "Open dashboard in browser"), DashboardIcon.OPEN, ready(), () -> open(dashboardUrl));
+        popup.action(tr("Копировать адрес", "Copy address"), DashboardIcon.COPY, ready(), () -> copy(dashboardUrl));
+        popup.separator();
+        popup.action(tr("Перезапустить сервер", "Restart server"), DashboardIcon.RESTART, ready(), () -> applyNetwork(true));
+        popup.action(tr("Настройки сети", "Network settings"), DashboardIcon.NETWORK, true, () -> navigate(Page.NETWORK));
+        popup.action(tr("Журнал событий", "Event log"), DashboardIcon.LOGS, true, () -> navigate(Page.LOGS));
+        popup.separator();
+        popup.action(tr("Настройки", "Settings"), DashboardIcon.SETTINGS, true, () -> navigate(Page.SETTINGS));
+        popup.action(tr("Выход", "Exit"), DashboardIcon.EXIT, true, onExit);
+        popup.display();
+    }
+
+    private void resetNetwork() {
+        editor.reset(settings.bindIp, config.port(), Ipv4NetworkInterface.listActiveLocalNetworkFirst());
+    }
+
+    private void reportStart() {
+        int port = config.port();
+        events.add(EventLog.Level.SUCCESS, () -> tr("Сервер запущен на порту ", "Server started on port ") + port);
+    }
+
+    private void recovery(String error) {
+        showPage(Page.NETWORK);
+        events.add(EventLog.Level.ERROR, () -> error);
+        boolean missing = !settings.bindIp.isEmpty() && Ipv4NetworkInterface.listActiveLocalNetworkFirst()
+                .stream().noneMatch(n -> n.ip().equals(settings.bindIp));
+        editor.message.setText(missing ? tr("IP недоступен. Выберите другой адрес.", "IP unavailable. Select another address.")
+                : tr("Не удалось открыть TCP ", "Could not open TCP ") + config.port()
+                + tr(". Проверьте порт и нажмите «Применить».", ". Check the port and click Apply."));
+        editor.message.setToolTipText(error);
+        if (!missing) {
+            try (var socket = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+                editor.port.setText(String.valueOf(socket.getLocalPort()));
+            } catch (IOException ignored) { /* allow manual input */ }
+        }
+    }
+
+    private void applyNetwork(boolean restart) {
+        if (changing || disposed) return;
+        String host = restart ? settings.bindIp : editor.host();
+        int port = restart ? config.port() : NetworkEditor.parsePort(editor.port.getText().strip());
+        if (port < 1) {
+            editor.message.setText(tr("Введите TCP-порт от 1 до 65535.", "Enter a TCP port from 1 to 65535."));
+            return;
+        }
+        if ((!host.isEmpty() || (!restart && editor.mode.getSelectedIndex() == 1))
+                && Ipv4NetworkInterface.listActiveLocalNetworkFirst().stream().noneMatch(n -> n.ip().equals(host))) {
+            editor.message.setText(tr("Выберите локальный IPv4.", "Select a local IPv4 address."));
+            if (restart) navigate(Page.NETWORK);
+            return;
+        }
+        boolean newPort = port != config.port();
+        boolean save = newPort || !settings.bindIp.equals(host);
+        if (!restart && !save && ready()) { resetNetwork(); return; }
+        changing = true;
+        editor.busy(true);
+        editor.message.setText(serverState());
+        onInterfaceChanged();
+        java.util.concurrent.CompletableFuture.runAsync(() -> runtime.rebind(host, port, () ->
+                !save || settings.update(draft -> {
+                    draft.bindIp = host;
+                    if (newPort) draft.tcpPort = port;
+                }))).whenCompleteAsync((result, error) -> {
+            if (disposed) return;
+            changing = false;
+            if (popup != null) popup.dispose();
+            editor.busy(false);
+            if (error == null) {
+                editor.message.setToolTipText(null);
+                if (newPort && commandPort) { commandPort = false; rebuild(); }
+                if (!restart) resetNetwork();
+                editor.message.setText(serverState());
+                reportStart();
+            } else {
+                refreshInterfaces();
+                restore();
+                String reason = String.valueOf(error.getCause());
+                if (!runtime.running()) recovery(reason);
+                else {
+                    events.add(EventLog.Level.ERROR, () -> reason);
+                    showPage(Page.NETWORK);
+                    editor.message.setText(tr("Не удалось применить. Прежние настройки восстановлены.",
+                            "Apply failed. Previous settings restored."));
+                }
+                JOptionPane.showMessageDialog(this, reason, serverState(), JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            refreshInterfaces();
+        }, SwingUtilities::invokeLater);
+    }
+
     private void setupTray(Image icon) {
         if (!SystemTray.isSupported() || icon == null) return;
-        PopupMenu menu = new PopupMenu();
-        MenuItem open = new MenuItem(tr("Открыть", "Open"));
-        open.addActionListener(e -> SwingUtilities.invokeLater(this::restore));
-        MenuItem exit = new MenuItem(tr("Выход", "Exit"));
-        exit.addActionListener(e -> SwingUtilities.invokeLater(onExit));
-        menu.add(open);
-        menu.add(exit);
         Image tray = loadImage("/tray-icon.png");
-        trayIcon = new TrayIcon(tray == null ? icon : tray, "ETS2 Dashboard Web", menu);
+        trayIcon = new TrayIcon(tray == null ? icon : tray, "ETS2 Dashboard Web");
         trayIcon.setImageAutoSize(true);
         trayIcon.addMouseListener(new MouseAdapter() {
+            @Override public void mouseReleased(MouseEvent e) {
+                if (SwingUtilities.isRightMouseButton(e)) SwingUtilities.invokeLater(MainWindow.this::showTrayMenu);
+            }
             @Override public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() >= 2) SwingUtilities.invokeLater(MainWindow.this::restore);
+                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() >= 2) SwingUtilities.invokeLater(MainWindow.this::restore);
             }
         });
         try {
@@ -479,6 +603,7 @@ public final class MainWindow extends JFrame {
     }
 
     public void removeTrayIcon() {
+        if (popup != null) popup.dispose();
         if (trayIcon != null) SystemTray.getSystemTray().remove(trayIcon);
         trayIcon = null;
     }
@@ -498,6 +623,7 @@ public final class MainWindow extends JFrame {
     }
 
     private void open(String url) {
+        if (url.isEmpty()) return;
         try {
             if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
                 throw new IOException("Desktop browser unavailable");

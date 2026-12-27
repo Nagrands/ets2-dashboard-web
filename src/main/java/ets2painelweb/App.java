@@ -42,6 +42,8 @@ public final class App {
         log = LoggerFactory.getLogger(App.class);
         AppConfig config = loadConfigWithCommandLineOverrides(programDirectory, arguments);
         PersistedSettings settings = PersistedSettings.load(config.settingsFile());
+        boolean commandPort = arguments.stream().anyMatch(a -> a.startsWith(ARG_PORT_PREFIX));
+        if (!commandPort && settings.tcpPort != null) config.setPort(settings.tcpPort);
         Language.select(settings.language);
         log.info(tr("Запуск ETS2 Dashboard Web {} в {} (Java {}, {})", "Starting ETS2 Dashboard Web {} in {} (Java {}, {})"), AppConfig.version(), programDirectory,
                 System.getProperty("java.version"), System.getProperty("os.name"));
@@ -73,27 +75,32 @@ public final class App {
         }
         GameKeyPressService keys = new GameKeyPressService(whitelist, new WindowsScancodeKeySender(), config);
         var runtime = new ApplicationRuntime(config, keys, telemetry, () -> settings.telemetryHz);
+        String startupError = null;
         try {
-            runtime.start(config.port(), settings.ets2GamePath, settings.routeMapPath);
-        } catch (Exception e) {
-            log.error(tr("Ошибка открытия порта {}", "Failed to open port {}"), config.port(), e);
-            showFatalErrorAndExit(consoleOnly, tr("Не удалось открыть порт ", "Could not open port ") + config.port() + ".\n"
-                    + tr("Возможно, порт уже занят другой программой или копией сервера.\n\n", "Is another application or server instance already using this port?\n\n") + e.getMessage());
-            return;
+            runtime.start(settings.bindIp, config.port(), settings.ets2GamePath, settings.routeMapPath);
+        } catch (RuntimeException e) {
+            startupError = tr("Не удалось запустить сервер", "Server startup failed") + " · TCP " + config.port() + " · " + e.getMessage();
+            log.error(startupError, e);
+            if (consoleOnly) {
+                runtime.close();
+                showFatalErrorAndExit(true, startupError);
+                return;
+            }
         }
+        final String failure = startupError;
         Runtime.getRuntime().addShutdownHook(new Thread(runtime::close, "shutdown"));
 
         if (consoleOnly) {
             keys.addKeyPressLogListener(System.out::println);
             System.out.println(tr("ETS2 Dashboard Web запущен на порту ", "ETS2 Dashboard Web running on port ") + config.port() + tr(". Для выхода нажмите Ctrl+C.", ". Press Ctrl+C to exit."));
             for (var network : Ipv4NetworkInterface.listActiveLocalNetworkFirst())
-                System.out.println("   http://" + network.ip() + ":" + config.port() + "/   (" + network.name() + ")");
+                if (settings.bindIp.isEmpty() || settings.bindIp.equals(network.ip()))
+                    System.out.println("   http://" + network.ip() + ":" + config.port() + "/   (" + network.name() + ")");
             return;
         }
 
         launchWindow(runtime, () -> {
             MainWindow[] window = new MainWindow[1];
-            FirstRunSetup setup = new FirstRunSetup(config, settings);
             Runnable exit = () -> {
                 window[0].removeTrayIcon();
                 window[0].dispose();
@@ -102,13 +109,13 @@ public final class App {
                     finally { System.exit(0); }
                 });
             };
-            window[0] = new MainWindow(config, settings, telemetry, keys, runtime.maps(), runtime::connections,
-                    () -> setup.installMissing(window[0], true),
+            window[0] = new MainWindow(config, settings, telemetry, keys, runtime, commandPort, failure,
+                    () -> new FirstRunSetup(config, settings).installMissing(window[0], true),
                     () -> {
                         int answer = JOptionPane.showConfirmDialog(window[0],
                                 tr("Удалить плагин телеметрии из игр и правило брандмауэра?", "Remove the telemetry plugin from the games and delete the firewall rule?"),
                                 tr("Удаление", "Uninstall"), JOptionPane.YES_NO_OPTION);
-                        if (answer == JOptionPane.YES_OPTION) setup.uninstallPluginsAndFirewallRule(window[0]);
+                        if (answer == JOptionPane.YES_OPTION) new FirstRunSetup(config, settings).uninstallPluginsAndFirewallRule(window[0]);
                     },
                     exit);
             window[0].setVisible(true);

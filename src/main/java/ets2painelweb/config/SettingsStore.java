@@ -64,6 +64,9 @@ final class SettingsStore {
     private static boolean validField(String key, JsonNode value) {
         return switch (key) {
             case "language" -> Set.of("ru", "en").contains(value.asText());
+            case "bindIp" -> value.isTextual();
+            case "tcpPort" -> value.isNull() || (value.isIntegralNumber() && value.canConvertToInt()
+                    && value.intValue() >= 1 && value.intValue() <= 65535);
             case "theme" -> Set.of("dark", "light", "system").contains(value.asText());
             case "telemetryHz" -> value.isIntegralNumber() && value.canConvertToInt()
                     && Set.of(20, 30, 60).contains(value.intValue());

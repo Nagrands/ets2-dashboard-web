@@ -29,6 +29,7 @@ import java.util.Map;
 public final class WebServer implements AutoCloseable {
 
     private final RouteMaps maps;
+    private final boolean ownsMaps;
     private static final Logger LOG = LoggerFactory.getLogger(WebServer.class);
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -76,8 +77,14 @@ public final class WebServer implements AutoCloseable {
 
     public WebServer(Path htmlDir, TelemetryJsonSource telemetry, GameKeyPressService keys, String version,
                      IntSupplier rate) {
+        this(htmlDir, telemetry, keys, version, rate, null);
+    }
+
+    public WebServer(Path htmlDir, TelemetryJsonSource telemetry, GameKeyPressService keys, String version,
+                     IntSupplier rate, RouteMaps shared) {
         this.htmlDir = htmlDir.toAbsolutePath().normalize();
-        this.maps = new RouteMaps(this.htmlDir.getParent());
+        ownsMaps = shared == null;
+        this.maps = ownsMaps ? new RouteMaps(this.htmlDir.getParent()) : shared;
         this.sampler = new TelemetrySampler(telemetry::currentJson, rate);
         this.keys = keys;
         this.version = version;
@@ -103,13 +110,18 @@ public final class WebServer implements AutoCloseable {
     public void prepareMap(String game, String manual) { maps.start(game,manual); }
 
     public void start(int port) {
-        app.start(port);
+        start("", port);
+    }
+
+    public void start(String ip, int port) {
+        if (ip.isEmpty()) app.start(port);
+        else app.start(ip, port);
         LOG.info(tr("Сервер слушает порт {}", "Listening on port {}"), port);
     }
 
     @Override
     public void close() {
-        try { app.stop(); } finally { maps.close(); sampler.close(); }
+        try { app.stop(); } finally { if (ownsMaps) maps.close(); sampler.close(); }
     }
 
     private void registerRoutes() {

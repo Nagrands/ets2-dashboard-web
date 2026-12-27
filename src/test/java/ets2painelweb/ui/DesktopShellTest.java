@@ -93,6 +93,49 @@ class DesktopShellTest {
         });
     }
 
+    @Test void networkAndTrayFollowDesktopThemeAndLanguage() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String language = Language.tr("ru", "en");
+            LookAndFeel original = UIManager.getLookAndFeel();
+            try {
+                for (String theme : new String[]{"dark", "light", "system"}) {
+                    assertTrue(ThemeManager.apply(theme));
+                    for (String lang : new String[]{"ru", "en"}) {
+                        Language.select(lang);
+                        var editor = new NetworkEditor(new JComboBox<>(), () -> {}, () -> {}, () -> {});
+                        editor.reset("127.0.0.1", 25555, Ipv4NetworkInterface.listActiveLocalNetworkFirst());
+                        var card = editor.panel(false);
+                        card.setSize(520, card.getPreferredSize().height);
+                        layout(card);
+                        assertTrue(editor.port.getWidth() > 0);
+                        assertTrue(components(card, JButton.class).anyMatch(b ->
+                                Language.tr("Применить", "Apply").equals(b.getText())));
+                        if (GraphicsEnvironment.isHeadless()) continue;
+                        var menu = new TrayMenu(Language.tr("Сервер запущен", "Server running"), "127.0.0.1:25555", true);
+                        try {
+                            var called = new java.util.concurrent.atomic.AtomicBoolean();
+                            menu.action(Language.tr("Открыть панель в браузере", "Open dashboard in browser"),
+                                    DashboardIcon.OPEN, true, () -> called.set(true));
+                            menu.separator();
+                            menu.action(Language.tr("Выход", "Exit"), DashboardIcon.EXIT, false, () -> fail());
+                            menu.pack();
+                            var actions = components(menu.getContentPane(), JButton.class).toList();
+                            assertEquals(2, actions.size());
+                            assertFalse(actions.getLast().isEnabled());
+                            assertTrue(actions.getFirst().getWidth() >= actions.getFirst().getPreferredSize().width);
+                            actions.getFirst().doClick(0);
+                            assertTrue(called.get());
+                            assertFalse(menu.isDisplayable());
+                        } finally { menu.dispose(); }
+                    }
+                }
+            } finally {
+                assertDoesNotThrow(() -> UIManager.setLookAndFeel(original));
+                Language.select(language);
+            }
+        });
+    }
+
     @Test void mapsFitNarrowWindowInBothLanguages() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             String original = Language.tr("ru","en");

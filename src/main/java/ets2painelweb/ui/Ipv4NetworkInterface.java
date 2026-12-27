@@ -28,17 +28,16 @@ public record Ipv4NetworkInterface(String id, String name, String ip) {
             for (NetworkInterface network : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!network.isUp() || network.isLoopback()) continue;
                 for (InetAddress address : Collections.list(network.getInetAddresses())) {
-                    if (address instanceof Inet4Address && !address.isLinkLocalAddress()) {
+                    if (address instanceof Inet4Address) {
                         interfaces.add(new Ipv4NetworkInterface(network.getName(), network.getDisplayName(),
                                 address.getHostAddress()));
-                        break;
                     }
                 }
             }
         } catch (SocketException ignored) {
         }
         interfaces.sort(Comparator.comparing(network -> !LocalNetworkAddresses.isLocalNetwork(network.ip())));
-        if (interfaces.isEmpty()) interfaces.add(new Ipv4NetworkInterface("lo", tr("Только этот компьютер", "This PC only"), "127.0.0.1"));
+        interfaces.add(new Ipv4NetworkInterface("lo", tr("Только этот компьютер", "This PC only"), "127.0.0.1"));
         return interfaces;
     }
 }

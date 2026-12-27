@@ -289,11 +289,11 @@ final class DashboardCatalog {
 
     void updateAddress(Ipv4NetworkInterface network, String baseUrl) {
         for (Entry entry : entries) {
-            String url = baseUrl + "dashboard-host.html?skin=" + URLEncoder.encode(entry.id(), StandardCharsets.UTF_8);
+            String url = baseUrl.isEmpty() ? "" : baseUrl + "dashboard-host.html?skin=" + URLEncoder.encode(entry.id(), StandardCharsets.UTF_8);
             entry.address().setText(url);
             entry.address().setCaretPosition(0);
             entry.address().setToolTipText(url);
-            entry.qr().setEnabled(!network.localOnly());
+            entry.qr().setEnabled(!url.isEmpty() && !network.localOnly());
             entry.qr().setToolTipText(network.localOnly()
                     ? tr("Выберите адаптер в разделе «Сеть».", "Select an adapter under Network.") : null);
         }

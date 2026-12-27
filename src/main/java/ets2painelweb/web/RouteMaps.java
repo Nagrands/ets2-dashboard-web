@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.LoggerFactory;
 
 /** A single worker checks local archives, builds offline and publishes between trips. */
-final class RouteMaps implements AutoCloseable, MapControl {
+public final class RouteMaps implements AutoCloseable, MapControl {
     private static final String FILE = "network.local.json";
     private static final ObjectMapper JSON = new ObjectMapper();
     private final Path directory, legacy, probe;
@@ -67,7 +67,7 @@ final class RouteMaps implements AutoCloseable, MapControl {
         void run(Path probe, Path game, Path work) throws Exception;
     }
 
-    RouteMaps(Path root) { this(root, null, 5000, 30000, 120000); }
+    public RouteMaps(Path root) { this(root, null, 5000, 30000, 120000); }
 
     RouteMaps(Path root, Generator generator) {
         this(root,generator,0,0,0);
@@ -85,7 +85,7 @@ final class RouteMaps implements AutoCloseable, MapControl {
 
     void start(String configured) { start(configured,null); }
 
-    synchronized void start(String configured, String manual) {
+    public synchronized void start(String configured, String manual) {
         if (worker != null) return;
         status = 202;
         this.configured = configured;

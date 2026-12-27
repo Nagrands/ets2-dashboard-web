@@ -74,7 +74,7 @@ final class DashboardQrPanel extends JPanel {
 
     void updateAddress(Ipv4NetworkInterface network, String url) {
         address.setText(url);
-        currentCode = network.localOnly() ? null : code(url, 300);
+        currentCode = url.isEmpty() || network.localOnly() ? null : code(url, 300);
         qrButton.setEnabled(currentCode != null);
         adapter.setForeground(currentCode == null ? warningColor() : mutedColor());
         adapter.setText(network.localOnly() ? tr("Только этот ПК. Выберите адаптер в разделе «Сеть».",

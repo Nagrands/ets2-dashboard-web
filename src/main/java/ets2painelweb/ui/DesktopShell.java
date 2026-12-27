@@ -67,6 +67,8 @@ final class DesktopShell {
         footer.add(online, BorderLayout.WEST);
         JLabel version = label("TCP " + port + " · v" + AppConfig.version(), 14, false);
         version.setForeground(mutedColor());
+        root.addPropertyChangeListener("tcpPort", e ->
+                version.setText("TCP " + e.getNewValue() + " · v" + AppConfig.version()));
         footer.add(version, BorderLayout.EAST);
         surface(footer, chrome);
         root.add(footer, BorderLayout.SOUTH);

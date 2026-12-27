@@ -29,10 +29,12 @@ public final class FirstRunSetup {
         this.firewall = new LocalSubnetFirewallRule(config.port());
     }
 
+    private boolean localOnly() { return settings.bindIp.startsWith("127."); }
+
     public boolean isComplete() {
         return plugins.isUpToDateOrGameNotOwned(settings.ets2GamePath)
                 && plugins.isUpToDateOrGameNotOwned(settings.atsGamePath)
-                && (settings.firewallSetupHadErrors || firewall.exists());
+                && (localOnly() || settings.firewallSetupHadErrors || firewall.exists());
     }
 
     private final class GameChoice {
@@ -87,7 +89,8 @@ public final class FirstRunSetup {
         boolean exists=firewall.exists();
         var lan=new JCheckBox(tr("Доступ из локальной подсети","Local subnet access")+" · TCP "+config.port()
                 +(exists ? tr(" · правило есть"," · rule exists") : ""), !exists && !settings.firewallSetupHadErrors);
-        lan.setEnabled(!exists);
+        lan.setEnabled(!exists && !localOnly());
+        if (localOnly()) { lan.setSelected(false); lan.setVisible(false); }
         Object[] fields={tr("Выберите действия. Перед заменой плагина закройте игру.",
                 "Select actions. Close the game before replacing a plugin."),ets.row,ats.row,lan,
                 tr("При необходимости Windows запросит права один раз.",

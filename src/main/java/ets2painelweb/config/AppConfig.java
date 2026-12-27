@@ -12,7 +12,7 @@ import java.util.Properties;
 public final class AppConfig {
 
     private final Path home;
-    private final int port;
+    private volatile int port;
     private final boolean useTestTelemetry;
     private final boolean keysLanOnly;
     private final boolean keysAnyWindow;
@@ -96,6 +96,11 @@ public final class AppConfig {
     public Path pluginDll() { return home.resolve("plugins").resolve("ets2-telemetry-server.dll"); }
     public Path testTelemetryFile() { return home.resolve("Ets2TestTelemetry.json"); }
     public Path settingsFile() { return configDir().resolve("settings.json"); }
+
+    public void setPort(int value) {
+        if (value < 1 || value > 65535) throw new IllegalArgumentException("TCP");
+        port = value;
+    }
 
     public int port() { return port; }
     public boolean useTestTelemetry() { return useTestTelemetry; }

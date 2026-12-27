@@ -253,6 +253,16 @@ On a **Brazilian ABNT2 keyboard** almost every key matches the standard layout, 
 
 ---
 
+## Tray menu and networking
+
+Right-click the tray icon to see the server status and address, open the dashboard, copy the link, restart the server, open network settings, logs or preferences, or exit. Double-click to restore the window. Use the arrow keys, Enter and Esc to navigate.
+
+In **Network**, **All interfaces** accepts connections on every interface. The adapter determines the link and QR code. To restrict the listener, select **Specific IPv4** and choose or type a local IPv4 address assigned to the PC. Select `127.0.0.1` for access from this PC only.
+
+Enter a TCP port from 1 to 65535 and click **Apply**. The web server restarts and active connections close. Open the new link on your phone. Browsers store separate preferences for each address and port. **Allow LAN access** requests administrator approval for a Windows firewall rule on the current port. Existing rules remain unchanged.
+
+On failure, the app tries to restore the previous settings. If the server is stopped, check the IP and suggested port and click **Apply**. Startup uses `--porta=` first, then the saved TCP port, then `Port` in `app.properties` (usually 25555).
+
 ## Other settings
 
 Under **Settings → Performance** select Economy (20 Hz), Balanced (30 Hz, default) or Maximum (60 Hz). The server shares a snapshot across dashboards and applies changes without a restart. If a preference cannot be saved, Windows restores its previous value and displays a warning.

@@ -19,6 +19,8 @@ public final class PersistedSettings {
     public String routeMapPath;
     public String atsGamePath;
     public String defaultNetworkInterface;
+    public String bindIp = "";
+    public Integer tcpPort;
     public boolean firewallSetupHadErrors;
     public boolean checkUpdatesOnStartup;
     public String lastNotifiedVersion;

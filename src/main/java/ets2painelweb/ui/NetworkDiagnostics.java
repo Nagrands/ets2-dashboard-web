@@ -15,12 +15,13 @@ import static ets2painelweb.Language.tr;
 import static ets2painelweb.ui.WindowComponents.*;
 
 final class NetworkDiagnostics {
-    private final int port;
+    private int port;
     private final EventLog events;
     private final JLabel scope = new JLabel(" ");
     private final JLabel http = new JLabel(" ");
     private final JLabel firewall = new JLabel(" ");
     private final JButton check = button(tr("Проверить", "Check"), this::run);
+    private final JButton allow = button(tr("Доступ из локальной сети", "Allow LAN access"), this::allowLan);
     private String address;
     private int revision;
 
@@ -31,13 +32,33 @@ final class NetworkDiagnostics {
 
     JPanel panel() {
         return card(tr("Диагностика сети", "Network diagnostics"),
-                scope, http, firewall, actions(check));
+                scope, http, firewall, actions(check, allow));
     }
 
-    void reset(String address, boolean localOnly) {
+    private void allowLan() {
+        int request = ++revision;
+        int tcp = port;
+        allow.setEnabled(false);
+        check.setEnabled(false);
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try { new LocalSubnetFirewallRule(tcp).createAsAdministrator(); }
+            catch (IOException e) { throw new java.util.concurrent.CompletionException(e); }
+        }).whenCompleteAsync((result, error) -> {
+            if (request != revision) return;
+            check.setEnabled(true);
+            allow.setEnabled(error != null);
+            firewall.setText(error == null ? tr("Правило настроено", "Rule configured")
+                    : tr("Правило не создано. Проверьте права.", "Rule not created. Check permissions."));
+        }, SwingUtilities::invokeLater);
+    }
+
+    void reset(String address, boolean localOnly, int port) {
+        this.port = port;
+        allow.setVisible(!localOnly && !address.isEmpty());
+        allow.setEnabled(true);
         revision++;
         this.address = address;
-        check.setEnabled(true);
+        check.setEnabled(!address.isEmpty());
         scope.setText(localOnly ? tr("Этот адрес доступен только на этом ПК.", "This address only works on this PC.")
                 : tr("Проверка с этого ПК не гарантирует доступ с телефона.",
                      "A check from this PC cannot confirm access from your phone."));
@@ -67,6 +88,7 @@ final class NetworkDiagnostics {
 
     private void run() {
         int request = ++revision;
+        int port = this.port;
         String target = address;
         check.setEnabled(false);
         http.setText(tr("Проверка…", "Checking…"));

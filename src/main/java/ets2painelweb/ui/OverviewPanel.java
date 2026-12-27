@@ -19,7 +19,7 @@ final class OverviewPanel {
     private final JLabel telemetry = label(" ", 16, true);
     private final JLabel telemetryDetail = label(" ", 15, false);
     private final JLabel[] messages = new JLabel[3];
-    final JButton openLog = new JButton(tr("Журнал →", "Logs →"));
+    final JButton openLog = new JButton(tr("Журнал", "Logs"), DashboardIcon.RIGHT);
     final Readiness map = new Readiness(tr("Карта ETS2", "ETS2 map"), DashboardIcon.MAPS);
     private final Readiness panels = new Readiness(tr("Проверка панелей", "Dashboard check"), DashboardIcon.PANELS);
     private final JLabel[] times = new JLabel[3];
@@ -86,6 +86,7 @@ final class OverviewPanel {
         JPanel recent = new JPanel(new BorderLayout(0, 4));
         JPanel header = new JPanel(new BorderLayout());
         header.add(label(tr("Последние события", "Recent events"), 18, true));
+        openLog.setHorizontalTextPosition(SwingConstants.LEFT);
         openLog.setContentAreaFilled(false);
         openLog.setForeground(successColor());
         header.add(openLog, BorderLayout.EAST);
@@ -207,7 +208,8 @@ final class OverviewPanel {
             symbols[i].setIcon(switch (entry.level()) {
                 case SUCCESS -> entry.key() == null ? DashboardIcon.CHECK : DashboardIcon.KEYS;
                 case INFO -> DashboardIcon.INFO;
-                case WARNING, ERROR -> DashboardIcon.WARNING;
+                case WARNING -> DashboardIcon.WARNING;
+                case ERROR -> DashboardIcon.ERROR;
             });
             symbols[i].setForeground(switch (entry.level()) {
                 case SUCCESS -> entry.key() == null ? successColor() : mutedColor();

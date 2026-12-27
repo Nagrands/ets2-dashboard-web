@@ -27,6 +27,10 @@ class KeyEditorTest {
             JPanel page = editor.build();
             page.setSize(1000, page.getPreferredSize().height);
             layout(page);
+            var up = descendants(page).filter(c -> c instanceof JButton b && b.getIcon() == DashboardIcon.UP)
+                    .findFirst().orElseThrow();
+            assertEquals(30, up.getHeight());
+            assertTrue(up.getParent().getY() >= 6);
             var handles = descendants(page).filter(c -> c.getCursor().getType() == Cursor.MOVE_CURSOR).toList();
             assertTrue(handles.size() >= 3);
             var first = (JLabel) handles.getFirst();

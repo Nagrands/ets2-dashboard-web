@@ -40,16 +40,22 @@ public final class ThemeManager {
             if (installed && UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf) {
                 UIDefaults defaults = UIManager.getLookAndFeelDefaults();
                 defaults.put("defaultFont", new javax.swing.plaf.FontUIResource(REGULAR));
-                defaults.put("ToggleButton.margin", new javax.swing.plaf.InsetsUIResource(7, 9, 7, 9));
+                defaults.put("ToggleButton.margin", new javax.swing.plaf.InsetsUIResource(3, 9, 3, 9));
                 defaults.put("TextField.margin", new javax.swing.plaf.InsetsUIResource(7, 10, 7, 10));
                 defaults.put("ToggleButton.background", new javax.swing.plaf.ColorUIResource(isDark() ? 0x101b27 : 0xf1f5f8));
                 defaults.put("TextField.inactiveBackground", new javax.swing.plaf.ColorUIResource(isDark() ? 0x0b121b : 0xf1f5f8));
                 defaults.put("TextArea.inactiveBackground", new javax.swing.plaf.ColorUIResource(isDark() ? 0x14202b : 0xffffff));
-                defaults.put("Button.margin", new javax.swing.plaf.InsetsUIResource(7, 9, 7, 9));
+                defaults.put("Button.margin", new javax.swing.plaf.InsetsUIResource(3, 9, 3, 9));
                 defaults.put("ComboBox.padding", new javax.swing.plaf.InsetsUIResource(6, 9, 6, 9));
-                defaults.put("Button.arc", 16);
+                defaults.put("Button.arc", 12);
+                defaults.put("Button.font", new javax.swing.plaf.FontUIResource(font(true, 14)));
+                defaults.put("ToggleButton.font", new javax.swing.plaf.FontUIResource(font(true, 14)));
+                defaults.put("TitlePane.iconifyIcon", DashboardIcon.MINIMIZE.titleButton());
+                defaults.put("TitlePane.maximizeIcon", DashboardIcon.MAXIMIZE.titleButton());
+                defaults.put("TitlePane.restoreIcon", DashboardIcon.RESTORE.titleButton());
+                defaults.put("TitlePane.closeIcon", DashboardIcon.CLOSE.titleButton());
                 defaults.put("Button.minimumWidth", 36);
-                defaults.put("ToggleButton.arc", 16);
+                defaults.put("ToggleButton.arc", 12);
                 defaults.put("Table.selectionBackground", new javax.swing.plaf.ColorUIResource(isDark() ? 0x173731 : 0xd9f4ed));
                 defaults.put("Table.selectionForeground", defaults.getColor("Label.foreground"));
                 var accent = new javax.swing.plaf.ColorUIResource(isDark() ? 0x62dfcc : 0x00766b);

@@ -148,7 +148,7 @@ final class DashboardCatalog {
             case "unknown" -> tr("Без марки", "No brand");
             default -> panel.brand();
         };
-        var button = new JToggleButton("›   " + title);
+        var button = new JToggleButton(title, DashboardIcon.EXPAND);
         button.setAlignmentX(Component.LEFT_ALIGNMENT);
         button.setHorizontalAlignment(SwingConstants.LEADING);
         button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height + 8));
@@ -191,7 +191,8 @@ final class DashboardCatalog {
             var button = section.button();
             button.setVisible(counts.containsKey(key));
             button.setSelected(expanded);
-            button.setText((expanded ? "⌄   " : "›   ") + section.label() + "   " + counts.getOrDefault(key, 0));
+            button.setIcon(expanded ? DashboardIcon.COLLAPSE : DashboardIcon.EXPAND);
+            button.setText(section.label() + "   " + counts.getOrDefault(key, 0));
         });
         count.setText(matched + tr(" из ", " of ") + entries.size());
         empty.setVisible(counts.isEmpty());
@@ -213,9 +214,9 @@ final class DashboardCatalog {
 
     private void styleFavorite(String id, JButton star) {
         boolean saved = settings.favorites.contains(id);
-        star.setFont(new Font(Font.DIALOG, Font.PLAIN, 20));
+        star.setIcon(DashboardIcon.STAR);
         star.putClientProperty("JButton.buttonType", "borderless");
-        star.setText(saved ? "★" : "☆");
+        star.getAccessibleContext().setAccessibleName(saved ? tr("Убрать из избранного", "Remove from favorites") : tr("В избранное", "Add to favorites"));
         star.setForeground(saved ? new Color(0xe4a11b) : mutedColor());
     }
 

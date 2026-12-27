@@ -70,7 +70,7 @@ final class KeyEditor {
         JButton more = button(tr("Ещё", "More"), () -> {});
         more.setComponentPopupMenu(menu);
         more.addActionListener(e -> menu.show(more, 0, more.getHeight()));
-        extra = actions(button(tr("+ Добавить команду", "+ Add command"), () -> edit(null)), more);
+        extra = actions(button(tr("Добавить команду", "Add command"), () -> edit(null)), more);
         status = label(" ", 13, false);
         JPanel top = new JPanel(new BorderLayout());
         top.add(extra, BorderLayout.EAST);
@@ -90,6 +90,7 @@ final class KeyEditor {
         };
         rows.setAlignmentX(Component.LEFT_ALIGNMENT);
         page.add(rows);
+        page.add(Box.createVerticalStrut(12));
         toolbar = actions(undo, save);
         ((FlowLayout) toolbar.getLayout()).setAlignment(FlowLayout.TRAILING);
         addSection(page, toolbar);
@@ -127,10 +128,10 @@ final class KeyEditor {
         rows.removeAll();
         JPanel header = new JPanel(new BorderLayout());
         header.add(label(tr("Команда", "Command") + " · " + draft.all().size(), 14, true));
-        JPanel fields = new JPanel(new FlowLayout(FlowLayout.LEADING, 3, 0));
+        JPanel fields = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
         fields.add(column(tr("Клавиши", "Keys"), 142));
         fields.add(column(tr("Режим", "Mode"), 128));
-        fields.add(column(tr("Действия", "Actions"), 114));
+        fields.add(column(tr("Действия", "Actions"), 106));
         header.add(fields, BorderLayout.EAST);
         header.setBorder(BorderFactory.createEmptyBorder(5, 12, 0, 6));
         rows.add(header);
@@ -138,15 +139,16 @@ final class KeyEditor {
         for (Action action : draft.all().values()) {
             JPanel row = new JPanel(new BorderLayout(4, 0));
             row.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()),
-                    BorderFactory.createEmptyBorder(3, 10, 3, 6)));
+                    BorderFactory.createEmptyBorder(6, 10, 6, 6)));
             row.setBackground(UIManager.getColor("TextField.background"));
             String title = action.icon()+" "+title(action)+(action.visible()?"":tr(" (скрыто)"," (hidden)"));
             var duplicates = draft.all().values().stream().filter(a -> a!=action && a.codes().equals(action.codes()))
                     .map(this::title).toList();
             JLabel label = new JLabel();
             label.putClientProperty("html.disable", true);
-            label.setText((duplicates.isEmpty()?"":"⚠ ")+title);
+            label.setText(title);
             if (!duplicates.isEmpty()) {
+                label.setIcon(DashboardIcon.WARNING);
                 label.setForeground(warningColor());
                 label.setToolTipText(tr("Также назначено: ","Also assigned: ")+String.join(", ",duplicates));
             }
@@ -155,7 +157,7 @@ final class KeyEditor {
             binding.setEnabled(!saving);
             binding.putClientProperty("html.disable", true);
             binding.setText(action.binding());
-            binding.setPreferredSize(new Dimension(142, 36));
+            binding.setPreferredSize(new Dimension(142, 30));
             binding.putClientProperty("JButton.buttonType", null);
 
             String mode = switch (action.mode()) {
@@ -165,13 +167,15 @@ final class KeyEditor {
                 case TOGGLE -> tr("Переключатель","Toggle");
             };
             binding.setToolTipText(action.binding() + " · " + mode);
-            JPanel tools = actions(binding);
+            JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+            tools.setOpaque(false);
+            tools.add(binding);
             JLabel modeLabel = column(mode, 128);
             modeLabel.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
             tools.add(modeLabel);
-            tools.add(tool("↑", tr("Выше", "Move up"), () -> move(action,-1)));
-            tools.add(tool("↓", tr("Ниже", "Move down"), () -> move(action,1)));
-            tools.add(tool("×", tr("Удалить", "Delete"),
+            tools.add(tool(DashboardIcon.UP, tr("Выше", "Move up"), () -> move(action,-1)));
+            tools.add(tool(DashboardIcon.DOWN, tr("Ниже", "Move down"), () -> move(action,1)));
+            tools.add(tool(DashboardIcon.TRASH, tr("Удалить", "Delete"),
                     () -> update(draft.all().values().stream().filter(a -> a!=action).toList())));
             attachDrag(label, action);
             for (var c : tools.getComponents()) c.setEnabled(!saving);
@@ -184,20 +188,19 @@ final class KeyEditor {
 
     private JLabel column(String text, int width) {
         JLabel label = label(text, 14, false);
-        label.setPreferredSize(new Dimension(width, 36));
+        label.setPreferredSize(new Dimension(width, 30));
         label.setForeground(mutedColor());
         return label;
     }
 
-    private JButton tool(String symbol, String hint, Runnable run) {
-        JButton b = button(symbol, run);
-        b.setPreferredSize(new Dimension(36, 36));
+    private JButton tool(DashboardIcon icon, String hint, Runnable run) {
+        JButton b = button("", run);
+        b.setIcon(icon);
+        b.setPreferredSize(new Dimension(30, 30));
         b.setMargin(new Insets(0,0,0,0));
         b.setToolTipText(hint);
         b.getAccessibleContext().setAccessibleName(hint);
-        if (symbol.equals("×")) {
-            b.setText("");
-            b.setIcon(DashboardIcon.TRASH);
+        if (icon == DashboardIcon.TRASH) {
             b.setForeground(LogTable.ink(EventLog.Level.ERROR));
         }
         return b;

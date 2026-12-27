@@ -120,7 +120,7 @@ Use **•••** in the header to open the Server, Language and Help menus. The
 
 The Windows application has eight sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Modern, Classic and Custom dashboards with independent Windows favorites), **Maps** (ETS2 map progress, folder selection, rebuild and DLC report), **Network** (network adapter, refresh, dashboard and API addresses), **Controls** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (search, filters and export), and **Settings** (theme, language, performance, startup and updates).
 
-The Windows app includes Inter. Choose Dark or Light in Settings. Existing System preferences switch to Dark. Use the button above the sidebar to collapse it to icons with tooltips. The app remembers your choice after restart. Cards stack in narrow windows. The minimum window size is 800 × 560.
+The Windows app includes Inter. Choose Dark or Light in Settings. Existing System preferences switch to Dark. Use the button to the right of Settings to collapse the sidebar to icons with tooltips. Click the button above the gear to expand it. The app includes Lucide icons. The app remembers your choice after restart. Cards stack in narrow windows. The minimum window size is 800 × 560.
 
 **Overview** estimates devices by unique IP address and counts each telemetry WebSocket as one session. At startup a background check validates dashboard configurations and checks for statically referenced files. See **Logs** for errors. The check does not execute JavaScript or cover dynamically generated paths.
 

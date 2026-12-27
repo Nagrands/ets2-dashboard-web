@@ -12,6 +12,8 @@ import static ets2painelweb.Language.tr;
 import static ets2painelweb.ui.WindowComponents.*;
 
 final class DesktopShell {
+    static final int HEADER_HEIGHT = 51;
+
     private DesktopShell() {}
 
     enum Page { OVERVIEW, PANELS, MAPS, NETWORK, KEYS, PLUGINS, LOGS, SETTINGS }
@@ -37,25 +39,37 @@ final class DesktopShell {
     static JPanel build(Image icon, JMenuBar menu, JComponent content, JLabel online,
                         int port, Page selected, Consumer<Page> navigate, boolean collapsed,
                         java.util.function.Predicate<Boolean> save) {
-        JPanel nav = sidebar(selected, navigate);
+        ButtonGroup group = new ButtonGroup();
+        JPanel nav = sidebar(selected, navigate, group);
+        var buttons = java.util.Collections.list(group.getElements());
+        AbstractButton settings = buttons.getLast();
+        JPanel bottom = new JPanel();
+        bottom.setAlignmentX(Component.LEFT_ALIGNMENT);
+        nav.add(bottom);
         JPanel root = new JPanel(new BorderLayout());
         JButton toggle = new JButton();
         toggle.putClientProperty("JButton.buttonType", "borderless");
         toggle.setIcon(DashboardIcon.SIDEBAR);
-        toggle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        toggle.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        nav.add(toggle, 0);
+        toggle.setMargin(new Insets(0, 0, 0, 0));
+        toggle.setPreferredSize(new Dimension(38, 36));
         Consumer<Boolean> resize = compact -> {
             nav.setPreferredSize(new Dimension(compact ? 64 : 200, 0));
             String hint = compact ? tr("Развернуть меню", "Expand menu") : tr("Свернуть меню", "Collapse menu");
             toggle.setToolTipText(hint);
             toggle.getAccessibleContext().setAccessibleName(hint);
-            for (Component child : nav.getComponents()) {
-                if (child instanceof JToggleButton b) {
-                    b.setText(compact ? null : b.getToolTipText());
-                    b.setHorizontalAlignment(compact ? SwingConstants.CENTER : SwingConstants.LEFT);
-                } else if (child instanceof JLabel) child.setVisible(!compact);
+            bottom.removeAll();
+            bottom.setLayout(new BorderLayout(4, 4));
+            bottom.add(toggle, compact ? BorderLayout.NORTH : BorderLayout.EAST);
+            bottom.add(settings, BorderLayout.CENTER);
+            bottom.setMaximumSize(new Dimension(Integer.MAX_VALUE, compact ? 80 : 40));
+            for (AbstractButton b : buttons) {
+                b.setText(compact ? null : b.getToolTipText());
+                b.setHorizontalAlignment(compact ? SwingConstants.CENTER : SwingConstants.LEFT);
+                b.setBorder(compact ? new EmptyBorder(0, 0, 0, 0) : new EmptyBorder(0, 10, 0, 6));
             }
+            for (Component child : nav.getComponents())
+                if (child instanceof JLabel) child.setVisible(!compact);
+            bottom.revalidate();
             root.revalidate();
             root.repaint();
         };
@@ -68,8 +82,8 @@ final class DesktopShell {
         root.add(header, BorderLayout.NORTH);
         root.add(nav, BorderLayout.WEST);
         root.addPropertyChangeListener("currentPage", e -> {
-            for (Component child : nav.getComponents())
-                if (child instanceof JToggleButton b && b.getClientProperty("page") == e.getNewValue())
+            for (AbstractButton b : buttons)
+                if (b.getClientProperty("page") == e.getNewValue())
                     b.setSelected(true);
         });
         Color chrome = new Color(ThemeManager.isDark() ? 0x101a24 : 0xe9f0f4);
@@ -94,7 +108,7 @@ final class DesktopShell {
     private static JPanel header(Image icon, JMenuBar menu) {
         JPanel header = new JPanel(new BorderLayout(10, 0));
         header.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()),
-                new EmptyBorder(7, 17, 7, 12)));
+                new EmptyBorder(7, 17, 7, 8)));
         if (icon != null) header.add(new JLabel(new ImageIcon(icon.getScaledInstance(36, 36, Image.SCALE_SMOOTH))), BorderLayout.WEST);
         JPanel brand = new JPanel(new GridLayout(1, 1));
         brand.putClientProperty(COMPONENT_TITLE_BAR_CAPTION, true);
@@ -104,19 +118,25 @@ final class DesktopShell {
         menu.setOpaque(false);
         menu.putClientProperty(COMPONENT_TITLE_BAR_CAPTION, false);
         tools.add(menu);
+        if (com.formdev.flatlaf.ui.FlatNativeWindowBorder.isSupported()) {
+            var divider = new JSeparator(SwingConstants.VERTICAL);
+            divider.setPreferredSize(new Dimension(1, 18));
+            tools.add(Box.createHorizontalStrut(6));
+            tools.add(divider);
+        }
         JPanel buttons = new JPanel();
         buttons.putClientProperty(FULL_WINDOW_CONTENT_BUTTONS_PLACEHOLDER, "win horizontal");
         tools.add(buttons);
         header.add(tools, BorderLayout.EAST);
+        header.setPreferredSize(new Dimension(header.getPreferredSize().width, HEADER_HEIGHT));
         return header;
     }
 
-    private static JPanel sidebar(Page selected, Consumer<Page> navigate) {
+    private static JPanel sidebar(Page selected, Consumer<Page> navigate, ButtonGroup group) {
         JPanel nav = new JPanel();
         nav.setLayout(new BoxLayout(nav, BoxLayout.Y_AXIS));
         nav.setBorder(new EmptyBorder(10, 9, 10, 9));
         nav.setPreferredSize(new Dimension(166, 0));
-        ButtonGroup group = new ButtonGroup();
         for (Page page : Page.values()) {
             if (page == Page.OVERVIEW || page == Page.NETWORK) {
                 JLabel groupName = label(page == Page.OVERVIEW ? tr("РАБОЧАЯ ОБЛАСТЬ", "WORKSPACE")
@@ -177,6 +197,7 @@ final class DesktopShell {
             button.putClientProperty("page", page);
             button.addActionListener(e -> navigate.accept(page));
             group.add(button);
+            if (page == Page.SETTINGS) continue;
             nav.add(button);
             nav.add(Box.createVerticalStrut(3));
         }

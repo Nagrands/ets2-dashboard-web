@@ -39,7 +39,7 @@ class DashboardCatalogTest {
                             if (event.getNewValue() != null) loaded.countDown();
                         }));
                     List<JButton> buttons = components(catalog.page, JButton.class)
-                            .filter(b -> b.getText() != null && !b.getText().isBlank() && !"☆★".contains(b.getText())).toList();
+                            .filter(b -> b.getText() != null && !b.getText().isBlank() && b.getIcon() != DashboardIcon.STAR).toList();
                     assertEquals(3 * panels.size(), buttons.size());
                     for (String ip : List.of("192.168.1.10", "127.0.0.1", "10.0.0.2")) {
                         String base = "http://" + ip + ":25560/";
@@ -112,7 +112,7 @@ class DashboardCatalogTest {
         var file = empty.resolve("settings.json");
         SwingUtilities.invokeAndWait(() -> {
             DashboardCatalog catalog = new DashboardCatalog(empty, PersistedSettings.load(file), url -> {}, url -> {});
-            components(catalog.page, JButton.class).filter(b -> "☆".equals(b.getText())).findFirst().orElseThrow().doClick(0);
+            components(catalog.page, JButton.class).filter(b -> b.getIcon() == DashboardIcon.STAR).findFirst().orElseThrow().doClick(0);
             assertTrue(PersistedSettings.load(file).favorites.contains("my-truck"));
             catalog.updateAddress(new Ipv4NetworkInterface("lan", "LAN", "10.0.0.1"), "http://10.0.0.1:8080/");
             components(catalog.page, JLabel.class).forEach(label ->

@@ -136,7 +136,8 @@ public final class MainWindow extends JFrame {
         boolean integrated = UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf
                 && com.formdev.flatlaf.ui.FlatNativeWindowBorder.isSupported();
         getRootPane().putClientProperty(FULL_WINDOW_CONTENT, integrated);
-        getRootPane().putClientProperty(TITLE_BAR_HEIGHT, integrated ? 54 : null);
+        getRootPane().putClientProperty(TITLE_BAR_HEIGHT, integrated
+                ? com.formdev.flatlaf.util.UIScale.unscale(HEADER_HEIGHT) : null);
         online = label(" ", 14, false);
         pages = new JPanel(new CardLayout());
         overview = new OverviewPanel(() -> open(dashboardUrl), () -> copy(dashboardUrl), config.keysAnyWindow());
@@ -255,7 +256,6 @@ public final class MainWindow extends JFrame {
     }
 
     private JMenuBar menu() {
-        JMenuBar bar = new JMenuBar();
         JMenu server = new JMenu(tr("Сервер", "Server"));
         server.add(item(tr("Открыть панель в браузере", "Open dashboard in browser"), () -> open(dashboardUrl)));
         server.add(item(tr("Открыть папку приложения", "Open application folder"), this::openFolder));
@@ -270,12 +270,28 @@ public final class MainWindow extends JFrame {
         JMenu help = new JMenu(tr("Справка", "Help"));
         help.add(item(tr("Руководство", "User guide"), this::openGuide));
         help.add(item(tr("Данные телеметрии (JSON)", "Telemetry data (JSON)"), () -> open(apiUrl)));
-        JMenu more = new JMenu("•••");
+        return titleMenu(server, languages, help);
+    }
+
+    static JMenuBar titleMenu(JMenu... sections) {
+        JMenuBar bar = new JMenuBar() {
+            // FlatLaf otherwise paints its own menu strip over the header.
+            @Override protected void paintComponent(Graphics g) {}
+        };
+        JMenu more = new JMenu() {
+            @Override protected void paintComponent(Graphics g) {
+                getIcon().paintIcon(this, g, (getWidth() - getIcon().getIconWidth()) / 2,
+                        (getHeight() - getIcon().getIconHeight()) / 2);
+            }
+        };
+        more.setIcon(DashboardIcon.MORE.titleButton());
+        more.setOpaque(false);
+        more.setRolloverEnabled(true);
+        more.setPreferredSize(new Dimension(44, 32));
+        more.setForeground(mutedColor());
         more.setToolTipText(tr("Меню", "Menu"));
         more.getAccessibleContext().setAccessibleName(more.getToolTipText());
-        more.add(server);
-        more.add(languages);
-        more.add(help);
+        for (JMenu section : sections) more.add(section);
         bar.add(more);
         bar.setBorder(BorderFactory.createEmptyBorder());
         return bar;
@@ -349,7 +365,7 @@ public final class MainWindow extends JFrame {
         dashboardUrl = next;
         apiUrl = next.isEmpty() ? "" : base + WebServer.TELEMETRY_PATH;
         diagnostics.reset(dashboardUrl, n.localOnly(), config.port());
-        online.setText(n.localOnly() ? tr("Только этот ПК", "This PC only") : tr("В сети    │    Локальная сеть", "Online    │    Local network"));
+        online.setText(n.localOnly() ? tr("Только этот ПК", "This PC only") : tr("В сети  ·  Локальная сеть", "Online  ·  Local network"));
         online.setForeground(n.localOnly() ? warningColor() : successColor());
         if (next.isEmpty()) {
             online.setText(serverState());

@@ -54,6 +54,8 @@ final class LogTable extends JTable {
         heading.setBackground(ThemeManager.isDark() ? new Color(0x192a36) : new Color(0xeaf0f6));
         getTableHeader().setDefaultRenderer((table, value, selected, focus, row, column) -> {
             heading.setText(value.toString());
+            heading.setHorizontalTextPosition(SwingConstants.LEFT);
+            heading.setIcon(column == 0 ? (oldestFirst ? DashboardIcon.UP : DashboardIcon.DOWN) : null);
             heading.setBorder(new EmptyBorder(0, column == 0 ? 14 : 8, 0, 0));
             return heading;
         });
@@ -118,7 +120,7 @@ final class LogTable extends JTable {
             badge.setIcon(switch (level) {
                 case INFO -> DashboardIcon.INFO;
                 case SUCCESS -> DashboardIcon.CHECK;
-                case ERROR -> DashboardIcon.EXIT;
+                case ERROR -> DashboardIcon.ERROR;
                 case WARNING -> DashboardIcon.WARNING;
             });
             badge.setForeground(color);
@@ -160,7 +162,7 @@ final class LogTable extends JTable {
                 (oldestFirst ? view.y + view.height >= getPreferredSize().height : view.y == 0);
         EventLog.Entry anchor = follow ? null : rows.get(top);
         oldestFirst = ascending;
-        getColumnModel().getColumn(0).setHeaderValue(tr("Время", "Time") + (ascending ? "  ↑" : "  ↓"));
+        getColumnModel().getColumn(0).setHeaderValue(tr("Время", "Time"));
         getTableHeader().repaint();
         rows = next;
         events.fireTableDataChanged();

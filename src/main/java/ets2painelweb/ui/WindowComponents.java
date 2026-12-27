@@ -211,15 +211,17 @@ final class WindowComponents {
         JButton button = new JButton(title) {
             @Override public Dimension getPreferredSize() {
                 Dimension size = super.getPreferredSize();
-                size.height = Math.max(36, size.height);
+                if (!isPreferredSizeSet()) size.height = 32;
                 return size;
             }
         };
-        button.setFont(ThemeManager.font(true, 15));
+        button.setFont(ThemeManager.font(true, 14));
         button.putClientProperty("JButton.buttonType", "borderless");
         button.setForeground(accent());
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         button.setIcon(switch (title) {
+            case "Добавить команду", "Add command" -> DashboardIcon.PLUS;
+            case "Ещё", "More" -> DashboardIcon.MORE;
             case "Копировать", "Copy" -> DashboardIcon.COPY;
             case "QR-код", "QR code" -> DashboardIcon.QR;
             case "Папка", "Folder", "Папка приложения", "App folder", "Папка карты", "Map folder", "Выбрать папку…", "Choose folder…" -> DashboardIcon.FOLDER;
@@ -296,8 +298,8 @@ final class WindowComponents {
         for (int i = 0; i < captions.length; i++) {
             int index = i;
             JToggleButton option = new JToggleButton(captions[i]);
-            option.setMargin(new Insets(8, 8, 8, 8));
-            option.setFont(ThemeManager.font(true, 15));
+            option.setMargin(new Insets(3, 8, 3, 8));
+            option.setFont(ThemeManager.font(true, 14));
             option.addItemListener(e -> {
                 option.setIcon(option.isSelected() ? DashboardIcon.CHECK : null);
                 option.setForeground(option.isSelected() ? accent() : UIManager.getColor("Label.foreground"));

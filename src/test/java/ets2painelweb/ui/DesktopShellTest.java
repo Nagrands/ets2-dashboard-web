@@ -37,7 +37,7 @@ class DesktopShellTest {
                         Language.select(lang);
                         var view = new OverviewPanel(() -> {}, () -> {}, false);
                         var current = new AtomicReference<DesktopShell.Page>();
-                        var root = DesktopShell.build(MainWindow.loadIcon(), new JMenuBar(),
+                        var root = DesktopShell.build(MainWindow.loadIcon(), MainWindow.titleMenu(new JMenu("Help")),
                                 WindowComponents.scrollPage(view.page), new JLabel(Language.tr("В сети", "Online")), 25555,
                                 DesktopShell.Page.OVERVIEW, current::set);
                         var buttons = components(root, JToggleButton.class).toList();
@@ -69,11 +69,19 @@ class DesktopShellTest {
                             assertTrue(view.connection.getWidth() > 0);
                             var toggle = components(root, JButton.class).filter(b -> b.getIcon() == DashboardIcon.SIDEBAR).findFirst().orElseThrow();
                             assertTrue(buttons.stream().allMatch(b -> b.getText() != null));
+                            var settings = buttons.getLast();
+                            assertSame(settings.getParent(), toggle.getParent());
+                            assertTrue(toggle.getX() >= settings.getX() + settings.getWidth());
+                            root.putClientProperty("currentPage", DesktopShell.Page.SETTINGS);
+                            assertTrue(settings.isSelected());
+                            root.putClientProperty("currentPage", DesktopShell.Page.OVERVIEW);
                             toggle.doClick(0);
                             assertTrue(buttons.stream().allMatch(b -> b.getText() == null && b.getToolTipText() != null));
                             root.setSize(820, 690);
                             layout(root);
                             assertTrue(buttons.stream().allMatch(b -> b.getText() == null));
+                            assertTrue(toggle.getY() + toggle.getHeight() <= settings.getY());
+                            assertTrue(toggle.getWidth() >= 32 && settings.getWidth() >= 32);
                             toggle.doClick(0);
                             root.setSize(1024, 704);
                             layout(root);

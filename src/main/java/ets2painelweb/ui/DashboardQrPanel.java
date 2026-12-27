@@ -33,15 +33,15 @@ final class DashboardQrPanel extends JPanel {
         setOpaque(false);
         JPanel details = new JPanel(new BorderLayout(0, 5));
         address = button(" ", open);
-        address.setFont(address.getFont().deriveFont(Font.BOLD, 15f));
+        address.setFont(address.getFont().deriveFont(Font.BOLD, 18f));
         address.setIcon(DashboardIcon.OPEN);
         address.setHorizontalTextPosition(SwingConstants.LEFT);
         address.setHorizontalAlignment(SwingConstants.LEFT);
         address.setBackground(UIManager.getColor("Panel.background"));
         address.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        address.setPreferredSize(new Dimension(1, 34));
+        address.setPreferredSize(new Dimension(1, 42));
         details.add(address, BorderLayout.NORTH);
-        adapter.setFont(adapter.getFont().deriveFont(12f));
+        adapter.setFont(adapter.getFont().deriveFont(13f));
         adapter.putClientProperty("html.disable", true);
         adapter.setPreferredSize(new Dimension(1, 18));
         details.add(adapter);
@@ -58,18 +58,14 @@ final class DashboardQrPanel extends JPanel {
         details.add(buttons, BorderLayout.SOUTH);
         add(details);
 
-        JPanel stats = new JPanel(new GridLayout(3, 1));
-        stats.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, borderColor()),
-                BorderFactory.createEmptyBorder(0, 16, 0, 10)));
-        JLabel heading = label(tr("ПОДКЛЮЧЕНО", "CONNECTED"), 11, true);
-        heading.setForeground(mutedColor());
-        stats.add(heading);
+        JPanel stats = new JPanel(new FlowLayout(FlowLayout.LEADING, 12, 3));
         stats.add(devices);
         stats.add(sessions);
+        sessions.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
         sessions.setIcon(DashboardIcon.DOT);
         sessions.setForeground(successColor());
         updateCounts(new ets2painelweb.web.WebServer.Connections(0, 0));
-        add(stats, BorderLayout.EAST);
+        add(stats, BorderLayout.NORTH);
     }
 
     void updateAddress(Ipv4NetworkInterface network, String url) {

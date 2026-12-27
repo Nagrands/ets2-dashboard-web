@@ -19,7 +19,11 @@ final class MapsPanel {
     private final JLabel state = label(" ",15,true);
     private final JLabel source = new JLabel(" ");
     private final JTextField path = readOnlyField();
-    private final JTextArea details = new JTextArea(5,28);
+    private final JTextArea details = new JTextArea(3,28);
+    private final JScrollPane tags;
+    private final JPanel dlc = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING, 6, 3));
+    private final JLabel amount = label("", 14, true);
+    private java.util.List<String> lastLoaded = java.util.List.of();
     private final JProgressBar progress = new JProgressBar(0,100);
     private final JButton rebuild, automatic;
     private MapControl.Snapshot previous;
@@ -27,22 +31,33 @@ final class MapsPanel {
     MapsPanel(MapControl maps, PersistedSettings settings, Consumer<File> open) {
         this.maps = maps;
         this.settings = settings;
-        progress.setStringPainted(true);
+        progress.setStringPainted(false);
+        progress.setPreferredSize(new java.awt.Dimension(1, 8));
+        JPanel heading = new JPanel(new java.awt.BorderLayout());
+        heading.add(state);
+        heading.add(amount, java.awt.BorderLayout.EAST);
+        dlc.setOpaque(false);
+        tags = new JScrollPane(dlc, JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        tags.setPreferredSize(new java.awt.Dimension(1, 54));
+        tags.setBorder(null);
+        tags.setVisible(false);
+        tags.getHorizontalScrollBar().setUnitIncrement(32);
         state.setIcon(DashboardIcon.MAPS);
         details.setEditable(false);
+        details.setBackground(new java.awt.Color(ThemeManager.isDark() ? 0x14202b : 0xffffff));
         details.setFont(state.getFont().deriveFont(java.awt.Font.PLAIN,14f));
         details.setLineWrap(true);
         details.setWrapStyleWord(true);
         rebuild = primaryButton(tr("Пересобрать карту","Rebuild map"),this::request);
         automatic = button(tr("Автоопределение","Detect automatically"),()->select(null));
-        addSection(page,card(tr("Подготовка карты ETS2", "ETS2 map preparation"),state,progress,actions(rebuild,
+        addSection(page,card(tr("Карта ETS2", "ETS2 map"),heading,progress,actions(rebuild,
                 button(tr("Папка карты","Map folder"),()->{
                     var directory = maps.snapshot().folder();
                     open.accept((Files.isDirectory(directory) ? directory : directory.getParent().getParent()).toFile());
                 }))));
         addSection(page,card(tr("Файлы игры","Game files"),source,path,actions(
                 button(tr("Выбрать папку…","Choose folder…"),this::choose),automatic)));
-        addSection(page,card(tr("Дополнения и диагностика","DLC and diagnostics"),new JScrollPane(details),
+        addSection(page,card(tr("Дополнения и диагностика","DLC and diagnostics"),tags,new JScrollPane(details),
                 actions(button(tr("Открыть отчёт","Open report"),()->{
                     var report = maps.snapshot().folder().resolve("report.json");
                     if (Files.isRegularFile(report)) open.accept(report.toFile());
@@ -118,14 +133,38 @@ final class MapsPanel {
             };
         };
         state.setText(text);
-        state.setForeground(snapshot.state().equals("ready") ? successColor() : page.getForeground());
+        state.setForeground(busy ? LogTable.ink(EventLog.Level.INFO) : switch (snapshot.state()) {
+            case "ready" -> successColor();
+            case "waiting" -> warningColor();
+            case "partial" -> new java.awt.Color(ThemeManager.isDark() ? 0xffaa66 : 0x984000);
+            case "unavailable" -> LogTable.ink(EventLog.Level.ERROR);
+            default -> page.getForeground();
+        });
+        progress.setForeground(state.getForeground());
         boolean sectors = busy && p.total()>0;
         int percent = sectors ? (int)(100L*p.processed()/p.total()) : 0;
         progress.setIndeterminate(busy && !sectors);
         progress.setValue(sectors ? percent : (snapshot.state().equals("ready") || snapshot.state().equals("waiting")) ? 100 : 0);
         progress.setString(sectors ? percent+"%   ·   "+p.processed()+" / "+p.total() : "");
         String info = tr("Загружено DLC · ","DLC loaded · ")+snapshot.loaded().size();
-        if (!snapshot.loaded().isEmpty()) info+="\n"+String.join(", ",snapshot.loaded());
+        amount.setText(sectors ? progress.getString() : !busy && progress.getValue() == 100 ? "100%" : "");
+        if (!lastLoaded.equals(snapshot.loaded())) {
+            lastLoaded = java.util.List.copyOf(snapshot.loaded());
+            tags.setVisible(!lastLoaded.isEmpty());
+            dlc.removeAll();
+            for (String name : lastLoaded) {
+                JLabel tag = label("", 14, false);
+                tag.putClientProperty("html.disable", true);
+                tag.setText(name);
+                tag.setIcon(DashboardIcon.CHECK);
+                tag.setForeground(successColor());
+                tag.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(borderColor(), 1, true),
+                        BorderFactory.createEmptyBorder(5, 9, 5, 9)));
+                dlc.add(tag);
+            }
+            dlc.revalidate();
+            dlc.repaint();
+        }
         if (!snapshot.failed().isEmpty()) info+="\n"+tr("Ошибка чтения · ","Read error · ")+String.join(", ",snapshot.failed());
         if (!snapshot.reason().isBlank()) info+="\n"+snapshot.reason();
         if (snapshot.state().equals("partial") || snapshot.state().equals("unavailable"))

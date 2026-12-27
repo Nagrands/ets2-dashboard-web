@@ -16,6 +16,9 @@ final class NetworkEditor {
     private final JComboBox<Ipv4NetworkInterface> adapters;
     private final JButton apply, cancel, refresh;
     private boolean busy;
+    private String original = "";
+    private Object initialAdapter;
+    private final JLabel pending = label(" ", 13, true);
 
     NetworkEditor(JComboBox<Ipv4NetworkInterface> adapters, Runnable submit, Runnable reset, Runnable reload) {
         this.adapters = adapters;
@@ -24,6 +27,7 @@ final class NetworkEditor {
         cancel = button(tr("Отмена", "Cancel"), reset);
         refresh = button(tr("Обновить список", "Refresh list"), reload);
         mode.addActionListener(e -> update());
+        adapters.addActionListener(e -> update());
         var listener = new DocumentListener() {
             public void changedUpdate(DocumentEvent e) { update(); }
             public void insertUpdate(DocumentEvent e) { update(); }
@@ -35,14 +39,23 @@ final class NetworkEditor {
     }
 
     JPanel panel(boolean override) {
+        preview.setOpaque(true);
+        preview.setForeground(accent());
+        preview.setBackground(new java.awt.Color(ThemeManager.isDark() ? 0x173731 : 0xd9f4ed));
+        preview.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        pending.setForeground(warningColor());
+        JPanel fields = new JPanel(new java.awt.GridLayout(1, 2, 10, 0));
+        fields.add(stack(label(tr("Локальный IPv4", "Local IPv4"), 14, false), ip));
+        fields.add(stack(label(override ? tr("TCP-порт · --porta=", "TCP port · --porta=")
+                : tr("TCP-порт", "TCP port"), 14, false), port));
+        message.setFont(ThemeManager.font(false, 13));
+        message.setVisible(!message.getText().isBlank());
+        message.addPropertyChangeListener("text", e -> message.setVisible(!message.getText().isBlank()));
         return card(tr("Подключение", "Connection"), mode,
-                new JLabel(tr("Адаптер для ссылки", "Link adapter")), adapters,
-                new JLabel(tr("Локальный IPv4", "Local IPv4")), ip,
-                new JLabel(override ? tr("TCP-порт · задан через --porta=", "TCP port · set by --porta=")
-                        : tr("TCP-порт", "TCP port")), port, preview,
-                new JLabel(tr("При смене адреса откройте новую ссылку на устройствах.",
-                        "If the address changes, open the new link on your devices.")),
-                message, actions(refresh, cancel, apply));
+                label(tr("Адаптер для ссылки", "Link adapter"), 14, false), adapters,
+                fields, preview, label(tr("При смене адреса откройте новую ссылку на устройствах.",
+                        "If the address changes, open the new link on your devices."), 13, false),
+                pending, message, actions(apply, cancel, refresh));
     }
 
     void reset(String host, int tcp, List<Ipv4NetworkInterface> list) {
@@ -50,11 +63,14 @@ final class NetworkEditor {
         reload(list);
         ip.setSelectedItem(host.isEmpty() ? list.getFirst().ip() : host);
         port.setText(String.valueOf(tcp));
+        initialAdapter = adapters.getSelectedItem();
+        original = signature();
         message.setText(" ");
         update();
     }
 
     void reload(List<Ipv4NetworkInterface> list) {
+        initialAdapter = adapters.getSelectedItem();
         String draft = input();
         ip.setModel(new DefaultComboBoxModel<>(list.stream().map(Ipv4NetworkInterface::ip).toArray(String[]::new)));
         ip.setSelectedItem(draft);
@@ -76,8 +92,16 @@ final class NetworkEditor {
         update();
     }
 
+    private String signature() {
+        return mode.getSelectedIndex() + ":" + (mode.getSelectedIndex() == 1 ? input() : "")
+                + ":" + port.getText().strip();
+    }
+
     void update() {
         boolean manual = mode.getSelectedIndex() == 1;
+        boolean changed = !original.equals(signature()) || (!manual && !java.util.Objects.equals(initialAdapter, adapters.getSelectedItem()));
+        pending.setText(changed ? tr("Есть несохранённые изменения", "Unsaved changes") : " ");
+        pending.setVisible(changed);
         adapters.setEnabled(!busy && !manual);
         ip.setEnabled(!busy && manual);
         var selected = (Ipv4NetworkInterface) adapters.getSelectedItem();

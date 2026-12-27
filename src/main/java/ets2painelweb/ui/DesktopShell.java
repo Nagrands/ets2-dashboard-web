@@ -31,23 +31,39 @@ final class DesktopShell {
 
     static JPanel build(Image icon, JMenuBar menu, JComponent content, JLabel online,
                         int port, Page selected, Consumer<Page> navigate) {
+        return build(icon, menu, content, online, port, selected, navigate, false, value -> true);
+    }
+
+    static JPanel build(Image icon, JMenuBar menu, JComponent content, JLabel online,
+                        int port, Page selected, Consumer<Page> navigate, boolean collapsed,
+                        java.util.function.Predicate<Boolean> save) {
         JPanel nav = sidebar(selected, navigate);
-        JPanel root = new JPanel(new BorderLayout()) {
-            @Override public void doLayout() {
-                boolean compact = getWidth() < 920 || getHeight() < 620;
-                int width = compact ? 64 : 184;
-                if (nav.getPreferredSize().width != width) {
-                    nav.setPreferredSize(new Dimension(width, 0));
-                    for (Component child : nav.getComponents()) {
-                        if (child instanceof JToggleButton b) {
-                            b.setText(compact ? null : b.getToolTipText());
-                            b.setHorizontalAlignment(compact ? SwingConstants.CENTER : SwingConstants.LEFT);
-                        } else if (child instanceof JLabel) child.setVisible(!compact);
-                    }
-                }
-                super.doLayout();
+        JPanel root = new JPanel(new BorderLayout());
+        JButton toggle = new JButton();
+        toggle.putClientProperty("JButton.buttonType", "borderless");
+        toggle.setIcon(DashboardIcon.SIDEBAR);
+        toggle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        toggle.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        nav.add(toggle, 0);
+        Consumer<Boolean> resize = compact -> {
+            nav.setPreferredSize(new Dimension(compact ? 64 : 200, 0));
+            String hint = compact ? tr("Развернуть меню", "Expand menu") : tr("Свернуть меню", "Collapse menu");
+            toggle.setToolTipText(hint);
+            toggle.getAccessibleContext().setAccessibleName(hint);
+            for (Component child : nav.getComponents()) {
+                if (child instanceof JToggleButton b) {
+                    b.setText(compact ? null : b.getToolTipText());
+                    b.setHorizontalAlignment(compact ? SwingConstants.CENTER : SwingConstants.LEFT);
+                } else if (child instanceof JLabel) child.setVisible(!compact);
             }
+            root.revalidate();
+            root.repaint();
         };
+        resize.accept(collapsed);
+        toggle.addActionListener(e -> {
+            boolean next = nav.getPreferredSize().width != 64;
+            if (save.test(next)) resize.accept(next);
+        });
         JPanel header = header(icon, menu);
         root.add(header, BorderLayout.NORTH);
         root.add(nav, BorderLayout.WEST);
@@ -80,12 +96,9 @@ final class DesktopShell {
         header.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()),
                 new EmptyBorder(7, 17, 7, 12)));
         if (icon != null) header.add(new JLabel(new ImageIcon(icon.getScaledInstance(36, 36, Image.SCALE_SMOOTH))), BorderLayout.WEST);
-        JPanel brand = new JPanel(new GridLayout(2, 1));
+        JPanel brand = new JPanel(new GridLayout(1, 1));
         brand.putClientProperty(COMPONENT_TITLE_BAR_CAPTION, true);
         brand.add(label("ETS2 Dashboard Web", 16, true));
-        JLabel version = label(tr("СЕРВЕР ТЕЛЕМЕТРИИ", "TELEMETRY SERVER"), 10, true);
-        version.setForeground(mutedColor());
-        brand.add(version);
         header.add(brand, BorderLayout.CENTER);
         JPanel tools = new JPanel(new GridBagLayout());
         menu.setOpaque(false);
@@ -152,10 +165,11 @@ final class DesktopShell {
             button.setRolloverEnabled(true);
             button.setOpaque(false);
             button.setHorizontalAlignment(SwingConstants.LEFT);
-            button.setFont(button.getFont().deriveFont(Font.PLAIN, 15f));
+            button.setFont(ThemeManager.font(false, 15f));
             button.setIconTextGap(9);
             button.setBorder(new EmptyBorder(0, 10, 0, 6));
             button.setFocusPainted(true);
+            button.setMinimumSize(new Dimension(36, 34));
             button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
             button.setPreferredSize(new Dimension(150, 40));
             button.setAlignmentX(Component.LEFT_ALIGNMENT);

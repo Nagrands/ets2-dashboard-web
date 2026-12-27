@@ -30,8 +30,9 @@ final class PluginPanel {
 
     JPanel panel() {
         status.setIcon(DashboardIcon.DOT);
-        return card(game.steamFolderName, status, path, actions(
-                button(tr("Выбрать папку…", "Choose folder…"), () -> install(true)), install, remove));
+        status.setFont(ThemeManager.font(true, 14));
+        return card(game.steamFolderName, status, label(tr("Папка игры", "Game folder"), 13, false), path, actions(install,
+                button(tr("Выбрать папку…", "Choose folder…"), () -> install(true)), remove));
     }
 
     void refresh() {
@@ -68,6 +69,8 @@ final class PluginPanel {
         });
         status.setForeground(state == PluginState.CURRENT ? successColor() : warningColor());
         install.setText(state == PluginState.MISSING ? tr("Установить", "Install") : tr("Переустановить", "Reinstall"));
+        primary(install, state == PluginState.MISSING);
+        remove.setVisible(state == PluginState.CURRENT || state == PluginState.DIFFERENT || state == PluginState.NO_SOURCE);
         install.setEnabled(state == PluginState.MISSING || state == PluginState.CURRENT || state == PluginState.DIFFERENT);
         remove.setEnabled(state == PluginState.CURRENT || state == PluginState.DIFFERENT || state == PluginState.NO_SOURCE);
     }
@@ -96,8 +99,19 @@ final class PluginPanel {
     }
 
     private void remove() {
-        if (!confirm(tr("Удалить плагин только из этой игры? Файл .bak будет заменён.",
-                "Remove the plugin from this game only? Any existing .bak will be replaced."), plugins.folder(game))) return;
+        String question = tr("Удалить плагин из ", "Remove plugin from ") + game.shortName + "?";
+        String cancel = tr("Отмена", "Cancel");
+        String delete = tr("Удалить плагин", "Remove plugin");
+        JLabel warning = label(tr("Существующий файл .bak будет заменён.", "Any existing .bak will be replaced."), 14, true);
+        warning.setForeground(warningColor());
+        warning.setIcon(DashboardIcon.WARNING);
+        JTextField target = readOnlyField();
+        target.setText(plugins.folder(game));
+        target.setCaretPosition(0);
+        Object[] contents = {label(question, 18, true), tr("Другая игра и правило брандмауэра не изменятся.",
+                "The other game and the firewall rule will be unchanged."), target, warning};
+        if (JOptionPane.showOptionDialog(status, contents, game.steamFolderName, JOptionPane.DEFAULT_OPTION,
+                JOptionPane.PLAIN_MESSAGE, null, new Object[]{cancel, delete}, cancel) != 1) return;
         String name = game.shortName;
         try {
             plugins.remove(game);

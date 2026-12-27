@@ -6,7 +6,7 @@ import java.awt.geom.Path2D;
 
 /** Small line icons drawn in logical pixels so they follow the display scale and theme. */
 enum DashboardIcon implements Icon {
-    OVERVIEW, PANELS, MAPS, NETWORK, KEYS, PLUGINS, LOGS, SETTINGS, GAME, SIGNAL, COPY, OPEN, SEARCH, FOLDER, CHECK, RESTART, EXIT, DOT, INFO, WARNING;
+    OVERVIEW, PANELS, MAPS, NETWORK, KEYS, PLUGINS, LOGS, SETTINGS, GAME, SIGNAL, COPY, OPEN, SEARCH, FOLDER, CHECK, RESTART, EXIT, DOT, INFO, WARNING, SIDEBAR, QR, TRASH;
 
     @Override public int getIconWidth() { return this == DOT ? 12 : 16; }
     @Override public int getIconHeight() { return getIconWidth(); }
@@ -18,6 +18,9 @@ enum DashboardIcon implements Icon {
         g.setStroke(new BasicStroke(1.55f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.setColor(c.getForeground());
         switch (this) {
+            case SIDEBAR -> { g.drawRoundRect(1, 2, 14, 12, 3, 3); g.drawLine(6, 2, 6, 14); }
+            case QR -> { g.drawRect(1, 1, 5, 5); g.drawRect(10, 1, 5, 5); g.drawRect(1, 10, 5, 5); path(g, 10, 10, 12, 10, 12, 13, 15, 13, 15, 15); }
+            case TRASH -> { path(g, 3, 4, 4, 15, 12, 15, 13, 4); path(g, 1, 4, 15, 4); path(g, 6, 3, 6, 1, 10, 1, 10, 3); }
             case SEARCH -> {
                 g.drawOval(1, 1, 9, 9);
                 g.drawLine(9, 9, 14, 14);

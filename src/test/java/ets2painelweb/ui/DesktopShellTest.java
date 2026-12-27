@@ -67,10 +67,14 @@ class DesktopShellTest {
                             Graphics2D g = image.createGraphics();
                             try { root.printAll(g); } finally { g.dispose(); }
                             assertTrue(view.connection.getWidth() > 0);
+                            var toggle = components(root, JButton.class).filter(b -> b.getIcon() == DashboardIcon.SIDEBAR).findFirst().orElseThrow();
+                            assertTrue(buttons.stream().allMatch(b -> b.getText() != null));
+                            toggle.doClick(0);
                             assertTrue(buttons.stream().allMatch(b -> b.getText() == null && b.getToolTipText() != null));
                             root.setSize(820, 690);
                             layout(root);
                             assertTrue(buttons.stream().allMatch(b -> b.getText() == null));
+                            toggle.doClick(0);
                             root.setSize(1024, 704);
                             layout(root);
                             assertTrue(buttons.stream().allMatch(b -> b.getToolTipText().equals(b.getText())));

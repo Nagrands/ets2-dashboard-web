@@ -35,7 +35,7 @@ final class LogPanel {
     LogPanel(EventLog log) { this.log = log; }
 
     JPanel build(Consumer<String> clipboard, Runnable openFolder) {
-        JLabel subtitle = hint(tr("История событий текущего сеанса", "Current session history"));
+        JLabel subtitle = hint(tr("До %d событий за сеанс", "Up to %d events per session").formatted(EventLog.LIMIT));
         JPanel panel = new JPanel(new BorderLayout()) {
             @Override public void doLayout() {
                 boolean compact = getHeight() < 500;
@@ -48,9 +48,9 @@ final class LogPanel {
                 return getHeight() < 500 ? new Insets(8, 12, 8, 12) : new Insets(18, 22, 18, 22);
             }
         };
-        JPanel header = new JPanel(new BorderLayout(12, 12));
+        JPanel header = new JPanel(new BorderLayout(12, 8));
         JPanel title = new JPanel(new BorderLayout(0, 4));
-        title.add(label(tr("Журнал", "Logs"), 26, true));
+        title.add(label(tr("Журнал", "Logs"), 28, true));
         title.add(subtitle, BorderLayout.SOUTH);
         header.add(title, BorderLayout.WEST);
         count = label("", 13, true);
@@ -78,9 +78,7 @@ final class LogPanel {
                 refresh(true);
             }
         });
-        controls.add(search);
-        controls.add(hint(tr("До %d событий за сеанс", "Up to %d events per session")
-                .formatted(EventLog.LIMIT)), BorderLayout.EAST);
+        controls.add(search, BorderLayout.NORTH);
         filters.clear();
         addFilter(null);
         addFilter(EventLog.Level.SUCCESS);
@@ -104,7 +102,7 @@ final class LogPanel {
         empty = new JLabel("", SwingConstants.CENTER);
         scroll = new JScrollPane(table);
         panel.add(scroll);
-        copy = button(tr("Копировать", "Copy"), () -> clipboard.accept(text(table.forCopy())));
+        copy = primaryButton(tr("Копировать", "Copy"), () -> clipboard.accept(text(table.forCopy())));
         table.getInputMap().put(KeyStroke.getKeyStroke("control C"), "copyEvents");
         table.getActionMap().put("copyEvents", new AbstractAction() {
             public void actionPerformed(ActionEvent e) { copy.doClick(0); }
@@ -118,6 +116,9 @@ final class LogPanel {
         export.setIcon(DashboardIcon.OPEN);
         for (var action : List.of(copy, export, folder, clear)) action.setMargin(new Insets(6, 8, 6, 8));
         panel.add(actionLine(clear, false, copy, export, folder), BorderLayout.SOUTH);
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) updateActions();
+        });
         refresh(true);
         return panel;
     }
@@ -179,7 +180,7 @@ final class LogPanel {
 
     private void addFilter(EventLog.Level level) {
         var chip = new JToggleButton();
-        chip.setMargin(new Insets(5, 6, 5, 6));
+        chip.setMargin(new Insets(6, 3, 6, 3));
         if (ThemeManager.isDark()) chip.setBackground(new Color(0x14212b));
         chip.setForeground(level == null ? successColor() : LogTable.ink(level));
         chip.addActionListener(e -> {
@@ -189,13 +190,22 @@ final class LogPanel {
         filters.put(level, chip);
     }
 
+    private void updateActions() {
+        int selected = table.getSelectedRowCount();
+        count.setText(tr("Показано %d из %d", "Showing %d of %d").formatted(visible.size(), log.size())
+                + (selected == 0 ? "" : tr(" · Выбрано ", " · Selected ") + selected));
+        copy.setText(selected > 0 ? tr("Копировать выбранные", "Copy selected")
+                : visible.size() == log.size() ? tr("Копировать все", "Copy all") : tr("Копировать видимые", "Copy visible"));
+        export.setText(visible.isEmpty() ? tr("Экспорт…", "Export…") : tr("Экспорт TXT", "Export TXT") + " · " + visible.size());
+    }
+
     void refresh() { refresh(false); }
 
     private void refresh(boolean reset) {
         var matches = log.matching(null, query);
         filters.forEach((level, chip) -> {
             long n = level == null ? matches.size() : matches.stream().filter(e -> e.level() == level).count();
-            chip.setText("●  " + (level == null ? tr("Все", "All") : level) + "  " + n);
+            chip.setText("● " + (level == null ? tr("Все", "All") : level) + "  " + n);
             chip.setSelected(level == filter);
         });
         visible = filter == null ? matches : matches.stream().filter(e -> e.level() == filter).toList();
@@ -206,7 +216,7 @@ final class LogPanel {
                 : tr("Нет совпадений. Измените запрос или фильтр.", "No matches. Change the search or filter."));
         Component content = visible.isEmpty() ? empty : table;
         if (scroll.getViewport().getView() != content) scroll.setViewportView(content);
-        count.setText(tr("Показано %d из %d", "Showing %d of %d").formatted(visible.size(), log.size()));
+        updateActions();
         copy.setEnabled(!visible.isEmpty());
         export.setEnabled(!visible.isEmpty());
         clear.setEnabled(log.size() > 0);

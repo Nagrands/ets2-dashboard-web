@@ -25,9 +25,8 @@ final class DashboardCatalog {
     private final Map<String, Section> sections = new LinkedHashMap<>();
     private final Map<String, JLabel> headings = new LinkedHashMap<>();
 
-    final JPanel page = WindowComponents.page(tr("Панели", "Panels"),
-            tr("Откройте панель на ПК или отсканируйте её QR-код телефоном.",
-                    "Open a dashboard on this PC or scan its QR code with your phone."));
+    final JPanel page = new JPanel();
+    private final JPanel header = new JPanel(new BorderLayout(16, 8));
     private final List<java.util.function.IntConsumer> layouts = new ArrayList<>();
     private final List<Entry> entries = new ArrayList<>();
     private record Preview(Path file, JLabel label, String title) {}
@@ -49,6 +48,8 @@ final class DashboardCatalog {
 
     DashboardCatalog(Path html, PersistedSettings settings, Consumer<String> open, Consumer<String> copy,
                      PreviewCache cache) {
+        page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
+        page.setBorder(BorderFactory.createEmptyBorder(0, 16, 4, 16));
         this.skins = html.resolve("skins");
         this.settings = settings;
         this.open = open;
@@ -67,8 +68,16 @@ final class DashboardCatalog {
         });
         String prompt = tr("Поиск по названию или марке", "Search by name or brand");
         search.getAccessibleContext().setAccessibleName(prompt);
-        addSection(page, card(prompt, search));
-        addSection(page, filters);
+        search.putClientProperty("JTextField.placeholderText", prompt);
+        search.putClientProperty("JTextField.leadingIcon", DashboardIcon.SEARCH);
+        search.putClientProperty("JTextField.showClearButton", true);
+        JPanel heading = new JPanel(new BorderLayout(12, 0));
+        heading.add(label(tr("Панели", "Panels"), 28, true));
+        heading.add(count, BorderLayout.EAST);
+        header.setBorder(BorderFactory.createEmptyBorder(14, 16, 6, 16));
+        header.add(heading, BorderLayout.WEST);
+        header.add(search);
+        header.add(filters, BorderLayout.SOUTH);
         for (String category : List.of("modern", "classic", "custom")) {
             panels.stream().filter(panel -> panel.category().equals(category))
                     .sorted(Comparator.comparingInt((PanelDefinition p) -> switch (p.collection()) {
@@ -154,17 +163,20 @@ final class DashboardCatalog {
         return new Section(panel.category(), title, button);
     }
 
+    private final JLabel count = label("", 14, false);
     private final JTextField search = new JTextField();
 
     private void filter() {
         String query = search.getText().strip().toLowerCase(java.util.Locale.ROOT);
         Map<String, Integer> counts = new LinkedHashMap<>();
+        int matched = 0;
         for (var entry : entries) {
             String category = sections.get(entry.key()).category();
             boolean matches = selected.equals("all") || selected.equals(category)
                     || (selected.equals("favorites") && settings.favorites.contains(entry.id()));
             matches &= entry.keywords().contains(query);
             if (matches) {
+                matched++;
                 counts.merge(category, 1, Integer::sum);
                 counts.merge(entry.key(), 1, Integer::sum);
             }
@@ -181,6 +193,7 @@ final class DashboardCatalog {
             button.setSelected(expanded);
             button.setText((expanded ? "⌄   " : "›   ") + section.label() + "   " + counts.getOrDefault(key, 0));
         });
+        count.setText(matched + tr(" из ", " of ") + entries.size());
         empty.setVisible(counts.isEmpty());
         page.revalidate();
         page.repaint();
@@ -200,6 +213,8 @@ final class DashboardCatalog {
 
     private void styleFavorite(String id, JButton star) {
         boolean saved = settings.favorites.contains(id);
+        star.setFont(new Font(Font.DIALOG, Font.PLAIN, 20));
+        star.putClientProperty("JButton.buttonType", "borderless");
         star.setText(saved ? "★" : "☆");
         star.setForeground(saved ? new Color(0xe4a11b) : mutedColor());
     }
@@ -223,11 +238,12 @@ final class DashboardCatalog {
         info.setOpaque(false);
         JPanel heading = new JPanel(new BorderLayout());
         heading.setOpaque(false);
-        heading.add(label(title, 16, true), BorderLayout.CENTER);
+        heading.add(label(title, 18, true), BorderLayout.CENTER);
         info.add(heading, BorderLayout.NORTH);
         JTextArea summary = new JTextArea(description);
         if (!description.isBlank() && !description.equals(credit)) {
             summary.setFont(UIManager.getFont("Label.font"));
+            ((javax.swing.text.DefaultCaret) summary.getCaret()).setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE);
             summary.setLineWrap(true);
             summary.setWrapStyleWord(true);
             summary.setEditable(false);
@@ -241,9 +257,11 @@ final class DashboardCatalog {
         }
         details.add(info, BorderLayout.NORTH);
         JTextArea address = new JTextArea();
-        address.setFont(UIManager.getFont("Label.font"));
+        address.setFont(ThemeManager.font(false, 13));
+        address.setForeground(mutedColor());
         address.setEditable(false);
         address.setOpaque(false);
+        ((javax.swing.text.DefaultCaret) address.getCaret()).setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE);
         address.setLineWrap(true);
         address.setWrapStyleWord(true);
         details.add(address, BorderLayout.CENTER);
@@ -291,7 +309,7 @@ final class DashboardCatalog {
         for (Entry entry : entries) {
             String url = baseUrl.isEmpty() ? "" : baseUrl + "dashboard-host.html?skin=" + URLEncoder.encode(entry.id(), StandardCharsets.UTF_8);
             entry.address().setText(url);
-            entry.address().setCaretPosition(0);
+
             entry.address().setToolTipText(url);
             entry.qr().setEnabled(!url.isEmpty() && !network.localOnly());
             entry.qr().setToolTipText(network.localOnly()
@@ -304,7 +322,45 @@ final class DashboardCatalog {
         label.setPreferredSize(new Dimension(PreviewCache.WIDTH, PreviewCache.HEIGHT));
         Path file = skins.resolve(id).resolve(tr("dashboard.jpg", "dashboard.en.jpg"));
         previews.add(new Preview(file, label, title));
+        label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        label.setToolTipText(tr("Увеличить превью", "Enlarge preview"));
+        label.setFocusable(true);
+        label.setBorder(BorderFactory.createEmptyBorder());
+        label.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 1) enlarge(label, file, title);
+            }
+        });
+        label.registerKeyboardAction(e -> enlarge(label, file, title), KeyStroke.getKeyStroke("ENTER"), JComponent.WHEN_FOCUSED);
         return label;
+    }
+
+    private void enlarge(JLabel label, Path path, String title) {
+        if (label.getIcon() == null || !label.isEnabled()) return;
+        Rectangle bounds = label.getGraphicsConfiguration().getBounds();
+        label.setEnabled(false);
+        new SwingWorker<ImageIcon, Void>() {
+            protected ImageIcon doInBackground() throws Exception {
+                Path source = java.nio.file.Files.isRegularFile(path) ? path : path.resolveSibling("dashboard.jpg");
+                var image = javax.imageio.ImageIO.read(source.toFile());
+                if (image == null) throw new java.io.IOException();
+                double scale = Math.min(bounds.width * .8 / image.getWidth(), bounds.height * .75 / image.getHeight());
+                int w = Math.max(1, (int)(image.getWidth() * scale));
+                int h = Math.max(1, (int)(image.getHeight() * scale));
+                return new ImageIcon(image.getScaledInstance(w, h, Image.SCALE_SMOOTH));
+            }
+            protected void done() {
+                label.setEnabled(true);
+                if (!label.isShowing()) return;
+                try {
+                    JOptionPane.showMessageDialog(page, new JLabel(get()), title, JOptionPane.PLAIN_MESSAGE);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    JOptionPane.showMessageDialog(page, tr("Нет превью", "No preview"));
+                }
+            }
+        }.execute();
     }
 
     JScrollPane scrollPane() {
@@ -321,8 +377,16 @@ final class DashboardCatalog {
             public int getScrollableBlockIncrement(Rectangle r, int axis, int direction) { return Math.max(16, r.height-16); }
         }
         var scroll = new JScrollPane(new CatalogView());
+        scroll.setColumnHeaderView(header);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         var viewport = scroll.getViewport();
+        // Start at the first group after initial layout, preserving subsequent scroll positions.
+        scroll.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentShown(java.awt.event.ComponentEvent e) {
+                scroll.removeComponentListener(this);
+                SwingUtilities.invokeLater(() -> viewport.setViewPosition(new Point()));
+            }
+        });
         viewport.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent e) {
                 reflow(viewport.getWidth());
@@ -336,7 +400,7 @@ final class DashboardCatalog {
         int available = width - border.left - border.right;
         if (available <= 0) return;
         wrapButtons(filters, available);
-        filters.setMaximumSize(new Dimension(Integer.MAX_VALUE, filters.getPreferredSize().height));
+        header.revalidate();
         for (var layout : layouts) layout.accept(available);
         page.revalidate();
     }

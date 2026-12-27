@@ -53,6 +53,7 @@ final class SettingsStore {
             });
             if (preserveOriginal) LoggerFactory.getLogger(SettingsStore.class).warn(
                     tr("Пропущены неверные поля settings.json", "Skipped invalid settings.json fields"));
+            if ("system".equals(valid.path("theme").asText())) valid.put("theme", "dark");
             return JSON.treeToValue(valid, PersistedSettings.class);
         } catch (IOException e) {
             preserveOriginal = true;
@@ -70,7 +71,7 @@ final class SettingsStore {
             case "theme" -> Set.of("dark", "light", "system").contains(value.asText());
             case "telemetryHz" -> value.isIntegralNumber() && value.canConvertToInt()
                     && Set.of(20, 30, 60).contains(value.intValue());
-            case "firewallSetupHadErrors", "checkUpdatesOnStartup" -> value.isBoolean();
+            case "sidebarCollapsed", "firewallSetupHadErrors", "checkUpdatesOnStartup" -> value.isBoolean();
             case "lastNotifiedVersion", "routeMapPath", "ets2GamePath", "atsGamePath", "defaultNetworkInterface" -> value.isNull() || value.isTextual();
             default -> false;
         };

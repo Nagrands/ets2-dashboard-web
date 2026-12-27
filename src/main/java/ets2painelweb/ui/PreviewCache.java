@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 
 /** One bounded cache per window. All filesystem and image work runs off the EDT. */
 final class PreviewCache {
-    static final int WIDTH = 174, HEIGHT = 90;
+    static final int WIDTH = 316, HEIGHT = 170;
     private record Entry(FileTime modified, long size, BufferedImage image) {}
     private final LinkedHashMap<Path, Entry> cache = new LinkedHashMap<>(32, .75f, true);
 
@@ -28,7 +28,9 @@ final class PreviewCache {
             var graphics = scaled.createGraphics();
             try {
                 graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-                graphics.drawImage(source, 0, 0, WIDTH, HEIGHT, null);
+                double ratio = Math.min((double) WIDTH / source.getWidth(), (double) HEIGHT / source.getHeight());
+                int w = (int) (source.getWidth() * ratio), h = (int) (source.getHeight() * ratio);
+                graphics.drawImage(source, (WIDTH-w)/2, (HEIGHT-h)/2, w, h, null);
             } finally { graphics.dispose(); }
             cache.put(file, new Entry(modified, size, scaled));
             if (cache.size() > 64) cache.pollFirstEntry();

@@ -18,6 +18,36 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class KeyEditorTest {
+    @Test void draggingMovesOnlyTheDraft(@TempDir Path directory) throws Exception {
+        var defaults = KeyActionWhitelist.defaults();
+        var service = new GameKeyPressService(defaults, null, true, false, 0, 0);
+        Path file = directory.resolve("keys.json");
+        var editor = new KeyEditor(service, file);
+        SwingUtilities.invokeAndWait(() -> {
+            JPanel page = editor.build();
+            page.setSize(1000, page.getPreferredSize().height);
+            layout(page);
+            var handles = descendants(page).filter(c -> c.getCursor().getType() == Cursor.MOVE_CURSOR).toList();
+            assertTrue(handles.size() >= 3);
+            var first = (JLabel) handles.getFirst();
+            var point = SwingUtilities.convertPoint(handles.get(2), 3, 5, first);
+            for (int id : new int[]{java.awt.event.MouseEvent.MOUSE_DRAGGED, java.awt.event.MouseEvent.MOUSE_RELEASED}) {
+                first.dispatchEvent(new java.awt.event.MouseEvent(first, id, 0,
+                        java.awt.event.InputEvent.BUTTON1_DOWN_MASK, point.x, point.y, 1, false));
+            }
+            var moved = descendants(page).filter(c -> c.getCursor().getType() == Cursor.MOVE_CURSOR).toList();
+            assertEquals(first.getText(), ((JLabel)moved.get(2)).getText());
+            assertEquals(((JLabel)handles.get(1)).getText(), ((JLabel)moved.getFirst()).getText());
+            assertSame(defaults, service.whitelist());
+            assertFalse(Files.exists(file));
+        });
+    }
+
+    private static void layout(Container root) {
+        root.doLayout();
+        for (var c : root.getComponents()) if (c instanceof Container child) layout(child);
+    }
+
     @Test void resetStaysInDraftAcrossLanguageChangesUntilSaved(@TempDir Path directory) throws Exception {
         Path path = directory.resolve("keys.json");
         var custom = KeyActionWhitelist.defaults().withKey("hazard", 0x23, "H");
@@ -75,7 +105,9 @@ class KeyEditorTest {
     }
 
     private static JButton button(JPanel panel, String text) {
-        return descendants(panel)
+        return descendants(panel).flatMap(c -> c instanceof JButton b && b.getComponentPopupMenu() != null
+                ? java.util.stream.Stream.concat(java.util.stream.Stream.of(c), descendants(b.getComponentPopupMenu()))
+                : java.util.stream.Stream.of(c))
                 .filter(JButton.class::isInstance).map(JButton.class::cast)
                 .filter(b -> text.equals(b.getText())).findFirst().orElseThrow();
     }

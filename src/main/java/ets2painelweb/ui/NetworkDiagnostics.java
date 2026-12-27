@@ -31,8 +31,24 @@ final class NetworkDiagnostics {
     }
 
     JPanel panel() {
-        return card(tr("Диагностика сети", "Network diagnostics"),
-                scope, http, firewall, actions(check, allow));
+        scope.setFont(ThemeManager.font(false, 13));
+        http.setIcon(DashboardIcon.NETWORK);
+        firewall.setIcon(DashboardIcon.INFO);
+        check.setIcon(DashboardIcon.RESTART);
+        JPanel results = new JPanel(new java.awt.GridLayout(1, 2, 12, 4));
+        results.add(http);
+        results.add(firewall);
+        results.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                java.awt.GridLayout layout = (java.awt.GridLayout) results.getLayout();
+                int rows = results.getWidth() < 905 ? 2 : 1;
+                if (rows == layout.getRows()) return;
+                layout.setRows(rows);
+                results.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, results.getPreferredSize().height));
+                results.revalidate();
+            }
+        });
+        return card(tr("Диагностика сети", "Network diagnostics"), scope, results, actions(check, allow));
     }
 
     private void allowLan() {

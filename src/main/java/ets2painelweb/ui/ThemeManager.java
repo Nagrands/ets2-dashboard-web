@@ -10,27 +10,48 @@ import java.awt.*;
 public final class ThemeManager {
     public static final String DARK = "dark";
     public static final String LIGHT = "light";
-    public static final String SYSTEM = "system";
+    private static final Font REGULAR = load("Regular");
+    private static final Font SEMIBOLD = load("SemiBold");
+
+    private static Font load(String weight) {
+        try (var stream = ThemeManager.class.getResourceAsStream("/fonts/Inter-" + weight + ".ttf")) {
+            return Font.createFont(Font.TRUETYPE_FONT, stream).deriveFont(15f);
+        } catch (Exception ex) {
+            return new Font(Font.SANS_SERIF, weight.equals("Regular") ? Font.PLAIN : Font.BOLD, 15);
+        }
+    }
+
+    static Font font(boolean bold, float size) {
+        return (bold ? SEMIBOLD : REGULAR).deriveFont(size);
+    }
 
     private ThemeManager() {}
 
     public static String normalize(String theme) {
-        return LIGHT.equals(theme) || SYSTEM.equals(theme) ? theme : DARK;
+        return LIGHT.equals(theme) ? theme : DARK;
     }
 
     public static boolean apply(String theme) {
         try {
             boolean installed = switch (normalize(theme)) {
                 case LIGHT -> FlatLightLaf.setup();
-                case SYSTEM -> {
-                    UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-                    yield true;
-                }
                 default -> FlatDarkLaf.setup();
             };
             if (installed && UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf) {
                 UIDefaults defaults = UIManager.getLookAndFeelDefaults();
-                defaults.put("Button.arc", 10);
+                defaults.put("defaultFont", new javax.swing.plaf.FontUIResource(REGULAR));
+                defaults.put("ToggleButton.margin", new javax.swing.plaf.InsetsUIResource(7, 9, 7, 9));
+                defaults.put("TextField.margin", new javax.swing.plaf.InsetsUIResource(7, 10, 7, 10));
+                defaults.put("ToggleButton.background", new javax.swing.plaf.ColorUIResource(isDark() ? 0x101b27 : 0xf1f5f8));
+                defaults.put("TextField.inactiveBackground", new javax.swing.plaf.ColorUIResource(isDark() ? 0x0b121b : 0xf1f5f8));
+                defaults.put("TextArea.inactiveBackground", new javax.swing.plaf.ColorUIResource(isDark() ? 0x14202b : 0xffffff));
+                defaults.put("Button.margin", new javax.swing.plaf.InsetsUIResource(7, 9, 7, 9));
+                defaults.put("ComboBox.padding", new javax.swing.plaf.InsetsUIResource(6, 9, 6, 9));
+                defaults.put("Button.arc", 16);
+                defaults.put("Button.minimumWidth", 36);
+                defaults.put("ToggleButton.arc", 16);
+                defaults.put("Table.selectionBackground", new javax.swing.plaf.ColorUIResource(isDark() ? 0x173731 : 0xd9f4ed));
+                defaults.put("Table.selectionForeground", defaults.getColor("Label.foreground"));
                 var accent = new javax.swing.plaf.ColorUIResource(isDark() ? 0x62dfcc : 0x00766b);
                 defaults.put("Component.focusColor", accent);
                 defaults.put("ProgressBar.foreground", accent);

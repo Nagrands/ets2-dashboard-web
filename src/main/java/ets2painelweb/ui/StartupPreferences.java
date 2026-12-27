@@ -41,17 +41,22 @@ final class StartupPreferences {
         this.open = open;
     }
 
-    void addTo(JPanel page) {
+    void addTo(JPanel page) { addTo(page, new JPanel()); }
+
+    void addTo(JPanel page, JPanel application) {
         launch = new JCheckBox(tr("Запускать при входе в Windows", "Launch when I sign in to Windows"));
         launch.setOpaque(false);
         startupHint = new JLabel();
         showStartup(startup.status());
         launch.addActionListener(e -> changeStartup());
-        addSection(page, card(tr("Автозапуск", "Startup"), launch, startupHint));
+        launch.setIcon(new SwitchIcon());
+        startupHint.setFont(ThemeManager.font(false, 13));
+        JPanel startupCard = card(tr("Автозапуск", "Startup"), launch, startupHint);
 
         JCheckBox automatic = new JCheckBox(tr("Проверять обновления при запуске", "Check for updates at startup"),
                 settings.checkUpdatesOnStartup);
         automatic.setOpaque(false);
+        automatic.setIcon(new SwitchIcon());
         automatic.addActionListener(e -> {
             boolean previous = settings.checkUpdatesOnStartup;
             if (!settings.update(draft -> draft.checkUpdatesOnStartup = automatic.isSelected())) {
@@ -63,8 +68,8 @@ final class StartupPreferences {
         result = new JLabel();
         check = primaryButton(tr("Проверить сейчас", "Check now"), () -> check(null));
         updateResult();
-        addSection(page, card(tr("Обновления", "Updates") + " · " + AppConfig.version(), automatic,
-                new JLabel(tr("Проверка через GitHub. Установка вручную.", "Checks GitHub. Install updates manually.")),
+        pair(page, 980, stack(startupCard, application), card(tr("Обновления", "Updates") + " · " + AppConfig.version(), automatic,
+                label(tr("Проверка через GitHub. Установка вручную.", "Checks GitHub. Install updates manually."), 13, false),
                 result, actions(check, button(tr("Открыть релиз", "Open release"), () -> open.accept(latest == null ? ReleaseCheck.PAGE : latest.page())))));
     }
 

@@ -111,7 +111,7 @@ To prevent anyone from pressing keys on your PC improperly, the server:
 1. [Download the latest Windows x64 ZIP](https://github.com/Nagrands/ets2-dashboard-web/releases/latest/download/ets2-dashboard-web-windows-x64.zip) and extract the `ets2-dashboard-web` folder anywhere on your PC (e.g. `C:\Games\ets2-dashboard-web`). Right-click the zip → **Extract All**. Don't run the program from inside the zip.
 2. Open **`ets2-dashboard-web.exe`**. You don't need to install Java; it's bundled.
 3. The wizard checks Steam folders, ETS2 and ATS plugins and the firewall rule. Use **Folder…** if necessary. Select the games and local subnet access (TCP port 25555 by default). Close the game before replacing a DLL. The wizard skips up-to-date plugins and requests administrator permission at most once per attempt. Review each result and select **Retry…** if needed. Reopen the wizard under **Plugins** at any time.
-4. The program window shows the **dashboard address**, for example `http://192.168.0.10:25555/`. Under **Network**, select the adapter connected to the same network as your phone. If you see `127.0.0.1`, the address only works on this PC. Connect the PC to the network and click **Refresh list**.
+4. The program window shows the **dashboard address**, for example `http://192.168.0.10:25555/`. Under **Network**, select the adapter connected to the same network as your phone and click **Apply**. If you see `127.0.0.1`, the address only works on this PC. Connect the PC to the network and click **Refresh list**.
 5. Click **QR code** on **Overview** and scan it with your phone camera or open the address in your browser. Choose a dashboard on your phone.
    - Tip: use "Add to Home Screen" to open the dashboard full screen, like an app.
 6. Start the game. Once you're on the road, the dashboard lights up.
@@ -120,11 +120,13 @@ Use **•••** in the header to open the Server, Language and Help menus. The
 
 The Windows application has eight sections: **Overview** (game and telemetry status, dashboard URL, QR code and recent events), **Panels** (Modern, Classic and Custom dashboards with independent Windows favorites), **Maps** (ETS2 map progress, folder selection, rebuild and DLC report), **Network** (network adapter, refresh, dashboard and API addresses), **Controls** (edit, import, export and reset bindings), **Plugins** (setup and removal), **Logs** (search, filters and export), and **Settings** (theme, language, performance, startup and updates).
 
-At smaller sizes, navigation labels collapse to icons with tooltips and cards stack vertically. The minimum window size is 800 × 560.
+The Windows app includes Inter. Choose Dark or Light in Settings. Existing System preferences switch to Dark. Use the button above the sidebar to collapse it to icons with tooltips. The app remembers your choice after restart. Cards stack in narrow windows. The minimum window size is 800 × 560.
 
 **Overview** estimates devices by unique IP address and counts each telemetry WebSocket as one session. At startup a background check validates dashboard configurations and checks for statically referenced files. See **Logs** for errors. The check does not execute JavaScript or cover dynamically generated paths.
 
-Under **Panels**, search by name, ID or brand, open a dashboard on the PC, copy its direct link or scan its QR code. Links update when you switch network adapters.
+In **Controls**, click a binding to edit it. Drag a command name or use the arrows to reorder commands, then click **Save**. **More** contains import, export, restore and reset.
+
+Under **Panels**, search by name, ID or brand, open a dashboard on the PC, copy its direct link or scan its QR code. Click a preview to enlarge it. Links update when you apply your network changes.
 
 Under **Network**, click **Check** to request the panel list from the selected address on this PC and look for the Windows firewall rule for the server port. This does not change firewall settings. Check access from your phone separately.
 
@@ -265,7 +267,7 @@ On failure, the app tries to restore the previous settings. If the server is sto
 
 ## Other settings
 
-Under **Settings → Performance** select Economy (20 Hz), Balanced (30 Hz, default) or Maximum (60 Hz). The server shares a snapshot across dashboards and applies changes without a restart. If a preference cannot be saved, Windows restores its previous value and displays a warning.
+Under **Settings → Telemetry rate** select Economy (20 Hz), Balanced (30 Hz, default) or Maximum (60 Hz). The server shares a snapshot across dashboards and applies changes without a restart. If a preference cannot be saved, Windows restores its previous value and displays a warning.
 
 In the dashboard toolbar, **Auto** follows the server limit. Choose 20, 30 or 60 Hz to set a lower limit for this browser, address and port. The lower limit wins. The browser keeps its preference when the server rate changes. HTTP fallback waits 50 ms after each successful response. Rendering runs separately at up to 60 frames per second. The browser smooths gauge movement and displays new gears, switch positions and speed limits immediately. Each WebSocket has its own pending write so that a slow connection does not hold up the others.
 

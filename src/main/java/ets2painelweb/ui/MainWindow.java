@@ -46,7 +46,7 @@ public final class MainWindow extends JFrame {
     private JButton shortcutButton;
     private boolean creatingShortcut;
 
-    private final JComboBox<Ipv4NetworkInterface> interfaces = new JComboBox<>();
+    private JComboBox<Ipv4NetworkInterface> interfaces;
     private final EventLog events = new EventLog(this::eventsChanged);
     private final LogPanel logs = new LogPanel(events);
     private TelemetryJsonSource.Status lastStatus;
@@ -66,7 +66,7 @@ public final class MainWindow extends JFrame {
     private JPanel pages;
     private Page currentPage = Page.OVERVIEW;
     private String dashboardUrl = "", apiUrl = "";
-    private boolean refreshingInterfaces;
+
     private TrayIcon trayIcon;
     private boolean trayHintShown;
 
@@ -104,9 +104,6 @@ public final class MainWindow extends JFrame {
             @Override public void windowIconified(WindowEvent e) { minimizeToTray(); }
         });
 
-        interfaces.addActionListener(e -> {
-            if (!refreshingInterfaces) selectInterface();
-        });
         rebuild();
         setMinimumSize(MINIMUM_SIZE);
         setSize(INITIAL_SIZE);
@@ -159,7 +156,8 @@ public final class MainWindow extends JFrame {
         JPanel content = new JPanel(new BorderLayout());
         content.add(startup.banner(), BorderLayout.NORTH);
         content.add(pages, BorderLayout.CENTER);
-        setContentPane(DesktopShell.build(getIconImage(), menu(), content, online, config.port(), currentPage, this::showPage));
+        setContentPane(DesktopShell.build(getIconImage(), menu(), content, online, config.port(), currentPage, this::showPage,
+                settings.sidebarCollapsed, value -> savePreference(draft -> draft.sidebarCollapsed = value)));
         showPage(currentPage);
         onInterfaceChanged();
         updateStatus();
@@ -177,21 +175,25 @@ public final class MainWindow extends JFrame {
     }
 
     private JPanel network() {
-        JPanel panel = page(pageName(Page.NETWORK), tr("Адреса сервера и сетевой интерфейс для подключения.",
-                "Server addresses and the network interface used for connection."));
+        JPanel panel = page(pageName(Page.NETWORK), "");
         networkUrlField = readOnlyField();
         apiUrlField = readOnlyField();
+        interfaces = new JComboBox<>();
         editor = new NetworkEditor(interfaces, () -> applyNetwork(false), this::resetNetwork, this::refreshInterfaces);
+        if (activeInterface != null) refreshInterfacesModel();
         resetNetwork();
         editor.busy(changing);
-        addSection(panel, editor.panel(commandPort));
+
         diagnostics = new NetworkDiagnostics(config.port(), events);
-        pair(panel, 740, card(tr("Адрес приборной панели", "Dashboard URL"), networkUrlField,
-                actions(primaryButton(tr("Открыть", "Open"), () -> open(dashboardUrl)),
-                        button(tr("Копировать", "Copy"), () -> copy(dashboardUrl)))),
-                card(tr("API телеметрии (JSON)", "Telemetry API (JSON)"), apiUrlField,
+        JPanel dashboard = card(tr("Приборная панель", "Dashboard"),
+                label(tr("Действующий адрес", "Current URL"), 13, false), networkUrlField,
+                actions(button(tr("Открыть", "Open"), () -> open(dashboardUrl)),
+                        button(tr("Копировать", "Copy"), () -> copy(dashboardUrl))));
+        JPanel api = card(tr("API телеметрии (JSON)", "Telemetry API (JSON)"),
+                label(tr("Действующий адрес", "Current URL"), 13, false), apiUrlField,
                 actions(button(tr("Открыть JSON", "Open JSON"), () -> open(apiUrl)),
-                        button(tr("Копировать", "Copy"), () -> copy(apiUrl)))));
+                        button(tr("Копировать", "Copy"), () -> copy(apiUrl))));
+        pair(panel, 965, .54, editor.panel(commandPort), stack(dashboard, api));
         addSection(panel, diagnostics.panel());
         return panel;
     }
@@ -208,12 +210,12 @@ public final class MainWindow extends JFrame {
     }
 
     private JPanel plugins() {
-        JPanel panel = page(pageName(Page.PLUGINS), tr("Закройте игру перед установкой или удалением плагина.",
+        JPanel panel = warningPage(pageName(Page.PLUGINS), tr("Закройте игру перед установкой или удалением плагина.",
                 "Close the game before installing or removing the plugin."));
         GamePlugins plugins = new GamePlugins(config.pluginDll(), settings);
         ets2Plugin = new PluginPanel(plugins, Game.ETS2, events);
         atsPlugin = new PluginPanel(plugins, Game.ATS, events);
-        pair(panel, 1050, ets2Plugin.panel(), atsPlugin.panel());
+        pair(panel, 1000, ets2Plugin.panel(), atsPlugin.panel());
 
         addSection(panel, card(tr("Обе игры и брандмауэр", "Both games and firewall"),
                 actions(button(tr("Проверить снова", "Check again"), this::refreshPlugins)),
@@ -223,60 +225,32 @@ public final class MainWindow extends JFrame {
     }
 
     private JPanel preferences() {
-        JPanel panel = page(pageName(Page.SETTINGS), tr("Внешний вид и параметры приложения.", "Appearance and application preferences."));
-        ButtonGroup themes = new ButtonGroup();
-        JPanel themeChoices = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
-        themeChoices.setOpaque(false);
-        for (String theme : List.of(ThemeManager.DARK, ThemeManager.LIGHT, ThemeManager.SYSTEM)) {
-            String title = switch (theme) {
-                case ThemeManager.LIGHT -> tr("Светлая", "Light");
-                case ThemeManager.SYSTEM -> tr("Системная", "System");
-                default -> tr("Тёмная", "Dark");
-            };
-            JRadioButton choice = new JRadioButton(title, theme.equals(ThemeManager.normalize(settings.theme)));
-            choice.setOpaque(false);
-            choice.addActionListener(e -> changeTheme(theme));
-            themes.add(choice);
-            themeChoices.add(choice);
-        }
-        ButtonGroup languages = new ButtonGroup();
-        JPanel languageChoices = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
-        languageChoices.setOpaque(false);
-        for (String language : List.of("ru", "en")) {
-            JRadioButton choice = new JRadioButton(language.equals("ru") ? "Русский" : "English",
-                    language.equals("en") == "en".equals(settings.language));
-            choice.setOpaque(false);
-            choice.addActionListener(e -> changeLanguage(language));
-            languages.add(choice);
-            languageChoices.add(choice);
-        }
-        pair(panel, 890, card(tr("Оформление", "Appearance"), themeChoices,
-                new JLabel(tr("Системная тема использует стандартное оформление ОС.",
-                        "System uses the operating system's native look and feel."))),
-                card(tr("Язык окна Windows", "Windows app language"), languageChoices));
+        JPanel panel = page(pageName(Page.SETTINGS), tr("Изменения сохраняются автоматически.", "Changes are saved automatically."));
+        JPanel themes = choices(new String[]{tr("Тёмная", "Dark"), tr("Светлая", "Light")},
+                ThemeManager.LIGHT.equals(settings.theme) ? 1 : 0,
+                i -> changeTheme(i == 0 ? ThemeManager.DARK : ThemeManager.LIGHT));
+        JPanel languages = choices(new String[]{"Русский", "English"}, "en".equals(settings.language) ? 1 : 0,
+                i -> changeLanguage(i == 0 ? "ru" : "en"));
+        pair(panel, 800, card(tr("Оформление", "Appearance"), themes,
+                label(tr("Тема применяется сразу.", "The theme changes immediately."), 13, false)),
+                card(tr("Язык окна Windows", "Windows app language"), languages,
+                label(tr("Язык браузера выбирается отдельно.", "Browser language is independent."), 13, false)));
         int[] rates = {20, 30, 60};
-        JComboBox<String> performance = new JComboBox<>(new String[]{
-                tr("Экономичный · 20 Гц", "Economy · 20 Hz"),
-                tr("Сбалансированный · 30 Гц", "Balanced · 30 Hz"),
-                tr("Максимальный · 60 Гц", "Maximum · 60 Hz")
-        });
-        performance.setSelectedIndex(java.util.Arrays.binarySearch(rates, settings.telemetryHz));
-        performance.addActionListener(event -> {
-            int hz = rates[performance.getSelectedIndex()];
-            if (hz != settings.telemetryHz && !savePreference(draft -> draft.telemetryHz = hz))
-                performance.setSelectedIndex(java.util.Arrays.binarySearch(rates, settings.telemetryHz));
-        });
-        addSection(panel, card(tr("Производительность", "Performance"), performance,
-                new JLabel(tr("Браузер может снизить частоту для своего устройства.",
-                        "Each browser can set a lower refresh rate."))));
+        JPanel performance = choices(new String[]{tr("Экономичный · 20 Гц", "Economy · 20 Hz"),
+                tr("Сбалансированный · 30 Гц", "Balanced · 30 Hz"), tr("Максимальный · 60 Гц", "Maximum · 60 Hz")},
+                java.util.Arrays.binarySearch(rates, settings.telemetryHz), i -> {
+                    if (rates[i] != settings.telemetryHz && !savePreference(draft -> draft.telemetryHz = rates[i])) rebuild();
+                });
+        addSection(panel, card(tr("Частота телеметрии", "Telemetry rate"), performance,
+                label(tr("Браузер может снизить частоту для своего устройства.", "Each browser can set a lower refresh rate."), 13, false)));
 
         shortcutButton = button(tr("Создать ярлык", "Create shortcut"), this::createDesktopShortcut);
         shortcutButton.setVisible(DesktopShortcut.available());
         shortcutButton.setEnabled(!creatingShortcut);
-        addSection(panel, card(tr("Приложение", "Application"),
-                actions(button(tr("Папка приложения", "Application folder"), this::openFolder),
+        startup.addTo(panel, card(tr("Приложение", "Application"),
+                actions(button(tr("Папка", "Folder"), this::openFolder),
                         button(tr("Руководство", "User guide"), this::openGuide), shortcutButton)));
-        startup.addTo(panel);
+
         return panel;
     }
 
@@ -335,18 +309,18 @@ public final class MainWindow extends JFrame {
     }
 
     private void refreshInterfaces() {
+        refreshInterfacesModel();
+        onInterfaceChanged();
+    }
+
+    private void refreshInterfacesModel() {
         List<Ipv4NetworkInterface> list = Ipv4NetworkInterface.listActiveLocalNetworkFirst();
         Ipv4NetworkInterface chosen = list.stream().filter(n -> n.id().equals(settings.defaultNetworkInterface))
                 .findFirst().orElse(list.get(0));
-        refreshingInterfaces = true;
-        try {
-            interfaces.setModel(new DefaultComboBoxModel<>(list.toArray(Ipv4NetworkInterface[]::new)));
-            interfaces.setSelectedItem(chosen);
-        } finally {
-            refreshingInterfaces = false;
-        }
+        activeInterface = chosen;
+        interfaces.setModel(new DefaultComboBoxModel<>(list.toArray(Ipv4NetworkInterface[]::new)));
+        interfaces.setSelectedItem(chosen);
         editor.reload(list);
-        onInterfaceChanged();
     }
 
     private boolean savePreference(java.util.function.Consumer<PersistedSettings> change) {
@@ -358,21 +332,8 @@ public final class MainWindow extends JFrame {
 
     private Ipv4NetworkInterface activeInterface;
 
-    private void selectInterface() {
-        var chosen = (Ipv4NetworkInterface) interfaces.getSelectedItem();
-        if (chosen == null) return;
-        if (!chosen.id().equals(settings.defaultNetworkInterface)
-                && !savePreference(draft -> draft.defaultNetworkInterface = chosen.id())) {
-            refreshingInterfaces = true;
-            try { interfaces.setSelectedItem(activeInterface); }
-            finally { refreshingInterfaces = false; }
-            return;
-        }
-        onInterfaceChanged();
-    }
-
     private void onInterfaceChanged() {
-        Ipv4NetworkInterface n = (Ipv4NetworkInterface) interfaces.getSelectedItem();
+        Ipv4NetworkInterface n = activeInterface;
         if (n == null) return;
         editor.update();
         if (!settings.bindIp.isEmpty()) {
@@ -380,7 +341,7 @@ public final class MainWindow extends JFrame {
             n = Ipv4NetworkInterface.listActiveLocalNetworkFirst().stream().filter(i -> i.ip().equals(host))
                     .findFirst().orElse(new Ipv4NetworkInterface("", host, host));
         }
-        activeInterface = n;
+
         String base = "http://" + n.ip() + ":" + config.port();
         String next = ready() ? base + "/" : "";
         if (!next.isEmpty() && !dashboardUrl.isEmpty() && !dashboardUrl.equals(next))
@@ -487,6 +448,7 @@ public final class MainWindow extends JFrame {
     }
 
     private void resetNetwork() {
+        if (activeInterface != null) interfaces.setSelectedItem(activeInterface);
         editor.reset(settings.bindIp, config.port(), Ipv4NetworkInterface.listActiveLocalNetworkFirst());
     }
 
@@ -527,13 +489,23 @@ public final class MainWindow extends JFrame {
         }
         boolean newPort = port != config.port();
         boolean save = newPort || !settings.bindIp.equals(host);
-        if (!restart && !save && ready()) { resetNetwork(); return; }
+        var chosen = (Ipv4NetworkInterface) interfaces.getSelectedItem();
+        boolean adapterChanged = !restart && host.isEmpty() && chosen != null && !chosen.equals(activeInterface);
+        if (!restart && !save && ready()) {
+            if (adapterChanged && savePreference(draft -> draft.defaultNetworkInterface = chosen.id())) {
+                activeInterface = chosen;
+                onInterfaceChanged();
+            }
+            resetNetwork();
+            return;
+        }
         changing = true;
         editor.busy(true);
         editor.message.setText(serverState());
         onInterfaceChanged();
         java.util.concurrent.CompletableFuture.runAsync(() -> runtime.rebind(host, port, () ->
-                !save || settings.update(draft -> {
+                (!save && !adapterChanged) || settings.update(draft -> {
+                    if (adapterChanged) draft.defaultNetworkInterface = chosen.id();
                     draft.bindIp = host;
                     if (newPort) draft.tcpPort = port;
                 }))).whenCompleteAsync((result, error) -> {
@@ -562,6 +534,7 @@ public final class MainWindow extends JFrame {
                 return;
             }
             refreshInterfaces();
+            if (!restart) resetNetwork();
         }, SwingUtilities::invokeLater);
     }
 

@@ -9,14 +9,28 @@ final class WindowComponents {
     private WindowComponents() {}
 
     static JPanel page(String title, String subtitle) {
+        return page(title, subtitle, false);
+    }
+
+    static JPanel warningPage(String title, String subtitle) {
+        return page(title, subtitle, true);
+    }
+
+    private static JPanel page(String title, String subtitle, boolean warning) {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setBorder(new EmptyBorder(16, 16, 4, 16));
-        JLabel heading = label(title, 26, true);
+        JLabel heading = label(title, 28, true);
         heading.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(heading);
+        if (subtitle.isEmpty()) {
+            p.add(Box.createVerticalStrut(10));
+            return p;
+        }
         JLabel sub = new JLabel(subtitle);
-        sub.setForeground(mutedColor());
+        sub.setFont(ThemeManager.font(false, 14));
+        sub.setForeground(warning ? warningColor() : mutedColor());
+        if (warning) sub.setIcon(DashboardIcon.WARNING);
         sub.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(Box.createVerticalStrut(4));
         p.add(sub);
@@ -47,14 +61,18 @@ final class WindowComponents {
 
     static void addSection(JPanel page, JComponent content) {
         content.setAlignmentX(Component.LEFT_ALIGNMENT);
-        content.setMaximumSize(new Dimension(Integer.MAX_VALUE, content.getPreferredSize().height));
+        content.setMaximumSize(new Dimension(Integer.MAX_VALUE, Short.MAX_VALUE));
         page.add(content);
         page.add(Box.createVerticalStrut(12));
     }
 
     /** Use two columns only when both cards have room for their actions. */
     static void pair(JPanel page, int threshold, JPanel first, JPanel second) {
-        var pair = new CardPair(threshold);
+        pair(page, threshold, .5, first, second);
+    }
+
+    static void pair(JPanel page, int threshold, double fraction, JPanel first, JPanel second) {
+        var pair = new CardPair(threshold, fraction);
         pair.add(first);
         pair.add(second);
         pair.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -65,18 +83,38 @@ final class WindowComponents {
     private static final class CardPair extends JPanel {
         private final int threshold;
 
-        CardPair(int threshold) {
-            super(new GridLayout(1, 2, 12, 12));
+        private final double fraction;
+        private boolean stacked;
+
+        CardPair(int threshold, double fraction) {
+            super(null);
             this.threshold = threshold;
+            this.fraction = fraction;
         }
 
         boolean arrange(int width) {
-            GridLayout grid = (GridLayout) getLayout();
-            int rows = width >= threshold ? 1 : 2;
-            if (grid.getRows() == rows) return false;
-            grid.setRows(rows);
+            if (stacked == (width < threshold)) return false;
+            stacked = !stacked;
             invalidate();
             return true;
+        }
+
+        @Override public Dimension getPreferredSize() {
+            Dimension a = getComponent(0).getPreferredSize(), b = getComponent(1).getPreferredSize();
+            return new Dimension(1, stacked ? a.height + b.height + 14 : Math.max(a.height, b.height));
+        }
+
+        @Override public void doLayout() {
+            Component a = getComponent(0), b = getComponent(1);
+            if (stacked) {
+                int h = a.getPreferredSize().height;
+                a.setBounds(0, 0, getWidth(), h);
+                b.setBounds(0, h + 14, getWidth(), b.getPreferredSize().height);
+            } else {
+                int w = (int)((getWidth() - 14) * fraction);
+                a.setBounds(0, 0, w, getHeight());
+                b.setBounds(w + 14, 0, getWidth() - w - 14, getHeight());
+            }
         }
 
         @Override public Dimension getMaximumSize() {
@@ -87,13 +125,15 @@ final class WindowComponents {
     static JPanel card(String title, JComponent... contents) {
         JPanel box = new JPanel();
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
-        JLabel heading = label(title, 16, true);
+        JLabel heading = label(title, 18, true);
         heading.setAlignmentX(Component.LEFT_ALIGNMENT);
         box.add(heading);
         for (JComponent child : contents) {
             box.add(Box.createVerticalStrut(8));
             child.setAlignmentX(Component.LEFT_ALIGNMENT);
-            child.setMaximumSize(new Dimension(Integer.MAX_VALUE, child.getPreferredSize().height));
+            if (child instanceof JPanel && child.getLayout() instanceof FlowLayout)
+                child.setMaximumSize(new Dimension(Integer.MAX_VALUE, Short.MAX_VALUE));
+            else child.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(child.getPreferredSize().height, 20)));
             box.add(child);
         }
         return framed(box);
@@ -102,7 +142,7 @@ final class WindowComponents {
     static JPanel framed(JPanel box) {
         surface(box, new Color(ThemeManager.isDark() ? 0x14202b : 0xffffff));
         box.setOpaque(false);
-        box.setBorder(new EmptyBorder(10, 15, 10, 15) {
+        box.setBorder(new EmptyBorder(14, 18, 14, 18) {
             @Override public void paintBorder(Component c, Graphics graphics, int x, int y, int width, int height) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -132,7 +172,30 @@ final class WindowComponents {
     }
 
     static JPanel actions(JButton... buttons) {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEADING, 3, 0)) {
+            @Override public Dimension getPreferredSize() {
+                Dimension size = super.getPreferredSize();
+                if (isPreferredSizeSet() || getWidth() <= 0 || size.width <= getWidth()) return size;
+                FlowLayout flow = (FlowLayout)getLayout();
+                int gap = flow.getHgap(), used = 0, lines = 1, height = 0;
+                for (Component child : getComponents()) {
+                    if (!child.isVisible()) continue;
+                    Dimension d = child.getPreferredSize();
+                    if (used > 0 && used + d.width > getWidth() - 2*gap) {
+                        lines++;
+                        used = 0;
+                    }
+                    used += d.width + gap;
+                    height = Math.max(height, d.height);
+                }
+                return new Dimension(size.width, lines * height);
+            }
+            @Override public void setBounds(int x, int y, int width, int height) {
+                boolean resized = getWidth() != width;
+                super.setBounds(x, y, width, height);
+                if (resized && !isPreferredSizeSet()) revalidate();
+            }
+        };
         panel.setOpaque(false);
         for (JButton button : buttons) panel.add(button);
         return panel;
@@ -140,30 +203,118 @@ final class WindowComponents {
 
     static JLabel label(String text, float size, boolean bold) {
         JLabel label = new JLabel(text);
-        label.setFont(label.getFont().deriveFont(bold ? Font.BOLD : Font.PLAIN, size));
+        label.setFont(ThemeManager.font(bold, Math.max(13, size)));
         return label;
     }
 
     static JButton button(String title, Runnable action) {
-        JButton button = new JButton(title);
+        JButton button = new JButton(title) {
+            @Override public Dimension getPreferredSize() {
+                Dimension size = super.getPreferredSize();
+                size.height = Math.max(36, size.height);
+                return size;
+            }
+        };
+        button.setFont(ThemeManager.font(true, 15));
+        button.putClientProperty("JButton.buttonType", "borderless");
+        button.setForeground(accent());
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.setIcon(switch (title) {
+            case "Копировать", "Copy" -> DashboardIcon.COPY;
+            case "QR-код", "QR code" -> DashboardIcon.QR;
+            case "Папка", "Folder", "Папка приложения", "App folder", "Папка карты", "Map folder", "Выбрать папку…", "Choose folder…" -> DashboardIcon.FOLDER;
+            case "Открыть", "Open", "Открыть релиз", "Open release", "Открыть JSON", "Open JSON" -> DashboardIcon.OPEN;
+            case "Проверить снова", "Check again", "Проверить сейчас", "Check now", "Пересобрать карту", "Rebuild map" -> DashboardIcon.RESTART;
+            case "Применить", "Apply" -> DashboardIcon.CHECK;
+            default -> null;
+        });
+        if (title.startsWith("Удалить") || title.startsWith("Remove") || title.startsWith("Очистить") || title.startsWith("Clear all")) {
+            button.setIcon(DashboardIcon.TRASH);
+            button.setForeground(new Color(ThemeManager.isDark() ? 0xff9797 : 0xb52235));
+        }
         button.addActionListener(e -> action.run());
         return button;
     }
 
     static JButton primaryButton(String title, Runnable action) {
         JButton b = button(title, action);
-        b.setFont(b.getFont().deriveFont(Font.BOLD));
-        b.putClientProperty("JButton.buttonType", "roundRect");
-        if (UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf) {
-            b.setBackground(new Color(0x64dfcc));
-            b.setForeground(new Color(0x08251f));
-        }
+        primary(b, true);
         return b;
+    }
+
+    static Color accent() {
+        return new Color(ThemeManager.isDark() ? 0x64dfcc : 0x00766b);
+    }
+
+    static void primary(JButton b, boolean active) {
+        b.putClientProperty("JButton.buttonType", active ? null : "borderless");
+        b.setBackground(active ? accent() : UIManager.getColor("Button.background"));
+        b.setForeground(active ? (ThemeManager.isDark() ? new Color(0x08251f) : Color.WHITE) : accent());
+    }
+
+    static JPanel stack(JComponent... children) {
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        for (JComponent child : children) {
+            if (column.getComponentCount() != 0) column.add(Box.createVerticalStrut(8));
+            child.setAlignmentX(Component.LEFT_ALIGNMENT);
+            column.add(child);
+        }
+        return column;
+    }
+
+    static final class SwitchIcon implements Icon {
+        public int getIconWidth() { return 44; }
+        public int getIconHeight() { return 24; }
+        public void paintIcon(Component c, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            boolean on = ((AbstractButton)c).isSelected();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(!c.isEnabled() ? borderColor() : on ? accent() : mutedColor());
+            g.fillRoundRect(x, y, 44, 24, 24, 24);
+            g.setColor(ThemeManager.isDark() ? Color.BLACK : Color.WHITE);
+            g.fillOval(x + (on ? 23 : 3), y + 3, 18, 18);
+            g.dispose();
+        }
+    }
+
+    static JPanel choices(String[] captions, int selected, java.util.function.IntConsumer choose) {
+        JPanel strip = new JPanel(new GridLayout(1, 1, 4, 4));
+        if (captions.length > 2) {
+            strip.addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                    GridLayout grid = (GridLayout)strip.getLayout();
+                    int rows = strip.getWidth() < 780 ? captions.length : 1;
+                    if (rows == grid.getRows()) return;
+                    grid.setRows(rows);
+                    strip.setMaximumSize(new Dimension(Integer.MAX_VALUE, strip.getPreferredSize().height));
+                    strip.revalidate();
+                }
+            });
+        }
+        ButtonGroup group = new ButtonGroup();
+        for (int i = 0; i < captions.length; i++) {
+            int index = i;
+            JToggleButton option = new JToggleButton(captions[i]);
+            option.setMargin(new Insets(8, 8, 8, 8));
+            option.setFont(ThemeManager.font(true, 15));
+            option.addItemListener(e -> {
+                option.setIcon(option.isSelected() ? DashboardIcon.CHECK : null);
+                option.setForeground(option.isSelected() ? accent() : UIManager.getColor("Label.foreground"));
+            });
+            option.setSelected(i == selected);
+            option.addActionListener(e -> choose.accept(index));
+            group.add(option);
+            strip.add(option);
+        }
+        return strip;
     }
 
     static JTextField readOnlyField() {
         JTextField field = new JTextField(22);
         field.setEditable(false);
+        field.setBackground(new Color(ThemeManager.isDark() ? 0x0b121b : 0xf1f5f8));
+        field.setMargin(new Insets(7, 10, 7, 10));
         return field;
     }
 

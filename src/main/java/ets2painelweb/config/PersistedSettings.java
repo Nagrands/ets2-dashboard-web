@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public final class PersistedSettings {
     public String language = "ru";
+    public boolean sidebarCollapsed;
     public String theme = "dark";
     public String ets2GamePath;
     public String routeMapPath;

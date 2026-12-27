@@ -57,13 +57,13 @@ final class LogTable extends JTable {
             heading.setBorder(new EmptyBorder(0, column == 0 ? 14 : 8, 0, 0));
             return heading;
         });
-        setRowHeight(34);
+        setRowHeight(43);
         getTableHeader().setReorderingAllowed(false);
         getTableHeader().setPreferredSize(new Dimension(0, 32));
         time.setFont(new Font(Font.MONOSPACED, Font.PLAIN, getFont().getSize()));
         time.setOpaque(true);
         badge.setOpaque(true);
-        badge.setFont(getFont().deriveFont(Font.BOLD));
+        badge.setFont(ThemeManager.font(true, 14));
         GridBagConstraints left = new GridBagConstraints();
         left.anchor = GridBagConstraints.WEST;
         left.weightx = 1;
@@ -114,7 +114,13 @@ final class LogTable extends JTable {
         if (alert) bg = tint(getBackground(), color, 1);
         if (selected) bg = getSelectionBackground();
         if (column == 1) {
-            badge.setText("●  " + value);
+            badge.setText(value.toString());
+            badge.setIcon(switch (level) {
+                case INFO -> DashboardIcon.INFO;
+                case SUCCESS -> DashboardIcon.CHECK;
+                case ERROR -> DashboardIcon.EXIT;
+                case WARNING -> DashboardIcon.WARNING;
+            });
             badge.setForeground(color);
             badge.setBackground(tint(getBackground(), color, 1));
             badge.setBorder(BorderFactory.createCompoundBorder(

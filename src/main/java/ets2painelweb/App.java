@@ -51,7 +51,7 @@ public final class App {
         boolean consoleOnly = arguments.contains(ARG_CONSOLE_ONLY_NO_WINDOW) || java.awt.GraphicsEnvironment.isHeadless();
 
         if (!consoleOnly) {
-            if (!ThemeManager.apply(settings.theme)) ThemeManager.apply(ThemeManager.SYSTEM);
+            if (!ThemeManager.apply(settings.theme)) ThemeManager.apply(ThemeManager.DARK);
             Language.select(settings.language);
         }
 

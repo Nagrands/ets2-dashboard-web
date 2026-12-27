@@ -6,6 +6,22 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SettingsStoreTest {
+    @Test void upgradesSystemThemeAndPersistsManualSidebar(@TempDir Path home) throws Exception {
+        Path file = home.resolve("settings.json");
+        Files.writeString(file, """
+                {"theme":"system","language":"en","telemetryHz":60,"extra":42}
+                """);
+        var settings = PersistedSettings.load(file);
+        assertEquals("dark", settings.theme);
+        assertFalse(settings.sidebarCollapsed);
+        assertTrue(settings.update(s -> s.sidebarCollapsed = true));
+        var loaded = PersistedSettings.load(file);
+        assertTrue(loaded.sidebarCollapsed);
+        assertEquals("en", loaded.language);
+        assertEquals(60, loaded.telemetryHz);
+        assertTrue(Files.readString(file).contains("extra"));
+    }
+
     @Test void mapFolderIsIndependentFromPluginFolder(@TempDir Path home) throws Exception {
         Path file = home.resolve("settings.json");
         Files.writeString(file,"{\"ets2GamePath\":\"plugin\"}");

@@ -15,9 +15,9 @@ final class OverviewPanel {
     final JPanel page = new JPanel();
     final DashboardQrPanel connection;
     private final JLabel game = label(" ", 16, true);
-    private final JLabel gameDetail = label(" ", 14, false);
+    private final JLabel gameDetail = label(" ", 15, false);
     private final JLabel telemetry = label(" ", 16, true);
-    private final JLabel telemetryDetail = label(" ", 14, false);
+    private final JLabel telemetryDetail = label(" ", 15, false);
     private final JLabel[] messages = new JLabel[3];
     final JButton openLog = new JButton(tr("Журнал →", "Logs →"));
     final Readiness map = new Readiness(tr("Карта ETS2", "ETS2 map"), DashboardIcon.MAPS);
@@ -31,10 +31,6 @@ final class OverviewPanel {
         JPanel title = new JPanel(new BorderLayout());
         JPanel heading = new JPanel(new BorderLayout());
         heading.add(label(tr("Обзор", "Overview"), 28, true));
-        JLabel subtitle = label(tr("Состояние сервера и подключение устройств",
-                "Server status and device connections"), 13, false);
-        subtitle.setForeground(mutedColor());
-        heading.add(subtitle, BorderLayout.SOUTH);
         title.add(heading);
         JLabel badge = new JLabel(tr("Сервер работает", "Server running")) {
             @Override protected void paintComponent(Graphics graphics) {
@@ -55,8 +51,6 @@ final class OverviewPanel {
         title.add(badgeSlot, BorderLayout.EAST);
         addSection(page, title);
 
-        pair(page, 715, indicator(tr("Игра", "Game"), DashboardIcon.GAME, game, gameDetail),
-                indicator(tr("Телеметрия", "Telemetry"), DashboardIcon.SIGNAL, telemetry, telemetryDetail));
         if (anyWindow) {
             JLabel warning = new JLabel(tr("Внимание: клавиши разрешены в любом активном окне!",
                     "Warning: keys can be sent to any active window!"));
@@ -64,20 +58,23 @@ final class OverviewPanel {
             addSection(page, warning);
         }
         connection = new DashboardQrPanel(open, copy);
-        addSection(page, card(tr("Подключение устройства", "Connect a device"), connection));
+        JPanel indicators = new JPanel(new GridLayout(2, 1, 0, 12));
+        indicators.add(indicator(tr("Игра", "Game"), DashboardIcon.GAME, game, gameDetail));
+        indicators.add(indicator(tr("Телеметрия", "Telemetry"), DashboardIcon.SIGNAL, telemetry, telemetryDetail));
+        pair(page, 850, .61, card(tr("Подключение устройства", "Connect a device"), connection), framed(indicators));
 
         JPanel readiness = new JPanel(new GridLayout(1, 2, 24, 0));
         readiness.add(map);
         readiness.add(panels);
-        addSection(page, card(tr("Готовность контента", "Content readiness"), readiness));
+        addSection(page, framed(readiness));
 
         JPanel rows = new JPanel(new GridLayout(3, 1, 0, 1));
         for (int i = 0; i < messages.length; i++) {
             JPanel row = new JPanel(new BorderLayout(6, 0));
             symbols[i] = new JLabel();
-            messages[i] = label(" ", 14, false);
+            messages[i] = label(" ", 15, false);
             messages[i].putClientProperty("html.disable", true);
-            messages[i].setPreferredSize(new Dimension(1, 25));
+            messages[i].setPreferredSize(new Dimension(1, 29));
             row.add(symbols[i], BorderLayout.WEST);
             row.add(messages[i], BorderLayout.CENTER);
             times[i] = label(" ", 12, false);
@@ -88,7 +85,7 @@ final class OverviewPanel {
         }
         JPanel recent = new JPanel(new BorderLayout(0, 4));
         JPanel header = new JPanel(new BorderLayout());
-        header.add(label(tr("Последние события", "Recent events"), 16, true));
+        header.add(label(tr("Последние события", "Recent events"), 18, true));
         openLog.setContentAreaFilled(false);
         openLog.setForeground(successColor());
         header.add(openLog, BorderLayout.EAST);
@@ -114,13 +111,13 @@ final class OverviewPanel {
         Readiness(String name, DashboardIcon icon) {
             super(new BorderLayout(6, 4));
             JPanel header = new JPanel(new BorderLayout());
-            JLabel title = label(name, 13, true);
+            JLabel title = label(name, 17, true);
             title.setIcon(icon);
             header.add(title);
             value.setForeground(successColor());
             header.add(value, BorderLayout.EAST);
             add(header, BorderLayout.NORTH);
-            detail.setPreferredSize(new Dimension(1, 17));
+            detail.setPreferredSize(new Dimension(1, 20));
             detail.setForeground(mutedColor());
             add(detail);
             bar.setPreferredSize(new Dimension(1, 6));
@@ -159,7 +156,7 @@ final class OverviewPanel {
         detail.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, borderColor()),
                 new EmptyBorder(6, 0, 0, 0)));
         rows.add(detail, BorderLayout.SOUTH);
-        return framed(rows);
+        return rows;
     }
 
     void updateStatus(Status status, String name) {
